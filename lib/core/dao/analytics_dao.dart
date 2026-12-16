@@ -30,7 +30,7 @@ class AnalyticsDao {
 
     // 3. Obtener cuota básica de tarjetas (tanto pendientes como pagadas correspondientes a este mes)
     final cuotasBasicasQuery = await DatabaseService.instance.query(
-      "SELECT COALESCE(SUM(valor_cuota), 0) as total FROM cuotas_amortizacion WHERE (strftime('%Y-%m', fecha_vencimiento) = ? OR strftime('%Y-%m', fecha_pago_real) = ?) AND estado IN ('PENDIENTE', 'PAGADA')",
+      "SELECT COALESCE(SUM(valor_cuota), 0) as total FROM cuotas_amortizacion WHERE (strftime('%Y-%m', fecha_vencimiento) = ? AND ? IS NOT NULL) AND estado = 'PENDIENTE'",
       [mesActualStr, mesActualStr]
     );
     final cuotaBasicaTarjetas = (cuotasBasicasQuery.first['total'] as num?)?.toDouble() ?? 0.0;
@@ -125,7 +125,7 @@ class AnalyticsDao {
     final double gastosFijos = (gfRes.first['total'] as num?)?.toDouble() ?? 0.0;
 
     final ctRes = await DatabaseService.instance.query(
-      "SELECT COALESCE(SUM(valor_cuota), 0) as total FROM cuotas_amortizacion WHERE (strftime('%Y-%m', fecha_vencimiento) = ? OR strftime('%Y-%m', fecha_pago_real) = ?) AND estado IN ('PENDIENTE', 'PAGADA')",
+      "SELECT COALESCE(SUM(valor_cuota), 0) as total FROM cuotas_amortizacion WHERE (strftime('%Y-%m', fecha_vencimiento) = ? AND ? IS NOT NULL) AND estado = 'PENDIENTE'",
       [mesStr, mesStr]
     );
     final double cuotasTarjetas = (ctRes.first['total'] as num?)?.toDouble() ?? 0.0;
@@ -135,7 +135,11 @@ class AnalyticsDao {
     );
     final double cuentasEnMora = (morasRes.first['total'] as num?)?.toDouble() ?? 0.0;
 
-    final double saldoComprometido = gastosFijos + cuotasTarjetas;
+    final subsRes = await DatabaseService.instance.query(
+      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1"
+    );
+    final double suscripcionesMes = (subsRes.first['total'] as num?)?.toDouble() ?? 0.0;
+    final double saldoComprometido = gastosFijos + cuotasTarjetas + suscripcionesMes;
     final double disponibleReal = ingresos - saldoComprometido;
     
     final int daysInMonth = DateTime(now.year, now.month + 1, 0).day;
@@ -405,7 +409,7 @@ class AnalyticsDao {
       [mesStr]
     );
     final double egresosReales = (egresosRealesRes.first['total'] as num?)?.toDouble() ?? 0.0;
-    final double ahorroReal = (ingresos - egresosReales).clamp(0, double.infinity);
+    final double ahorroReal = (ingresos - egresosReales - cuotasTarjetas - suscripcionesMes).clamp(0, double.infinity);
     final double tasaAhorro = ingresos > 0 ? (ahorroReal / ingresos * 100) : 0.0;
     final double diferenciaSuperavit = disponibleReal > 0 ? (ahorroReal - disponibleReal) : 0.0;
     final eficienciaAhorro = {

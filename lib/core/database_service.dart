@@ -290,6 +290,13 @@ class DatabaseService {
     try { await db.execute("ALTER TABLE ingresos ADD COLUMN es_fijo INTEGER DEFAULT 0;"); } catch (_) {}
     try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN tasa_interes_mensual REAL DEFAULT 0;"); } catch (_) {}
     try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN es_avance INTEGER DEFAULT 0;"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN cuota_actual INTEGER DEFAULT 1;"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN saldo_capital REAL DEFAULT 0;"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN comercio TEXT;"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN tipo_tasa_ingresada TEXT DEFAULT 'MENSUAL';"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN amortizacion_generada INTEGER DEFAULT 1;"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN categoria_id INTEGER;"); } catch (_) {}
+    try { await db.execute("ALTER TABLE compras_tarjeta ADD COLUMN notas TEXT;"); } catch (_) {}
     try { await db.execute("ALTER TABLE tarjetas_credito ADD COLUMN tasa_interes_mensual REAL DEFAULT 0;"); } catch (_) {}
     try { await db.execute("ALTER TABLE tarjetas_credito ADD COLUMN cupo_avances_total REAL DEFAULT 0;"); } catch (_) {}
     try { await db.execute("ALTER TABLE tarjetas_credito ADD COLUMN cuota_manejo REAL DEFAULT 0;"); } catch (_) {}
@@ -395,7 +402,8 @@ class DatabaseService {
           await txn.delete('compras_tarjeta', where: 'id = ?', whereArgs: [id]);
         }
       });
-      await _sincronizarDatosRealesRappiCard(db);
+      // Desactivado para no sobrescribir datos reales actuales con el extracto historico de agosto 2026
+      // await _sincronizarDatosRealesRappiCard(db);
     } catch (_) {}
   }
 
@@ -647,7 +655,7 @@ class DatabaseService {
         final diaCorte = (t['fecha_corte'] as num).toInt();
         final diaPago = (t['fecha_pago'] as num).toInt();
 
-        final compras = await db.rawQuery("SELECT * FROM compras_tarjeta WHERE tarjeta_id = ? AND num_cuotas > 1", [tId]);
+        final compras = await db.rawQuery("SELECT * FROM compras_tarjeta WHERE tarjeta_id = ? AND num_cuotas > 1 AND (notas IS NULL OR notas NOT LIKE '%extracto%') AND tasa_interes_mensual < 1", [tId]);
         for (var c in compras) {
           final compraId = c['id'] as int;
           final montoTotal = (c['monto_total'] as num).toDouble();

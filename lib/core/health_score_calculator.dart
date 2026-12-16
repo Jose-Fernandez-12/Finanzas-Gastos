@@ -71,7 +71,8 @@ HealthScore calculateHealthScore(Map<String, dynamic> data) {
     );
   }
 
-  final double totalEgresos = gastosFijos + cuotasTarj;
+  final double suscripcionesMes = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
+  final double totalEgresos = gastosFijos + cuotasTarj + suscripcionesMes;
 
   // Sub-scores (0–100)
   final int equilibrioScore = (((ingresos - totalEgresos) / ingresos) * 100)
