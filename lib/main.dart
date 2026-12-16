@@ -102,6 +102,9 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await NotificationListenerChannel.instance.fetchActiveNotifications();
+      if (!await NotificationListenerChannel.instance.isIgnoringBatteryOptimizations()) {
+        await NotificationListenerChannel.instance.requestIgnoreBatteryOptimizations();
+      }
       _checkPendingTransactions();
       _listenForRealTimeTransactions();
     });

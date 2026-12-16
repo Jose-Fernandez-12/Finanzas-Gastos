@@ -106,4 +106,19 @@ class NotificationListenerChannel {
       await _method.invokeMethod('fetchActiveNotifications');
     } catch (_) {}
   }
+
+  /// true si la app esta exenta de la optimizacion de bateria (evita que el SO mate el listener)
+  Future<bool> isIgnoringBatteryOptimizations() async {
+    try {
+      return await _method.invokeMethod<bool>('isIgnoringBatteryOptimizations') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> requestIgnoreBatteryOptimizations() async {
+    try {
+      await _method.invokeMethod('requestIgnoreBatteryOptimizations');
+    } catch (_) {}
+  }
 }

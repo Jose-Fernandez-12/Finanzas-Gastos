@@ -27,6 +27,7 @@ class NotificationListener : NotificationListenerService() {
         private const val KEY_RAW_LOGS = "raw_logs"
         private const val KEY_PENDING_TRANSACTIONS = "pending_transactions"
         private const val MAX_LOGS = 100
+        private const val KEY_PROCESSED = "processed_notification_keys"
 
         // Packages de apps financieras soportadas
         val SUPPORTED_PACKAGES = mapOf(
@@ -34,9 +35,26 @@ class NotificationListener : NotificationListenerService() {
             "com.google.android.gms"              to "Google Pay",
             "com.nu.production"                   to "Nu",
             "com.bancolombia.smv"                 to "Bancolombia",
+            "co.com.bancolombia.personas.superapp" to "Bancolombia", // Mi Bancolombia (app actual)
+            "com.todo1.mobile"                    to "Bancolombia", // Bancolombia Personas (legacy)
+            "com.nequi.MobileApp"                 to "Nequi",       // paquete real (case-sensitive)
+            "com.grability.rappi"                 to "Rappi Pay",   // app Rappi (RappiCard)
             "com.rappi.pay"                       to "Rappi Pay",
             "com.nequi.mobilebanking"             to "Nequi",
             "co.com.davivienda.mobileapp"         to "Davivienda"
+        )
+
+        // Paquete real -> paquete cuyo parser se reutiliza
+        val PACKAGE_ALIASES = mapOf(
+            "co.com.bancolombia.personas.superapp" to "com.bancolombia.smv",
+            "com.todo1.mobile"                     to "com.bancolombia.smv",
+            "com.nequi.MobileApp"                  to "com.nequi.mobilebanking",
+            "com.grability.rappi"                  to "com.rappi.pay"
+        )
+
+        // Apps con mucho ruido (pedidos, promos): exigen palabras de transaccion
+        val REQUIRE_KEYWORDS = mapOf(
+            "com.grability.rappi" to Regex("""compra|rappicard|tarjeta|avance|pago|cuota""", RegexOption.IGNORE_CASE)
         )
 
         // Patrones regex para extraer monto y comercio por app
@@ -154,7 +172,14 @@ class NotificationListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         instance = null
-        Log.d(TAG, "NotificationListenerService desconectado")
+        Log.d(TAG, "NotificationListenerService desconectado; solicitando rebind")
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                requestRebind(android.content.ComponentName(this, NotificationListener::class.java))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error en requestRebind", e)
+        }
     }
 
     fun fetchAndProcessActiveNotifications() {
@@ -189,6 +214,15 @@ class NotificationListener : NotificationListenerService() {
                     ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
                     ?: ""
         val timestamp = dateFormat.format(Date(sbn.postTime))
+
+        // No reprocesar la misma notificacion (fetchActiveNotifications la reenviaba tras confirmar/descartar)
+        val processedKey = "${sbn.key}|${sbn.postTime}"
+        val processed = prefs.getString(KEY_PROCESSED, "")!!.split("\n").filter { it.isNotBlank() }
+        if (processed.contains(processedKey)) return
+        prefs.edit().putString(KEY_PROCESSED, (processed + processedKey).takeLast(200).joinToString("\n")).apply()
+
+        val kw = REQUIRE_KEYWORDS[pkg]
+        if (kw != null && !kw.containsMatchIn("$titulo $cuerpo")) return
 
         Log.d(TAG, "Notificacion de $appLabel: titulo=$titulo, cuerpo=$cuerpo")
 
@@ -237,7 +271,7 @@ class NotificationListener : NotificationListenerService() {
         val texto = "$titulo $cuerpo"
         
         // 1. Intentar con los parsers específicos del paquete
-        val parsers = PARSERS[pkg] ?: emptyList()
+        val parsers = PARSERS[pkg] ?: PARSERS[PACKAGE_ALIASES[pkg]] ?: emptyList()
         var montoEncontrado: Double? = null
         var comercioEncontrado: String = ""
         var tipoEncontrado: String = "desconocido"
@@ -305,10 +339,12 @@ class NotificationListener : NotificationListenerService() {
             texto.contains("débito", ignoreCase = true) ||
             texto.contains("debito", ignoreCase = true) ||
             texto.contains("debit", ignoreCase = true) ||
+            Regex("""t\.?\s?deb""", RegexOption.IGNORE_CASE).containsMatchIn(texto) ||
             texto.contains("retiro", ignoreCase = true) -> "debito"
             texto.contains("crédito", ignoreCase = true) ||
             texto.contains("credito", ignoreCase = true) ||
             texto.contains("credit", ignoreCase = true) ||
+            Regex("""t\.?\s?cred""", RegexOption.IGNORE_CASE).containsMatchIn(texto) ||
             tipoEncontrado == "credito" -> "credito"
             else -> "desconocido"
         }

@@ -43,6 +43,10 @@ class TransactionClassifier {
     'com.rappi.pay'                       : 'rappi',
     'com.google.android.apps.walletnfcrel': null, // Google Pay puede ser cualquier banco
     'com.nequi.mobilebanking'             : 'nequi',
+    'com.nequi.MobileApp'                 : 'nequi',
+    'co.com.bancolombia.personas.superapp': 'bancolombia',
+    'com.todo1.mobile'                    : 'bancolombia',
+    'com.grability.rappi'                 : 'rappi',
     'co.com.davivienda.mobileapp'         : 'davivienda',
   };
 
