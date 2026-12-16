@@ -7,6 +7,8 @@ import '../providers/dashboard_provider.dart';
 
 import '../widgets/health_score_card.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
+import 'ingresos_screen.dart';
+import 'gastos_mes_screen.dart';
 import 'simulador_financiero_screen.dart';
 import '../models/tarjeta_credito.dart';
 
@@ -44,6 +46,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final ingresos = (cap['ingresos_mes'] as num).toDouble();
           final gastosFijos = (cap['total_gastos_fijos'] as num).toDouble();
           final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num).toDouble();
+          final suscripcionesMes = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
 
           final totales = data['totales'] as Map<String, dynamic>;
           final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
@@ -59,7 +62,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
 
           // Gastos del mes = gastos fijos + cuotas
-          final gastosDelMes = gastosFijos + cuotasTarj;
+          final gastosDelMes = gastosFijos + cuotasTarj + suscripcionesMes;
           // Porcentaje de gasto libre restante
           final pctGastado = ingresos > 0 ? ((gastosDelMes / ingresos)).clamp(0.0, 1.0) : 0.0;
 
@@ -110,6 +113,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             value: formatCOP(ingresos),
                             color: AppTheme.success,
                             icon: Icons.trending_up_rounded,
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IngresosScreen())),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -120,6 +124,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             color: AppTheme.danger,
                             icon: Icons.trending_down_rounded,
                             isNegative: true,
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GastosMesScreen())),
                           ),
                         ),
                       ],
@@ -314,6 +319,7 @@ class _StatCard extends StatelessWidget {
   final Color color;
   final IconData icon;
   final bool isNegative;
+  final VoidCallback? onTap;
 
   const _StatCard({
     required this.label,
@@ -321,11 +327,15 @@ class _StatCard extends StatelessWidget {
     required this.color,
     required this.icon,
     this.isNegative = false,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
@@ -365,6 +375,7 @@ class _StatCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

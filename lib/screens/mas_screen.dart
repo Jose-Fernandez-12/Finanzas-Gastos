@@ -219,7 +219,9 @@ class _AnalyticaPreview extends StatelessWidget {
 
     final liquidez = (termometro['disponible_real'] as num?)?.toDouble() ?? 0.0;
     final pctLibertad = (esclavitud['pct_libertad'] as num?)?.toDouble() ?? 100.0;
-    final endeudamiento = (100.0 - pctLibertad).clamp(0.0, 100.0);
+    final dependencia = analytics['dependencia_tarjetas'] as Map<String, dynamic>? ?? {};
+    // Endeudamiento = cuotas de tarjetas del mes / ingresos del mes
+    final endeudamiento = ((dependencia['pct_ingresos_cuotas'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0);
     final tasaAhorro = (eficiencia['tasa_ahorro'] as num?)?.toDouble() ?? 0.0;
 
     return GestureDetector(

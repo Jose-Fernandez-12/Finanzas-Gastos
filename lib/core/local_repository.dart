@@ -39,7 +39,7 @@ class LocalRepository {
       final cupoDispo = (t['cupo_disponible'] as num?)?.toDouble() ?? 0.0;
       deudaTarjetas += (cupoTotal - cupoDispo);
       final cuotas = await DatabaseService.instance.query(
-        "SELECT SUM(c.valor_cuota) as total FROM cuotas_amortizacion c JOIN compras_tarjeta cp ON c.compra_id = cp.id WHERE c.tarjeta_id = ? AND c.numero_cuota = cp.cuota_actual AND c.estado = 'PENDIENTE' AND strftime('%Y-%m', c.fecha_vencimiento) <= ?",
+        "SELECT SUM(c.valor_cuota) as total FROM cuotas_amortizacion c JOIN compras_tarjeta cp ON c.compra_id = cp.id WHERE c.tarjeta_id = ? AND c.numero_cuota = cp.cuota_actual AND c.estado = 'PENDIENTE' AND strftime('%Y-%m', c.fecha_vencimiento) = ?",
         [t['id'], mesActual]
       );
       cuotasTarjetasMes += (cuotas.first['total'] as num?)?.toDouble() ?? 0.0;
@@ -56,7 +56,11 @@ class LocalRepository {
       totalAhorros += (a['monto_actual'] as num?)?.toDouble() ?? 0.0;
     }
 
-    final totalEgresos = totalGastosFijos + cuotasTarjetasMes;
+    final subsRow = await DatabaseService.instance.query(
+      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1"
+    );
+    final totalSuscripciones = (subsRow.first['total'] as num?)?.toDouble() ?? 0.0;
+    final totalEgresos = totalGastosFijos + cuotasTarjetasMes + totalSuscripciones;
     final liquidezDisponible = ingresosMes - totalEgresos;
     final porcentajeEndeudamiento = ingresosMes > 0 ? (totalEgresos / ingresosMes) * 100 : 0.0;
     
@@ -85,6 +89,7 @@ class LocalRepository {
           'ingresos_mes': ingresosMes,
           'total_gastos_fijos': totalGastosFijos,
           'cuotas_tarjetas_mes': cuotasTarjetasMes,
+          'total_suscripciones': totalSuscripciones,
           'liquidez_disponible': liquidezDisponible,
           'porcentaje_endeudamiento': porcentajeEndeudamiento,
           'nivel_riesgo': nivelRiesgo
