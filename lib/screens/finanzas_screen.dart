@@ -16,6 +16,8 @@ import 'tarjetas/tarjeta_detalle_screen.dart';
 import 'tarjetas/tarjetas_screen.dart';
 import 'ahorros_screen.dart';
 import 'cuentas_cobrar_screen.dart';
+import 'cuentas_screen.dart';
+import '../core/dao/cuentas_dao.dart';
 
 /// Pantalla unificada: Tarjetas + Ahorros + Cuentas por Cobrar
 class FinanzasScreen extends ConsumerStatefulWidget {
@@ -29,6 +31,48 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
   int _cardIndex = 0;
   bool _verPagadas = false;
   final _pageController = PageController();
+  late Future<List<Map<String, dynamic>>> _cuentasFuture = CuentasDao.cuentasConSaldo();
+
+  void _refrescarCuentas() => setState(() => _cuentasFuture = CuentasDao.cuentasConSaldo());
+
+  void _menuAgregar(BuildContext context, List<Map<String, dynamic>> cuentas, VoidCallback alVolver) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.bgCard,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.account_balance_rounded),
+            title: const Text('Nueva cuenta'),
+            subtitle: const Text('Débito, billetera (Nequi) o efectivo'),
+            onTap: () async {
+              Navigator.pop(ctx);
+              if (await mostrarNuevaCuenta(context)) alVolver();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.credit_card_rounded),
+            title: const Text('Tarjeta de crédito'),
+            subtitle: const Text('Agregar o gestionar tarjetas de crédito'),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const TarjetasScreen())).then((_) => alVolver());
+            },
+          ),
+          if (cuentas.length >= 2)
+            ListTile(
+              leading: const Icon(Icons.swap_horiz_rounded),
+              title: const Text('Transferir entre mis cuentas'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                if (await mostrarTransferencia(context, cuentas)) alVolver();
+              },
+            ),
+        ]),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -54,6 +98,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
           ref.invalidate(todasLasComprasProvider);
           ref.invalidate(ahorrosProvider);
           ref.invalidate(cuentasCobrarProvider);
+          _refrescarCuentas();
         },
         child: CustomScrollView(
           slivers: [
@@ -62,48 +107,85 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
               child: _FinanzasHeader(),
             ),
 
-            // ── Tarjetas de Crédito Header ──────────────────────
+            // ── Todas mis tarjetas: débito/billeteras/efectivo + crédito ──
             SliverToBoxAdapter(
-              child: _SectionHeader(
-                title: 'Mis Tarjetas',
-                actionLabel: 'Gestionar',
-                onAction: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TarjetasScreen()),
-                ).then((_) {
-                  ref.invalidate(tarjetasProvider);
-                  ref.invalidate(comprasActivasProvider);
-                  ref.invalidate(todasLasComprasProvider);
-                }),
-              ),
-            ),
-
-            // ── Carousel tarjetas ───────────────────────────────
-            SliverToBoxAdapter(
-              child: tarjetasAsync.when(
-                loading: () => const SizedBox(
-                  height: 220,
-                  child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-                ),
-                error: (_, __) => const SizedBox.shrink(),
-                data: (tarjetas) => tarjetas.isEmpty
-                    ? _EmptyTarjetas()
-                    : _TarjetasCarrusel(
-                        tarjetas: tarjetas,
-                        currentIndex: _cardIndex,
-                        pageController: _pageController,
-                        onPageChanged: (i) => setState(() => _cardIndex = i),
-                        onTap: (t) => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TarjetaDetalleScreen(tarjeta: t),
-                          ),
-                        ).then((_) {
-                          ref.invalidate(tarjetasProvider);
-                          ref.invalidate(comprasActivasProvider);
-                          ref.invalidate(todasLasComprasProvider);
-                        }),
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: _cuentasFuture,
+                builder: (context, snap) {
+                  final cuentas = snap.data ?? const <Map<String, dynamic>>[];
+                  final tarjetas = tarjetasAsync.asData?.value ?? const <TarjetaCredito>[];
+                  final enCuentas = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
+                  final deuda = tarjetas.fold<double>(0, (a, t) => a + (t.cupoTotal - t.cupoDisponible));
+                  final items = <Object>[...cuentas, ...tarjetas];
+                  void alVolver() {
+                    ref.invalidate(tarjetasProvider);
+                    ref.invalidate(comprasActivasProvider);
+                    ref.invalidate(todasLasComprasProvider);
+                    _refrescarCuentas();
+                  }
+                  return Column(children: [
+                    _SectionHeader(
+                      title: 'Mis tarjetas',
+                      actionLabel: '+ Agregar',
+                      onAction: () => _menuAgregar(context, cuentas, alVolver),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Row(children: [
+                        Expanded(child: _ResumenChip(label: 'En cuentas', value: formatCOP(enCuentas), color: AppTheme.colorAlDia)),
+                        const SizedBox(width: 10),
+                        Expanded(child: _ResumenChip(label: 'Deuda en tarjetas', value: formatCOP(deuda), color: AppTheme.colorGastos)),
+                      ]),
+                    ),
+                    if (items.isEmpty)
+                      _EmptyTarjetas()
+                    else ...[
+                      SizedBox(
+                        height: 190,
+                        child: PageView.builder(
+                          controller: _pageController,
+                          onPageChanged: (i) => setState(() => _cardIndex = i),
+                          itemCount: items.length,
+                          padEnds: false,
+                          itemBuilder: (_, i) {
+                            final it = items[i];
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: it is TarjetaCredito
+                                  ? _TarjetaCard(
+                                      tarjeta: it,
+                                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: it))).then((_) => alVolver()),
+                                    )
+                                  : CuentaCard(
+                                      cuenta: it as Map<String, dynamic>,
+                                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: it))).then((_) => alVolver()),
+                                    ),
+                            );
+                          },
+                        ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 0; i < items.length; i++)
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                width: i == _cardIndex ? 20 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: i == _cardIndex ? AppTheme.primary : AppTheme.borderLight,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ]);
+                },
               ),
             ),
 
@@ -424,13 +506,10 @@ class _TarjetaCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    '•••• ${tarjeta.banco.length >= 4 ? tarjeta.banco.substring(0, 4).toUpperCase() : tarjeta.banco}',
-                    style: const TextStyle(
-                      color: Colors.white60,
-                      fontSize: 13,
-                      letterSpacing: 2,
-                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: Colors.white.withAlpha(36), borderRadius: BorderRadius.circular(8)),
+                    child: const Text('CRÉDITO', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                   ),
                   const Spacer(),
                   Row(
@@ -473,6 +552,33 @@ class _TarjetaCard extends StatelessWidget {
   ),
 ),
 );
+  }
+}
+
+class _ResumenChip extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  const _ResumenChip({required this.label, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.borderSoft),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value, style: AppTheme.monoStyle(color: color, fontSize: 16, fontWeight: FontWeight.w800)),
+        ),
+      ]),
+    );
   }
 }
 

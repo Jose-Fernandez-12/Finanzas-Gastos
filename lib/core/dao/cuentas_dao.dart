@@ -32,10 +32,11 @@ class CuentasDao {
       FROM cuentas c WHERE c.activa = 1 ORDER BY c.id''');
   }
 
-  static Future<int> crearCuenta(String nombre, double saldo, {String? clave, String color = '#6D28D9'}) {
+  static Future<int> crearCuenta(String nombre, double saldo, {String? clave, String tipo = 'debito', String color = '#1D4ED8'}) {
     return _db.insert('cuentas', {
       'nombre': nombre,
       'banco_clave': clave ?? nombre.toLowerCase().trim(),
+      'tipo': tipo,
       'saldo_inicial': saldo,
       'color': color,
     });

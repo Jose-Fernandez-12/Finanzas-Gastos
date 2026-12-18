@@ -311,10 +311,14 @@ class DatabaseService {
       )''');
     final n = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM cuentas')) ?? 0;
     if (n == 0) {
-      await db.insert('cuentas', {'nombre': 'Bancolombia', 'banco_clave': 'bancolombia', 'color': '#FACC15'});
-      await db.insert('cuentas', {'nombre': 'Nequi', 'banco_clave': 'nequi', 'color': '#DA0081'});
+      await db.insert('cuentas', {'nombre': 'Bancolombia', 'banco_clave': 'bancolombia', 'tipo': 'debito', 'color': '#B8860B'});
+      await db.insert('cuentas', {'nombre': 'Nequi', 'banco_clave': 'nequi', 'tipo': 'billetera', 'color': '#DA0081'});
       await db.insert('cuentas', {'nombre': 'Efectivo', 'banco_clave': 'efectivo', 'tipo': 'efectivo', 'color': '#16A34A'});
     }
+    // Cuentas creadas con la primera version: ajustar tipo y color
+    await db.execute("UPDATE cuentas SET tipo='billetera' WHERE tipo='banco' AND banco_clave='nequi'");
+    await db.execute("UPDATE cuentas SET tipo='debito' WHERE tipo='banco'");
+    await db.execute("UPDATE cuentas SET color='#B8860B' WHERE banco_clave='bancolombia' AND color='#FACC15'");
   }
 
   Future<void> _runSafeMigrations(Database db) async {
