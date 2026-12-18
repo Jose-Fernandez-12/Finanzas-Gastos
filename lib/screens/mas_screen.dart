@@ -14,6 +14,7 @@ import 'suscripciones_screen.dart';
 import 'simulador_financiero_screen.dart';
 import 'reporte_detallado_screen.dart' show ReporteDetalladoView;
 import 'settings_screen.dart';
+import 'cuentas_screen.dart';
 
 /// Pantalla "Mas": Analitica (preview) + Suscripciones + Logros + Herramientas
 class MasScreen extends ConsumerWidget {
@@ -126,6 +127,17 @@ class MasScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: _MenuList(
                 items: [
+                  _MenuItem(
+                    icon: Icons.account_balance_wallet_rounded,
+                    iconBg: const Color(0xFFDBEAFE),
+                    iconColor: AppTheme.primary,
+                    title: 'Mis cuentas',
+                    desc: 'Saldo en Bancolombia, Nequi y más',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CuentasScreen()),
+                    ),
+                  ),
                   _MenuItem(
                     icon: Icons.psychology_rounded,
                     iconBg: const Color(0xFFEDE9FE),

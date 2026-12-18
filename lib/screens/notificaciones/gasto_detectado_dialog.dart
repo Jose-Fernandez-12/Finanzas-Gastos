@@ -3,6 +3,8 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../core/transaction_classifier.dart';
 import '../../core/local_repository.dart';
+import '../../core/dao/cuentas_dao.dart';
+import '../../core/database_service.dart';
 import '../../core/notification_listener_channel.dart';
 import '../../models/tarjeta_credito.dart';
 
@@ -33,6 +35,10 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
   bool _saving = false;
   List<Map<String, dynamic>> _tarjetas = [];
   TarjetaCredito? _tarjetaSeleccionada;
+  List<Map<String, dynamic>> _cuentas = [];
+  int? _cuentaId;
+  Map<String, dynamic>? _parTransfer; // posible otra mitad de una transferencia propia
+  bool _esTransfer = false;
 
   @override
   void initState() {
@@ -50,6 +56,35 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
     _tarjetaSeleccionada = widget.classification.tarjetaMatch;
 
     if (_tipoSeleccionado == 'credito') _loadTarjetas();
+    _loadCuentas();
+  }
+
+  Future<void> _loadCuentas() async {
+    try {
+      final cuentas = await CuentasDao.cuentasConSaldo();
+      final sugerida = await CuentasDao.cuentaPorPaquete(widget.rawData['package_name'] as String?);
+      if (!mounted) return;
+      setState(() {
+        _cuentas = cuentas;
+        _cuentaId = sugerida ?? (cuentas.isNotEmpty ? cuentas.first['id'] as int : null);
+      });
+      await _buscarPar();
+    } catch (_) {}
+  }
+
+  /// Si hace poco salió (o entró) la misma plata en otra de mis cuentas, es probable
+  /// que sea una transferencia entre mis cuentas, no un gasto ni un ingreso real.
+  Future<void> _buscarPar() async {
+    if (_tipoSeleccionado == 'credito') return;
+    final monto = double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0;
+    if (monto <= 0) return;
+    final par = await CuentasDao.buscarParTransferencia(
+      nuevoEsIngreso: _tipoSeleccionado == 'ingreso', monto: monto, cuentaNuevaId: _cuentaId);
+    if (!mounted) return;
+    setState(() {
+      _parTransfer = par;
+      _esTransfer = par != null;
+    });
   }
 
   @override
@@ -85,7 +120,13 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
 
     setState(() => _saving = true);
     try {
-      if (_tipoSeleccionado == 'ingreso') {
+      final esEntrada = _tipoSeleccionado == 'ingreso';
+      if (_esTransfer && _parTransfer != null && _cuentaId != null && _tipoSeleccionado != 'credito') {
+        // Transferencia entre mis cuentas: mueve saldo, no cuenta como ingreso ni gasto.
+        await CuentasDao.convertirEnTransferencia(
+          previo: _parTransfer!, cuentaNuevaId: _cuentaId!, nuevoEsIngreso: esEntrada, monto: monto,
+          descripcion: 'Transferencia ${esEntrada ? 'desde' : 'hacia'} ${_parTransfer!['cuenta_nombre']}');
+      } else if (_tipoSeleccionado == 'ingreso') {
         final now = DateTime.now();
         final mesActualStr = mesActual();
         // Obtener primer categoria de ingreso activa o 1 por defecto
@@ -99,6 +140,11 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           'mes_referencia': mesActualStr,
           'notas':          'Auto-detectado · ${widget.rawData['app_label'] ?? ''}',
         });
+        if (_cuentaId != null) {
+          final r = await DatabaseService.instance.query('SELECT MAX(id) AS id FROM ingresos');
+          await CuentasDao.registrarMovimiento(cuentaId: _cuentaId!, tipo: CuentasDao.ingreso, monto: monto,
+            descripcion: _descCtrl.text.trim(), origen: 'notificacion', refTabla: 'ingresos', refId: r.first['id'] as int?);
+        }
       } else if (_tipoSeleccionado == 'credito' && _tarjetaSeleccionada != null) {
         // Crear como gasto_fijo simple en el mes actual (compra rapida, sin amortizacion)
         // Nota: el usuario puede luego ir a Tarjetas y registrar la amortizacion completa si lo desea
@@ -124,6 +170,11 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           'es_fijo':        0,
           'mes_referencia': mesActualStr,
         });
+        if (_cuentaId != null) {
+          final r = await DatabaseService.instance.query('SELECT MAX(id) AS id FROM gastos_fijos');
+          await CuentasDao.registrarMovimiento(cuentaId: _cuentaId!, tipo: CuentasDao.gasto, monto: monto,
+            descripcion: _descCtrl.text.trim(), origen: 'notificacion', refTabla: 'gastos_fijos', refId: r.first['id'] as int?);
+        }
       }
 
       if (widget.pendingIndex >= 0) {
@@ -135,7 +186,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
         widget.onDone();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_tipoSeleccionado == 'ingreso' ? 'Ingreso registrado correctamente' : 'Gasto registrado correctamente'),
+            content: Text(_esTransfer && _parTransfer != null ? 'Transferencia entre tus cuentas registrada' : (_tipoSeleccionado == 'ingreso' ? 'Ingreso registrado correctamente' : 'Gasto registrado correctamente')),
             backgroundColor: AppTheme.colorAlDia,
           ),
         );
@@ -296,7 +347,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                       label: 'Gasto simple',
                       icon: Icons.receipt_long_rounded,
                       selected: _tipoSeleccionado == 'simple',
-                      onTap: () => setState(() => _tipoSeleccionado = 'simple'),
+                      onTap: () { setState(() => _tipoSeleccionado = 'simple'); _buscarPar(); },
                     ),
                     _TipoChip(
                       label: 'Tarjeta de credito',
@@ -311,13 +362,36 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                       label: 'Ingreso',
                       icon: Icons.savings_rounded,
                       selected: _tipoSeleccionado == 'ingreso',
-                      onTap: () => setState(() => _tipoSeleccionado = 'ingreso'),
+                      onTap: () { setState(() => _tipoSeleccionado = 'ingreso'); _buscarPar(); },
                     ),
                   ],
                 ),
               ],
             ),
           ),
+
+          // Cuenta de dinero afectada (debito, efectivo, ingresos)
+          if (_tipoSeleccionado != 'credito' && _cuentas.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              value: _cuentaId,
+              dropdownColor: AppTheme.bgCard,
+              decoration: InputDecoration(labelText: _tipoSeleccionado == 'ingreso' ? 'Entró a la cuenta' : 'Se pagó desde la cuenta'),
+              style: const TextStyle(color: AppTheme.textPrimary),
+              items: _cuentas.map((c) => DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['nombre']}'))).toList(),
+              onChanged: (id) { setState(() => _cuentaId = id); _buscarPar(); },
+            ),
+            if (_parTransfer != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _esTransfer,
+                onChanged: (v) => setState(() => _esTransfer = v),
+                title: Text(_tipoSeleccionado == 'ingreso'
+                    ? 'Es una transferencia desde ${_parTransfer!['cuenta_nombre']}'
+                    : 'Es una transferencia hacia ${_parTransfer!['cuenta_nombre']}'),
+                subtitle: const Text('Mueve saldo entre tus cuentas; no cuenta como ingreso ni gasto.'),
+              ),
+          ],
 
           // Selector de tarjeta (si aplica)
           if (_tipoSeleccionado == 'credito' && _tarjetas.isNotEmpty) ...[

@@ -29,6 +29,8 @@ class DatabaseService {
         await db.execute("PRAGMA foreign_keys = ON;");
         // Migraciones de columnas seguras para bases de datos existentes
         await _runSafeMigrations(db);
+        // Cuentas con saldo y sus movimientos
+        await _ensureCuentasSchema(db);
         // Corrección de cuotas RappiCard
         await _fixRappiCardCuotas(db);
         // Limpieza de datos históricos
@@ -279,6 +281,40 @@ class DatabaseService {
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     // Para migraciones futuras: if (oldVersion < 2) { ... }
+  }
+
+  Future<void> _ensureCuentasSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cuentas (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre        TEXT NOT NULL,
+        banco_clave   TEXT,
+        tipo          TEXT DEFAULT 'banco',
+        saldo_inicial REAL NOT NULL DEFAULT 0,
+        color         TEXT DEFAULT '#6D28D9',
+        activa        INTEGER NOT NULL DEFAULT 1,
+        creado_en     TEXT DEFAULT (datetime('now'))
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS movimientos_cuenta (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        cuenta_id   INTEGER NOT NULL,
+        tipo        TEXT NOT NULL,
+        monto       REAL NOT NULL,
+        descripcion TEXT,
+        fecha       TEXT NOT NULL,
+        origen      TEXT DEFAULT 'manual',
+        ref_tabla   TEXT,
+        ref_id      INTEGER,
+        par_id      INTEGER,
+        FOREIGN KEY (cuenta_id) REFERENCES cuentas(id) ON DELETE CASCADE
+      )''');
+    final n = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM cuentas')) ?? 0;
+    if (n == 0) {
+      await db.insert('cuentas', {'nombre': 'Bancolombia', 'banco_clave': 'bancolombia', 'color': '#FACC15'});
+      await db.insert('cuentas', {'nombre': 'Nequi', 'banco_clave': 'nequi', 'color': '#DA0081'});
+      await db.insert('cuentas', {'nombre': 'Efectivo', 'banco_clave': 'efectivo', 'tipo': 'efectivo', 'color': '#16A34A'});
+    }
   }
 
   Future<void> _runSafeMigrations(Database db) async {
