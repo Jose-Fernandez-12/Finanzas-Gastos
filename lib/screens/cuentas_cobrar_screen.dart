@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
+import '../widgets/abrir_al_iniciar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../providers/cuentas_cobrar_provider.dart';
-import '../providers/dashboard_provider.dart';
 
 import '../models/cuenta_cobrar.dart';
 
 class CuentasCobrarScreen extends ConsumerStatefulWidget {
-  const CuentasCobrarScreen({super.key});
+  /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
+  final bool abrirFormulario;
+
+  const CuentasCobrarScreen({super.key, this.abrirFormulario = false});
   @override
   ConsumerState<CuentasCobrarScreen> createState() => _CuentasCobrarScreenState();
 }
@@ -22,17 +27,20 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
   @override
   Widget build(BuildContext context) {
     final cuentasAsync = ref.watch(cuentasCobrarProvider);
-    return Scaffold(
+    return AbrirAlIniciar(
+      activo: widget.abrirFormulario,
+      alIniciar: () => _showForm(context, ref),
+      child: Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: const Text('Cuentas por Cobrar', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
+        title: Text('Cuentas por Cobrar', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            onPressed: () => ref.invalidate(cuentasCobrarProvider),
+            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
+            onPressed: () => ref.refrescarDatos(),
           ),
         ],
       ),
@@ -43,8 +51,8 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
         child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 28),
       ),
       body: cuentasAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        loading: () => const EstadoCargando(),
+        error: (err, _) => EstadoError(error: err),
         data: (cuentasList) {
           // Calcular el total pendiente de cobro
           double totalPendiente = 0.0;
@@ -67,7 +75,7 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: const [
+                  children: [
                     Text('Deudores activos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                   ],
                 ),
@@ -75,18 +83,17 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
 
               Expanded(
                 child: cuentasList.isEmpty
-                    ? const Center(child: Text('Sin cuentas por cobrar', style: TextStyle(color: AppTheme.textSecondary)))
+                    ? Center(child: Text('Sin cuentas por cobrar', style: TextStyle(color: AppTheme.textSecondary)))
                     : RefreshIndicator(
                         color: AppTheme.primary,
-                        onRefresh: () async => ref.invalidate(cuentasCobrarProvider),
+                        onRefresh: () async => ref.refrescarDatos(),
                         child: ListView.builder(
                           padding: const EdgeInsets.all(16).copyWith(top: 4),
                           itemCount: cuentasList.length,
                           itemBuilder: (ctx, i) => _CuentaItem(
                             cuenta: cuentasList[i],
                             onPago: (monto) {
-                              ref.invalidate(cuentasCobrarProvider);
-                              ref.invalidate(dashboardProvider);
+                              ref.refrescarDatos();
 
                             },
                             onEdit: () => _showForm(context, ref, cuenta: cuentasList[i]),
@@ -98,6 +105,7 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
           );
         },
       ),
+    ),
     );
   }
 
@@ -110,8 +118,7 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
       builder:            (_) => _FormCuenta(
         cuenta: cuenta,
         onSave: () {
-          ref.invalidate(cuentasCobrarProvider);
-          ref.invalidate(dashboardProvider);
+          ref.refrescarDatos();
         },
       ),
     );
@@ -158,7 +165,7 @@ class _SummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 4),
-                const Text('TOTAL PENDIENTE', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                Text('TOTAL PENDIENTE', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
                 const SizedBox(height: 6),
                 Text(
                   formatCOP(monto),
@@ -241,12 +248,12 @@ class _CuentaItem extends StatelessWidget {
                   children: [
                     Text(
                       deudorNombre,
-                      style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 15),
+                      style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       cuenta.notas ?? 'Préstamo personal',
-                      style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                     ),
                   ],
                 ),
@@ -267,7 +274,7 @@ class _CuentaItem extends StatelessWidget {
                     ),
                     child: Text(
                       estado == 'AL_DIA' ? 'AL DÍA' : estado.replaceAll('_', ' '),
-                      style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -287,14 +294,14 @@ class _CuentaItem extends StatelessWidget {
           ),
           if (cuenta.telefono != null && cuenta.telefono!.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Tel: ${cuenta.telefono}', style: const TextStyle(color: AppTheme.textMuted, fontSize: 11)),
+            Text('Tel: ${cuenta.telefono}', style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
           ],
           
           // Footer: Límite & Registrar Pago (WhatsApp button omitted as requested)
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.only(top: 12),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(top: BorderSide(color: AppTheme.borderLight, style: BorderStyle.solid, width: 0.5)),
             ),
             child: Row(
@@ -302,13 +309,13 @@ class _CuentaItem extends StatelessWidget {
               children: [
                 Text(
                   'Límite: ${cuenta.fechaPrimerVencimiento != null ? formatFecha(cuenta.fechaPrimerVencimiento!) : 'Por definir'}',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.edit_rounded, size: 18, color: AppTheme.textMuted),
+                      icon: Icon(Icons.edit_rounded, size: 18, color: AppTheme.textMuted),
                       onPressed: onEdit,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
@@ -345,12 +352,12 @@ class _CuentaItem extends StatelessWidget {
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
         title: Text('Pago de ${cuenta.nombreDeudor}',
-            style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
+            style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
         content: TextField(
           controller:  montoCtrl,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style:       const TextStyle(color: AppTheme.textPrimary),
+          style:       TextStyle(color: AppTheme.textPrimary),
           decoration:  InputDecoration(
             labelText: 'Monto recibido',
             hintText:  'Max: ${formatCOP(cuenta.saldoPendiente)}',
@@ -371,8 +378,10 @@ class _CuentaItem extends StatelessWidget {
                   onPago(double.parse(montoCtrl.text));
                 }
               } catch (e) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos));
+                }
               }
             },
             child: const Text('Registrar'),
@@ -432,25 +441,25 @@ class _FormCuentaState extends State<_FormCuenta> {
             children: [
               Text(
                 _isEditing ? 'Editar deudor' : 'Nuevo deudor',
-                style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18),
+                style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18),
               ),
               const SizedBox(height: 20),
               TextFormField(
-                controller: _nombre, style: const TextStyle(color: AppTheme.textPrimary),
+                controller: _nombre, style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Nombre del deudor', hintText: 'Nombre completo'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _telefono, keyboardType: TextInputType.phone,
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Telefono (opcional)', hintText: '310...'),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _monto, keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Monto total prestado', hintText: '500000'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
@@ -459,7 +468,7 @@ class _FormCuentaState extends State<_FormCuenta> {
                 initialValue: _modalidad,
                 decoration:   const InputDecoration(labelText: 'Modalidad de pago'),
                 dropdownColor: AppTheme.surfaceColor,
-                style:        const TextStyle(color: AppTheme.textPrimary),
+                style:        TextStyle(color: AppTheme.textPrimary),
                 items: const [
                   DropdownMenuItem(value: 'CONTADO', child: Text('Contado (un pago)')),
                   DropdownMenuItem(value: 'CUOTAS',  child: Text('En cuotas')),
@@ -471,13 +480,13 @@ class _FormCuentaState extends State<_FormCuenta> {
                 TextFormField(
                   controller: _cuotas, keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.textPrimary),
                   decoration: const InputDecoration(labelText: 'Numero de cuotas', hintText: '4'),
                 ),
               ],
               const SizedBox(height: 12),
               TextFormField(
-                controller: _vencimiento, style: const TextStyle(color: AppTheme.textPrimary),
+                controller: _vencimiento, style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Fecha primer vencimiento', hintText: 'YYYY-MM-DD'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),

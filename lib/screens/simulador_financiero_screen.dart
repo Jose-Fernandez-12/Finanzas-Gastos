@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
+import '../core/nivel_riesgo.dart';
 import '../core/formatters.dart';
 import '../core/health_score_calculator.dart';
 import '../providers/dashboard_provider.dart';
@@ -40,8 +42,8 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
         scrolledUnderElevation: 1,
       ),
       body: dashAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const EstadoCargando(),
+        error: (e, _) => EstadoError(error: e),
         data: (response) {
           final data = response['data'] as Map<String, dynamic>;
           return _buildBody(data);
@@ -114,8 +116,8 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('\$0', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
-                  Text('\$50M', style: TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                  Text('\$0', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                  Text('\$50M', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
                 ],
               ),
             ],
@@ -272,7 +274,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
         'cuotas_tarjetas_mes': newCuotasTarj,
         'liquidez_disponible': newLiquidez,
         'porcentaje_endeudamiento': newPctEndeudamiento,
-        'nivel_riesgo': newPctEndeudamiento > 80 ? 'ALTO' : (newPctEndeudamiento > 50 ? 'MEDIO' : 'BAJO'),
+        'nivel_riesgo': NivelRiesgo.desdePorcentaje(newPctEndeudamiento).codigo,
       },
       'totales': {
         'deuda_tarjetas': newDeudaTarjetas,
@@ -323,7 +325,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
                 const SizedBox(height: 4),
                 Text(
                   'Tu Health Score ${isGood ? "se mantiene" : "caería"} de ${_scoreActual!.score} a ${_scoreSimulado!.score} puntos.',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
               ],
             ),
@@ -343,15 +345,15 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: AppTheme.borderLight),
       ),
       child: Row(
         children: [
           Expanded(
             flex: 2,
-            child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
           ),
           Expanded(
             child: Text(
@@ -360,7 +362,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
               textAlign: TextAlign.center,
             ),
           ),
-          const Icon(Icons.arrow_right_alt_rounded, size: 18, color: Color(0xFFD1D5DB)),
+          Icon(Icons.arrow_right_alt_rounded, size: 18, color: AppTheme.textMuted),
           Expanded(
             child: Text(
               isCurrency ? formatCOP(simulado) : '${simulado.round()}$suffix',
@@ -376,18 +378,18 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   Widget _sectionLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.2,
-        color: Color(0xFF9CA3AF),
+        color: AppTheme.textMuted,
       ),
     );
   }
 
   BoxDecoration _cardDecoration() => BoxDecoration(
-    color: Colors.white,
+    color: AppTheme.bgCard,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0xFFE5E7EB)),
+    border: Border.all(color: AppTheme.borderLight),
   );
 }

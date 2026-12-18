@@ -36,8 +36,8 @@ class _NotificationLogsScreenState extends State<NotificationLogsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        title: const Text('Limpiar logs', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: const Text('Se eliminaran todos los registros de notificaciones capturadas.',
+        title: Text('Limpiar logs', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+        content: Text('Se eliminaran todos los registros de notificaciones capturadas.',
             style: TextStyle(color: AppTheme.textSecondary)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -136,11 +136,11 @@ Fecha: ${log['timestamp'] ?? ''}
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: const Text('Log de Notificaciones',
+        title: Text('Log de Notificaciones',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [
           if (_logs.isNotEmpty)
             IconButton(
@@ -149,7 +149,7 @@ Fecha: ${log['timestamp'] ?? ''}
               onPressed: _clearLogs,
             ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
+            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
             tooltip: 'Refrescar',
             onPressed: _loadLogs,
           ),
@@ -170,10 +170,10 @@ Fecha: ${log['timestamp'] ?? ''}
         children: [
           Icon(Icons.history_rounded, size: 56, color: AppTheme.textMuted.withAlpha(80)),
           const SizedBox(height: 12),
-          const Text('No hay logs capturados',
+          Text('No hay logs capturados',
               style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          const Text('Las notificaciones recibidas apareceran aqui.',
+          Text('Las notificaciones recibidas apareceran aqui.',
               style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
         ],
       ),
@@ -273,7 +273,7 @@ class _LogCard extends StatelessWidget {
                       Text(
                         parseado ? 'Parseada' : 'No reconocida',
                         style: TextStyle(
-                          fontSize: 10, fontWeight: FontWeight.w600,
+                          fontSize: 11, fontWeight: FontWeight.w600,
                           color: parseado ? AppTheme.colorAlDia : AppTheme.textMuted,
                         ),
                       ),
@@ -281,11 +281,11 @@ class _LogCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(appLabel, style: const TextStyle(
+                Text(appLabel, style: TextStyle(
                     color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
                 const Spacer(),
                 Text(timestamp.length > 16 ? timestamp.substring(5, 16) : timestamp,
-                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 10)),
+                    style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
                 const SizedBox(width: 4),
                 InkWell(
                   onTap: onRegister,
@@ -301,7 +301,7 @@ class _LogCard extends StatelessWidget {
                       children: [
                         Icon(Icons.add_circle_outline_rounded, size: 14, color: AppTheme.primary),
                         SizedBox(width: 3),
-                        Text('Registrar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.primary)),
+                        Text('Registrar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primary)),
                       ],
                     ),
                   ),
@@ -310,7 +310,7 @@ class _LogCard extends StatelessWidget {
                 InkWell(
                   onTap: onCopy,
                   borderRadius: BorderRadius.circular(6),
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.all(4),
                     child: Icon(Icons.copy_rounded, size: 14, color: AppTheme.textMuted),
                   ),
@@ -320,16 +320,16 @@ class _LogCard extends StatelessWidget {
             const SizedBox(height: 8),
             // Titulo y cuerpo (texto crudo)
             if (titulo.isNotEmpty)
-              Text(titulo, style: const TextStyle(
+              Text(titulo, style: TextStyle(
                   color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
             if (cuerpo.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(cuerpo, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+              Text(cuerpo, style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
             ],
             // Datos detectados
             if (parseado) ...[
               const SizedBox(height: 8),
-              const Divider(color: AppTheme.borderLight, height: 1),
+              Divider(color: AppTheme.borderLight, height: 1),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -384,7 +384,7 @@ class _Chip extends StatelessWidget {
         children: [
           Icon(icon, size: 11, color: color),
           const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600)),
+          Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
         ],
       ),
     );

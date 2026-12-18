@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../providers/logros_provider.dart';
@@ -49,8 +50,8 @@ class TrofeosScreen extends ConsumerWidget {
         scrolledUnderElevation: 1,
       ),
       body: logrosAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const EstadoCargando(),
+        error: (e, _) => EstadoError(error: e),
         data: (logros) {
           final completados = logros.where((l) => l.completado).toList();
           final pendientes = logros.where((l) => !l.completado).toList();
@@ -161,7 +162,7 @@ class TrofeosScreen extends ConsumerWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
@@ -238,15 +239,15 @@ class _LogroCard extends StatelessWidget {
               height: 50,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: logro.completado ? color.withAlpha(25) : const Color(0xFFF3F4F6),
+                color: logro.completado ? color.withAlpha(25) : AppTheme.bgCardWarm,
                 border: Border.all(
-                  color: logro.completado ? color : const Color(0xFFE5E7EB),
+                  color: logro.completado ? color : AppTheme.borderLight,
                   width: 2,
                 ),
               ),
               child: Icon(
                 icon,
-                color: logro.completado ? color : const Color(0xFFD1D5DB),
+                color: logro.completado ? color : AppTheme.textMuted,
                 size: 22,
               ),
             ),
@@ -262,7 +263,7 @@ class _LogroCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: logro.completado ? AppTheme.textPrimary : const Color(0xFF9CA3AF),
+                      color: logro.completado ? AppTheme.textPrimary : AppTheme.textMuted,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -270,7 +271,7 @@ class _LogroCard extends StatelessWidget {
                     logro.descripcion,
                     style: TextStyle(
                       fontSize: 11,
-                      color: logro.completado ? const Color(0xFF6B7280) : const Color(0xFFD1D5DB),
+                      color: logro.completado ? AppTheme.textMuted : AppTheme.textMuted,
                     ),
                   ),
                   if (!logro.completado) ...[
@@ -280,7 +281,7 @@ class _LogroCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: logro.porcentaje,
-                        backgroundColor: const Color(0xFFF3F4F6),
+                        backgroundColor: AppTheme.bgCardWarm,
                         valueColor: AlwaysStoppedAnimation(color.withAlpha(150)),
                         minHeight: 5,
                       ),

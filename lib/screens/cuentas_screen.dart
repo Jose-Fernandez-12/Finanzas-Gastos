@@ -3,14 +3,6 @@ import '../core/dao/cuentas_dao.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
 
-Color _hex(String? h) {
-  try {
-    return Color(int.parse('FF${(h ?? '#6D28D9').replaceAll('#', '')}', radix: 16));
-  } catch (_) {
-    return AppTheme.primary;
-  }
-}
-
 double _num(String t) => double.tryParse(t.replaceAll('.', '').replaceAll(',', '.').replaceAll(r'$', '').trim()) ?? 0;
 
 
@@ -81,7 +73,7 @@ class CuentaCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: Colors.white.withAlpha(36), borderRadius: BorderRadius.circular(8)),
                 child: Text((tiposCuenta[tipo] ?? 'Débito').toUpperCase(),
-                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
               ),
               const Spacer(),
               const Text('Saldo disponible', style: TextStyle(color: Colors.white60, fontSize: 11)),
@@ -107,7 +99,7 @@ Future<bool> mostrarNuevaCuenta(BuildContext context) async {
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: nombre, decoration: const InputDecoration(labelText: 'Nombre (ej. Nu, Davivienda)')),
         DropdownButtonFormField<String>(
-          value: tipo,
+          initialValue: tipo,
           decoration: const InputDecoration(labelText: 'Tipo'),
           items: [for (final e in tiposCuenta.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: (v) => set(() => tipo = v!),
@@ -136,7 +128,7 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
     context: context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
       DropdownButtonFormField<int> dd(String label, int v, void Function(int) on) => DropdownButtonFormField<int>(
-            value: v,
+            initialValue: v,
             decoration: InputDecoration(labelText: label),
             items: [for (final c in cuentas) DropdownMenuItem(value: c['id'] as int, child: Text('${c['nombre']}'))],
             onChanged: (x) => set(() => on(x!)),
@@ -164,7 +156,7 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
 
 class CuentaDetalleScreen extends StatefulWidget {
   final Map<String, dynamic> cuenta;
-  const CuentaDetalleScreen({required this.cuenta});
+  const CuentaDetalleScreen({super.key, required this.cuenta});
   @override
   State<CuentaDetalleScreen> createState() => CuentaDetalleScreenState();
 }
@@ -216,10 +208,10 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: Text('${widget.cuenta['nombre']}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+        title: Text('${widget.cuenta['nombre']}', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [IconButton(tooltip: 'Corregir saldo', icon: const Icon(Icons.edit_rounded), onPressed: _corregir)],
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -230,9 +222,9 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
           return ListView(padding: const EdgeInsets.all(16), children: [
             Center(child: Text(formatCOP(_saldo), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w800))),
             const SizedBox(height: 4),
-            const Center(child: Text('Saldo actual', style: TextStyle(color: AppTheme.textMuted))),
+            Center(child: Text('Saldo actual', style: TextStyle(color: AppTheme.textMuted))),
             const SizedBox(height: 20),
-            if (movs.isEmpty) const Text('Sin movimientos todavía', style: TextStyle(color: AppTheme.textMuted)),
+            if (movs.isEmpty) Text('Sin movimientos todavía', style: TextStyle(color: AppTheme.textMuted)),
             for (final m in movs)
               Builder(builder: (_) {
                 final t = m['tipo'] as String;
@@ -246,7 +238,7 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${m['descripcion'] ?? _etiqueta(t)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text('${_etiqueta(t)} · ${(m['fecha'] as String).substring(0, 16).replaceFirst('T', ' ')}',
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
                     ])),
                     Text('${entra ? '+' : '-'}${formatCOP(monto.abs())}',
                         style: AppTheme.monoStyle(color: entra ? AppTheme.colorAlDia : AppTheme.colorGastos, fontSize: 14, fontWeight: FontWeight.w700)),

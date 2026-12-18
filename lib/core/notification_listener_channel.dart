@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Canal de comunicacion entre Flutter y el NotificationListenerService nativo de Android.
@@ -13,8 +14,13 @@ class NotificationListenerChannel {
 
   Stream<Map<String, dynamic>>? _eventStream;
 
-  /// Stream de transacciones detectadas en tiempo real (solo cuando la app esta abierta)
+  /// El servicio nativo solo existe en Android.
+  bool get disponible => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Stream de transacciones detectadas en tiempo real (solo cuando la app esta abierta).
+  /// Fuera de Android es un stream vacío (antes lanzaba MissingPluginException).
   Stream<Map<String, dynamic>> get transactionStream {
+    if (!disponible) return const Stream.empty();
     _eventStream ??= _event
         .receiveBroadcastStream()
         .map((event) => Map<String, dynamic>.from(event as Map));

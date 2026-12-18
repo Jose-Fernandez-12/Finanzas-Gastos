@@ -74,7 +74,7 @@ class _FormTarjetaState extends State<FormTarjeta> {
             mainAxisSize:       MainAxisSize.min,
             children: [
               Text(widget.tarjeta == null ? 'Nueva tarjeta de credito' : 'Editar tarjeta',
-                  style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
+                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
               const SizedBox(height: 20),
               _Field(ctrl: _banco,  label: 'Banco',        hint: 'Ej: Bancolombia'),
               _Field(ctrl: _nombre, label: 'Nombre',       hint: 'Ej: Visa Oro'),
@@ -144,10 +144,10 @@ class _FormTarjetaState extends State<FormTarjeta> {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppTheme.bgCard,
-            title: const Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+            title: Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
             content: Text(
               e.toString().replaceAll('Exception: ', ''),
-              style: const TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondary),
             ),
             actions: [
               TextButton(
@@ -217,14 +217,14 @@ class _FormCompraState extends State<FormCompra> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize:       MainAxisSize.min,
             children: [
-              const Text('Registrar compra',
+              Text('Registrar compra',
                   style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
               const SizedBox(height: 20),
               SwitchListTile(
-                title: const Text('Es un avance de efectivo', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
+                title: Text('Es un avance de efectivo', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
                 value: _esAvance,
                 onChanged: (val) => setState(() => _esAvance = val),
-                activeColor: AppTheme.primary,
+                activeThumbColor: AppTheme.primary,
                 contentPadding: EdgeInsets.zero,
               ),
               const SizedBox(height: 10),
@@ -238,10 +238,10 @@ class _FormCompraState extends State<FormCompra> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value:       _tipoTasa,
+                    initialValue:       _tipoTasa,
                     decoration:  const InputDecoration(labelText: 'Tipo de tasa'),
                     dropdownColor: AppTheme.surfaceColor,
-                    style:       const TextStyle(color: AppTheme.textPrimary),
+                    style:       TextStyle(color: AppTheme.textPrimary),
                     items: const [
                       DropdownMenuItem(value: 'MENSUAL', child: Text('Mensual')),
                       DropdownMenuItem(value: 'EA',      child: Text('E.A. Anual')),
@@ -259,7 +259,7 @@ class _FormCompraState extends State<FormCompra> {
                   color: AppTheme.surfaceColor,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
+                child: Text(
                   'El sistema calculara automaticamente la tabla de amortizacion con el sistema de cuota fija (Frances) y la proyectara mes a mes.',
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
@@ -309,10 +309,10 @@ class _FormCompraState extends State<FormCompra> {
             context: context,
             builder: (ctx) => AlertDialog(
               backgroundColor: AppTheme.bgCard,
-              title: const Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+              title: Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
               content: Text(
                 (result['error']?.toString() ?? 'No se pudo registrar la compra.').replaceAll('Exception: ', ''),
-                style: const TextStyle(color: AppTheme.textSecondary),
+                style: TextStyle(color: AppTheme.textSecondary),
               ),
               actions: [
                 TextButton(
@@ -347,10 +347,10 @@ class _FormCompraState extends State<FormCompra> {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: AppTheme.bgCard,
-            title: const Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+            title: Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
             content: Text(
               e.toString().replaceAll('Exception: ', ''),
-              style: const TextStyle(color: AppTheme.textSecondary),
+              style: TextStyle(color: AppTheme.textSecondary),
             ),
             actions: [
               TextButton(
@@ -390,7 +390,7 @@ class _Field extends StatelessWidget {
     child: TextFormField(
       controller:  ctrl,
       keyboardType: keyboardType,
-      style:       const TextStyle(color: AppTheme.textPrimary),
+      style:       TextStyle(color: AppTheme.textPrimary),
       decoration:  InputDecoration(labelText: label, hintText: hint),
       validator:   (v) => isRequired && (v == null || v.trim().isEmpty) ? 'Requerido' : null,
     ),

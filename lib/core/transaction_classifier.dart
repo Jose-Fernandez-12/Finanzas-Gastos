@@ -120,7 +120,13 @@ class TransactionClassifier {
     return 2; // General / Otros
   }
 
+  /// Las palabras clave cortas (como 'ara' o 'd1') deben coincidir como
+  /// palabra completa; si no, 'ara' encajaba dentro de "Zara" y la compra se
+  /// clasificaba como Alimentación.
   static bool _matchesAny(String text, List<String> keywords) {
-    return keywords.any((k) => text.contains(k));
+    return keywords.any((k) {
+      if (k.length > 3) return text.contains(k);
+      return RegExp('(^|[^a-z0-9])${RegExp.escape(k)}(\$|[^a-z0-9])').hasMatch(text);
+    });
   }
 }

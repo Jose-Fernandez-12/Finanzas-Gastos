@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'datos_version_provider.dart';
 import '../core/database_service.dart';
 
 class Sobre {
@@ -87,6 +88,7 @@ class SobreGasto {
 }
 
 final presupuestoProvider = FutureProvider.family<PresupuestoState, String>((ref, mes) async {
+  ref.watch(datosVersionProvider);
   final db = DatabaseService.instance;
 
   // Obtener ingresos del mes (incluyendo ingresos fijos)

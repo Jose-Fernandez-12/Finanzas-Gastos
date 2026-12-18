@@ -4,7 +4,6 @@ import '../../core/theme.dart';
 import '../../core/transaction_classifier.dart';
 import '../../core/local_repository.dart';
 import '../../core/dao/cuentas_dao.dart';
-import '../../core/database_service.dart';
 import '../../core/notification_listener_channel.dart';
 import '../../models/tarjeta_credito.dart';
 
@@ -129,9 +128,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       } else if (_tipoSeleccionado == 'ingreso') {
         final now = DateTime.now();
         final mesActualStr = mesActual();
-        // Obtener primer categoria de ingreso activa o 1 por defecto
-        final categorias = await LocalRepository.instance.getIngresos(); // check database service if needed, default id 1
-        await LocalRepository.instance.createIngreso({
+        final ingresoId = await LocalRepository.instance.createIngreso({
           'categoria_id':   1,
           'descripcion':    _descCtrl.text.trim(),
           'monto':          monto,
@@ -141,9 +138,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           'notas':          'Auto-detectado · ${widget.rawData['app_label'] ?? ''}',
         });
         if (_cuentaId != null) {
-          final r = await DatabaseService.instance.query('SELECT MAX(id) AS id FROM ingresos');
           await CuentasDao.registrarMovimiento(cuentaId: _cuentaId!, tipo: CuentasDao.ingreso, monto: monto,
-            descripcion: _descCtrl.text.trim(), origen: 'notificacion', refTabla: 'ingresos', refId: r.first['id'] as int?);
+            descripcion: _descCtrl.text.trim(), origen: 'notificacion', refTabla: 'ingresos', refId: ingresoId);
         }
       } else if (_tipoSeleccionado == 'credito' && _tarjetaSeleccionada != null) {
         // Crear como gasto_fijo simple en el mes actual (compra rapida, sin amortizacion)
@@ -161,7 +157,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       } else {
         // Gasto simple
         final mesActualStr = mesActual();
-        await LocalRepository.instance.createGastoFijo({
+        final gastoId = await LocalRepository.instance.createGastoFijo({
           'categoria_id':   TransactionClassifier.suggestCategoryId(_descCtrl.text),
           'nombre':         _descCtrl.text.trim(),
           'monto':          monto,
@@ -171,9 +167,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           'mes_referencia': mesActualStr,
         });
         if (_cuentaId != null) {
-          final r = await DatabaseService.instance.query('SELECT MAX(id) AS id FROM gastos_fijos');
           await CuentasDao.registrarMovimiento(cuentaId: _cuentaId!, tipo: CuentasDao.gasto, monto: monto,
-            descripcion: _descCtrl.text.trim(), origen: 'notificacion', refTabla: 'gastos_fijos', refId: r.first['id'] as int?);
+            descripcion: _descCtrl.text.trim(), origen: 'notificacion', refTabla: 'gastos_fijos', refId: gastoId);
         }
       }
 
@@ -223,7 +218,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
         left: 24, right: 24, top: 24,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -247,15 +242,15 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_tipoSeleccionado == 'ingreso' ? 'Ingreso detectado 💰' : 'Compra detectada', style: const TextStyle(
+                    Text(_tipoSeleccionado == 'ingreso' ? 'Ingreso detectado 💰' : 'Compra detectada', style: TextStyle(
                       color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 16)),
                     Text('Desde $appLabel · ${tsLabel.length > 10 ? tsLabel.substring(0, 16) : tsLabel}',
-                        style: const TextStyle(color: AppTheme.textMuted, fontSize: 11)),
+                        style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
                   ],
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, color: AppTheme.textMuted, size: 20),
+                icon: Icon(Icons.close, color: AppTheme.textMuted, size: 20),
                 onPressed: _discard,
               ),
             ],
@@ -289,7 +284,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
             ),
 
           const SizedBox(height: 20),
-          const Divider(color: AppTheme.borderLight),
+          Divider(color: AppTheme.borderLight),
           const SizedBox(height: 16),
 
           // Monto grande
@@ -306,7 +301,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           // Campo descripcion
           TextFormField(
             controller: _descCtrl,
-            style: const TextStyle(color: AppTheme.textPrimary),
+            style: TextStyle(color: AppTheme.textPrimary),
             decoration: const InputDecoration(
               labelText: 'Descripcion',
               prefixIcon: Icon(Icons.edit_rounded, size: 18),
@@ -318,7 +313,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           TextFormField(
             controller: _montoCtrl,
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: AppTheme.textPrimary),
+            style: TextStyle(color: AppTheme.textPrimary),
             decoration: const InputDecoration(
               labelText: 'Monto',
               prefixIcon: Icon(Icons.attach_money_rounded, size: 18),
@@ -336,7 +331,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Registrar como:', style: TextStyle(
+                Text('Registrar como:', style: TextStyle(
                   color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Wrap(
@@ -374,10 +369,10 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           if (_tipoSeleccionado != 'credito' && _cuentas.isNotEmpty) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
-              value: _cuentaId,
+              initialValue: _cuentaId,
               dropdownColor: AppTheme.bgCard,
               decoration: InputDecoration(labelText: _tipoSeleccionado == 'ingreso' ? 'Entró a la cuenta' : 'Se pagó desde la cuenta'),
-              style: const TextStyle(color: AppTheme.textPrimary),
+              style: TextStyle(color: AppTheme.textPrimary),
               items: _cuentas.map((c) => DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['nombre']}'))).toList(),
               onChanged: (id) { setState(() => _cuentaId = id); _buscarPar(); },
             ),
@@ -397,10 +392,10 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           if (_tipoSeleccionado == 'credito' && _tarjetas.isNotEmpty) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
-              value: _tarjetaSeleccionada?.id,
+              initialValue: _tarjetaSeleccionada?.id,
               dropdownColor: AppTheme.bgCard,
               decoration: const InputDecoration(labelText: 'Tarjeta'),
-              style: const TextStyle(color: AppTheme.textPrimary),
+              style: TextStyle(color: AppTheme.textPrimary),
               items: _tarjetas.map((t) => DropdownMenuItem<int>(
                 value: t['id'] as int,
                 child: Text('${t['banco']} · ${t['nombre_tarjeta']}'),

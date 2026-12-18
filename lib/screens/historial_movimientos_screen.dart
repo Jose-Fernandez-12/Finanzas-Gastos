@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/dao/ingresos_dao.dart';
 import '../core/dao/gastos_dao.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
-import '../providers/ingresos_provider.dart';
-import '../providers/gastos_provider.dart';
-import '../providers/dashboard_provider.dart';
 import 'ingresos_screen.dart';
 import 'gastos_screen.dart';
 
 final allIngresosProvider = FutureProvider<List<Ingreso>>((ref) async {
+  ref.watch(datosVersionProvider);
   return await IngresosDao.instance.getIngresos(mes: 'all');
 });
 
 final allGastosProvider = FutureProvider<List<GastoFijo>>((ref) async {
+  ref.watch(datosVersionProvider);
   return await GastosDao.instance.getGastosFijos(mes: 'all');
 });
 
@@ -55,10 +56,10 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: const Text('Historial de Movimientos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
+        title: Text('Historial de Movimientos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
       ),
       body: Column(
         children: [
@@ -69,10 +70,10 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
               controller: _searchCtrl,
               decoration: InputDecoration(
                 hintText: 'Buscar por concepto o categoría...',
-                prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.textMuted),
+                prefixIcon: Icon(Icons.search_rounded, color: AppTheme.textMuted),
                 suffixIcon: _searchCtrl.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, color: AppTheme.textMuted),
+                        icon: Icon(Icons.clear_rounded, color: AppTheme.textMuted),
                         onPressed: () => _searchCtrl.clear(),
                       )
                     : null,
@@ -85,7 +86,7 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.borderSoft),
+                  borderSide: BorderSide(color: AppTheme.borderSoft),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -98,11 +99,11 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
           // Lista de movimientos unificada
           Expanded(
             child: ingresosAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-              error: (err, _) => Center(child: Text('Error al cargar ingresos: $err')),
+              loading: () => const EstadoCargando(),
+              error: (err, _) => EstadoError(error: err),
               data: (ingresos) => gastosAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-                error: (err, _) => Center(child: Text('Error al cargar gastos: $err')),
+                loading: () => const EstadoCargando(),
+                error: (err, _) => EstadoError(error: err),
                 data: (gastos) {
                   final items = _buildAndFilterMovimientos(ingresos, gastos);
 
@@ -113,7 +114,7 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
                         children: [
                           Icon(Icons.search_off_rounded, size: 48, color: AppTheme.textMuted.withAlpha(120)),
                           const SizedBox(height: 12),
-                          const Text('No se encontraron movimientos', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          Text('No se encontraron movimientos', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                         ],
                       ),
                     );
@@ -254,7 +255,7 @@ class _TxDateHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: AppTheme.textMuted,
@@ -295,9 +296,7 @@ class _TransactionRow extends ConsumerWidget {
             builder: (_) => FormIngreso(
               ingreso: tx.ingreso,
               onSave: (_) {
-                ref.invalidate(allIngresosProvider);
-                ref.invalidate(ingresosProvider);
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
               },
             ),
           );
@@ -310,9 +309,7 @@ class _TransactionRow extends ConsumerWidget {
             builder: (_) => FormGasto(
               gastoExistente: tx.gasto,
               onSave: (_) {
-                ref.invalidate(allGastosProvider);
-                ref.invalidate(gastosProvider);
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
               },
             ),
           );
@@ -349,7 +346,7 @@ class _TransactionRow extends ConsumerWidget {
                 children: [
                   Text(
                     tx.nombre,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textPrimary,
@@ -358,7 +355,7 @@ class _TransactionRow extends ConsumerWidget {
                   ),
                   Text(
                     '${tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   ),
                 ],
               ),

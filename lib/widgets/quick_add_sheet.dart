@@ -29,7 +29,7 @@ class QuickAddSheet extends StatelessWidget {
     final actions = _actionsFor(context);
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
@@ -53,7 +53,7 @@ class QuickAddSheet extends StatelessWidget {
             ),
           ),
           // Titulo
-          const Text(
+          Text(
             'Agregar',
             style: TextStyle(
               fontSize: 17,
@@ -181,7 +181,7 @@ class _ActionTile extends StatelessWidget {
                     children: [
                       Text(
                         action.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: AppTheme.textPrimary,
@@ -190,7 +190,7 @@ class _ActionTile extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         action.desc,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           color: AppTheme.textMuted,
                         ),
@@ -198,7 +198,7 @@ class _ActionTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
+                Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
               ],
             ),
           ),

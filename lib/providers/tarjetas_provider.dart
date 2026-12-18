@@ -1,18 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'datos_version_provider.dart';
 import '../core/dao/tarjetas_dao.dart';
 import '../models/tarjeta_credito.dart';
 import '../models/compra_tarjeta.dart';
 import '../models/cuota_amortizacion.dart';
 
 final tarjetasProvider = FutureProvider<List<TarjetaCredito>>((ref) async {
+  ref.watch(datosVersionProvider);
   return await TarjetasDao.instance.getTarjetas();
 });
 
 final comprasTarjetaProvider = FutureProvider.family<List<CompraTarjeta>, int>((ref, tarjetaId) async {
+  ref.watch(datosVersionProvider);
   return await TarjetasDao.instance.getComprasTarjeta(tarjetaId);
 });
 
 final comprasActivasProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(datosVersionProvider);
   final tarjetas = await ref.watch(tarjetasProvider.future);
   List<Map<String, dynamic>> activas = [];
   
@@ -73,6 +77,7 @@ final comprasActivasProvider = FutureProvider<List<Map<String, dynamic>>>((ref) 
 });
 
 final todasLasComprasProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(datosVersionProvider);
   final tarjetas = await ref.watch(tarjetasProvider.future);
   List<Map<String, dynamic>> todas = [];
   

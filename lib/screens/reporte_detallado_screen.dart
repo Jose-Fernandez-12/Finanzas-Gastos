@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../core/theme.dart';
@@ -14,8 +15,8 @@ class ReporteDetalladoView extends ConsumerWidget {
     final dashboardAsync = ref.watch(dashboardProvider);
 
     return dashboardAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-      error: (err, stack) => Center(child: Text('Error: $err')),
+      loading: () => const EstadoCargando(),
+      error: (err, _) => EstadoError(error: err),
       data: (response) {
           final data = response['data'] as Map<String, dynamic>;
           final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
@@ -149,7 +150,7 @@ class ReporteDetalladoView extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Proporción: Ingresos vs Egresos', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('Proporción: Ingresos vs Egresos', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 20),
           SizedBox(
             height: 200,
@@ -201,7 +202,7 @@ class ReporteDetalladoView extends ConsumerWidget {
             children: [
               const Icon(Icons.credit_card, color: AppTheme.colorDeudas),
               const SizedBox(width: 8),
-              const Text('Análisis de Tarjetas', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('Análisis de Tarjetas', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 8),
@@ -218,7 +219,7 @@ class ReporteDetalladoView extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(mapa['nombre_tarjeta'], style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+                  Text(mapa['nombre_tarjeta'], style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
                   const SizedBox(height: 4),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -251,7 +252,7 @@ class ReporteDetalladoView extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Próximas Cuotas Detalladas (45 Días)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('Próximas Cuotas Detalladas (45 Días)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           ...cuotas.map((c) {
             final cuota = Map<String, dynamic>.from(c);
@@ -265,14 +266,14 @@ class ReporteDetalladoView extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Icon(Icons.receipt_long, color: AppTheme.textSecondary, size: 24),
+                  Icon(Icons.receipt_long, color: AppTheme.textSecondary, size: 24),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(cuota['compra_descripcion'] ?? 'Cuota', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        Text('${cuota['nombre_tarjeta']} - Cuota ${cuota['numero_cuota']}', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                        Text('${cuota['nombre_tarjeta']} - Cuota ${cuota['numero_cuota']}', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                         Text('Vence: ${formatFecha(cuota['fecha_vencimiento']?.toString())}', style: const TextStyle(fontSize: 12, color: AppTheme.colorGastos, fontWeight: FontWeight.w600)),
                       ],
                     ),
@@ -298,7 +299,7 @@ class ReporteDetalladoView extends ConsumerWidget {
             children: [
               const Icon(Icons.savings, color: AppTheme.colorAhorros),
               const SizedBox(width: 8),
-              const Text('Respaldo Financiero (Ahorros)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('Respaldo Financiero (Ahorros)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 8),
@@ -321,7 +322,7 @@ class ReporteDetalladoView extends ConsumerWidget {
                     children: [
                       Text(formatCOP(actual), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
                       if (meta != null && meta > 0)
-                        Text('Meta: ${formatCOP(meta)}', style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 10)),
+                        Text('Meta: ${formatCOP(meta)}', style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 11)),
                     ],
                   ),
                 ],
@@ -346,7 +347,7 @@ class ReporteDetalladoView extends ConsumerWidget {
             children: [
               const Icon(Icons.people, color: AppTheme.primary),
               const SizedBox(width: 8),
-              const Text('Cuentas por Cobrar', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('Cuentas por Cobrar', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 8),
@@ -422,7 +423,7 @@ class _Indicator extends StatelessWidget {
           decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         ),
         const SizedBox(width: 8),
-        Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary)),
+        Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary)),
       ],
     );
   }

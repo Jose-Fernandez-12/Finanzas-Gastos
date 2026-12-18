@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/tema_provider.dart';
 import '../core/theme.dart';
 import '../core/notification_listener_channel.dart';
 import 'notificaciones/notification_logs_screen.dart';
@@ -46,8 +48,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        title: const Text('Borrar todos los datos?', style: TextStyle(color: AppTheme.textPrimary)),
-        content: const Text(
+        title: Text('Borrar todos los datos?', style: TextStyle(color: AppTheme.textPrimary)),
+        content: Text(
           'Esto eliminara la base de datos actual y restaurara los datos de prueba originales la proxima vez que abras la app. La app se cerrara.',
           style: TextStyle(color: AppTheme.textSecondary),
         ),
@@ -104,8 +106,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           context: context,
           builder: (c) => AlertDialog(
             backgroundColor: AppTheme.bgCard,
-            title: const Text('¿Importar copia de seguridad?', style: TextStyle(color: AppTheme.textPrimary)),
-            content: const Text('Esto reemplazará todos tus datos actuales con los del archivo seleccionado. La app se cerrará para aplicar los cambios.', style: TextStyle(color: AppTheme.textSecondary)),
+            title: Text('¿Importar copia de seguridad?', style: TextStyle(color: AppTheme.textPrimary)),
+            content: Text('Esto reemplazará todos tus datos actuales con los del archivo seleccionado. La app se cerrará para aplicar los cambios.', style: TextStyle(color: AppTheme.textSecondary)),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
               ElevatedButton(
@@ -139,22 +141,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: const Text('Configuracion',
+        title: Text('Configuracion',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ─── Seccion: Apariencia ─────────────────────────────────
+            _SectionHeader(title: 'Apariencia', icon: Icons.palette_outlined),
+            const SizedBox(height: 10),
+            const _SelectorTema(),
+
+            const SizedBox(height: 32),
+
             // ─── Seccion: Modo Local ─────────────────────────────────
             _SectionHeader(title: 'Modo Local (Offline)', icon: Icons.storage_rounded),
             const SizedBox(height: 10),
             _InfoCard(
-              child: const Text(
+              child: Text(
                 'La aplicacion esta configurada para funcionar 100% de manera local. Todos tus datos se guardan de forma segura en este dispositivo usando SQLite.\n\nNo se requiere conexion a internet ni a un servidor externo.',
                 style: TextStyle(color: AppTheme.textSecondary, fontSize: 14, height: 1.5),
               ),
@@ -165,7 +174,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // ─── Seccion: Captura automatica ─────────────────────────
             _SectionHeader(title: 'Captura automatica de gastos', icon: Icons.notifications_active_rounded),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Detecta compras desde notificaciones de Google Pay, Nu, Bancolombia y mas.',
               style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
@@ -212,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     _permissionGranted
                                         ? 'Las notificaciones de pago seran detectadas'
                                         : 'Otorga el permiso para activar la captura',
-                                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                                    style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
                                   ),
                                 ],
                               ),
@@ -220,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Switch(
                               value: _permissionGranted,
                               activeTrackColor: AppTheme.primary.withAlpha(100),
-                              activeColor: AppTheme.primary,
+                              activeThumbColor: AppTheme.primary,
                               onChanged: (val) async {
                                 // Siempre abrir la configuracion, ya sea para apagar o prender
                                 await NotificationListenerChannel.instance.openPermissionSettings();
@@ -234,15 +243,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                         if (_permissionGranted) ...[
                           const SizedBox(height: 12),
-                          const Divider(color: AppTheme.borderLight),
+                          Divider(color: AppTheme.borderLight),
                           const SizedBox(height: 8),
 
                           // Toggle de logging
                           Row(
                             children: [
-                              const Icon(Icons.receipt_long_rounded, size: 18, color: AppTheme.textSecondary),
+                              Icon(Icons.receipt_long_rounded, size: 18, color: AppTheme.textSecondary),
                               const SizedBox(width: 10),
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -257,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Switch(
                                 value: _loggingEnabled,
                                 activeTrackColor: AppTheme.primary.withAlpha(100),
-                                activeColor: AppTheme.primary,
+                                activeThumbColor: AppTheme.primary,
                                 onChanged: (val) async {
                                   await NotificationListenerChannel.instance.setLoggingEnabled(val);
                                   setState(() => _loggingEnabled = val);
@@ -301,11 +310,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 
                                 // Show pending transactions (this triggers the first one, which then chains if there are more)
                                 final pending = await NotificationListenerChannel.instance.getPendingTransactions();
-                                if (pending.isEmpty && mounted) {
+                                if (pending.isEmpty && context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(content: Text('No se encontraron notificaciones de pagos pendientes.')),
                                   );
-                                } else if (mounted) {
+                                } else if (context.mounted) {
                                   // Just reload Dashboard or let Dashboard handle it? 
                                   // The Dashboard handles it in `initState`, but we are in Settings.
                                   // Let's pop back to Dashboard so it can trigger them, or we can trigger the dialog here?
@@ -320,9 +329,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                         // Apps soportadas
                         const SizedBox(height: 12),
-                        const Divider(color: AppTheme.borderLight),
+                        Divider(color: AppTheme.borderLight),
                         const SizedBox(height: 8),
-                        const Align(
+                        Align(
                           alignment: Alignment.centerLeft,
                           child: Text('Apps soportadas:', style: TextStyle(
                               color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
@@ -351,7 +360,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _InfoCard(
               child: Column(
                 children: [
-                  const Text(
+                  Text(
                     'Exporta tu base de datos para guardarla en otro lugar o impórtala si cambiaste de dispositivo o reinstalaste la app.',
                     style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.5),
                   ),
@@ -407,16 +416,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 class _SectionHeader extends StatelessWidget {
   final String title;
   final IconData icon;
-  final Color color;
-  const _SectionHeader({required this.title, required this.icon, this.color = AppTheme.textPrimary});
+  final Color? color;
+  const _SectionHeader({required this.title, required this.icon, this.color});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: color),
+        Icon(icon, size: 18, color: color ?? AppTheme.textPrimary),
         const SizedBox(width: 8),
-        Text(title, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w700)),
+        Text(title, style: TextStyle(color: color ?? AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w700)),
       ],
     );
   }
@@ -457,8 +466,30 @@ class _AppChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppTheme.borderLight),
       ),
-      child: Text(label, style: const TextStyle(
+      child: Text(label, style: TextStyle(
           color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+    );
+  }
+}
+
+/// Selector Sistema / Claro / Oscuro.
+class _SelectorTema extends ConsumerWidget {
+  const _SelectorTema();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final modo = ref.watch(temaProvider);
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<ThemeMode>(
+        segments: const [
+          ButtonSegment(value: ThemeMode.system, label: Text('Sistema'), icon: Icon(Icons.brightness_auto_rounded)),
+          ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.light_mode_rounded)),
+          ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode_rounded)),
+        ],
+        selected: {modo},
+        onSelectionChanged: (s) => ref.read(temaProvider.notifier).cambiar(s.first),
+      ),
     );
   }
 }

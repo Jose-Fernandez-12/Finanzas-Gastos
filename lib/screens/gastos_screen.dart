@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
+import '../widgets/abrir_al_iniciar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../providers/gastos_provider.dart';
-import '../providers/dashboard_provider.dart';
 
 import '../providers/presupuesto_provider.dart';
 import '../models/gasto_fijo.dart';
 
 class GastosScreen extends ConsumerStatefulWidget {
-  const GastosScreen({super.key});
+  /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
+  final bool abrirFormulario;
+
+  const GastosScreen({super.key, this.abrirFormulario = false});
   @override
   ConsumerState<GastosScreen> createState() => _GastosScreenState();
 }
@@ -27,16 +32,19 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
   @override
   Widget build(BuildContext context) {
     final gastosAsync = ref.watch(gastosProvider(_mes));
-    return Scaffold(
+    return AbrirAlIniciar(
+      activo: widget.abrirFormulario,
+      alIniciar: () => _showForm(context, ref),
+      child: Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: const Text('Gastos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
+        title: Text('Gastos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            onPressed: () => ref.invalidate(gastosProvider(_mes)),
+            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
+            onPressed: () => ref.refrescarDatos(),
           ),
         ],
       ),
@@ -47,12 +55,14 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
         child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
       ),
       body: gastosAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        loading: () => const EstadoCargando(),
+        error: (err, _) => EstadoError(error: err),
         data: (gastosList) {
           final mesStr = _mes;
           double total = 0.0;
-          for(var g in gastosList) total += g.monto;
+          for(var g in gastosList) {
+            total += g.monto;
+          }
 
           return Column(
             children: [
@@ -72,7 +82,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Historial de Gastos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                    Text('Historial de Gastos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                     Text(formatMes(mesStr), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.colorGastos)),
                   ],
                 ),
@@ -81,10 +91,10 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
               // Lista
               Expanded(
                 child: gastosList.isEmpty
-                    ? Center(child: Text('Sin gastos registrados en ${formatMes(mesStr)}', style: const TextStyle(color: AppTheme.textSecondary)))
+                    ? Center(child: Text('Sin gastos registrados en ${formatMes(mesStr)}', style: TextStyle(color: AppTheme.textSecondary)))
                     : RefreshIndicator(
                         color: AppTheme.primary,
-                        onRefresh: () async => ref.invalidate(gastosProvider(_mes)),
+                        onRefresh: () async => ref.refrescarDatos(),
                         child: ListView.builder(
                           padding:     const EdgeInsets.all(16).copyWith(top: 4),
                           itemCount:   gastosList.length,
@@ -100,6 +110,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
           );
         },
       ),
+    ),
     );
   }
 
@@ -112,8 +123,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
       builder:            (_) => FormGasto(
         gastoExistente: gasto,
         onSave: (monto) {
-          ref.invalidate(gastosProvider(_mes));
-          ref.invalidate(dashboardProvider);
+          ref.refrescarDatos();
         },
       ),
     );
@@ -124,8 +134,8 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        title: const Text('Eliminar gasto', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${gasto.nombre}"?', style: const TextStyle(color: AppTheme.textSecondary)),
+        title: Text('Eliminar gasto', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+        content: Text('¿Seguro que deseas eliminar "${gasto.nombre}"?', style: TextStyle(color: AppTheme.textSecondary)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
           TextButton(
@@ -133,8 +143,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
               Navigator.pop(ctx);
               await LocalRepository.instance.deleteGastoFijo(gasto.id);
               if (context.mounted) {
-                ref.invalidate(gastosProvider(_mes));
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
               }
             },
             child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
@@ -187,7 +196,7 @@ class _TotalBanner extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 4),
-              Text(label.toUpperCase(), style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+              Text(label.toUpperCase(), style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
               const SizedBox(height: 6),
               Text(
                 '-${formatCOP(monto)}', 
@@ -274,14 +283,14 @@ class _GastoItem extends ConsumerWidget {
               children: [
                 Text(
                   gasto.nombre, 
-                  style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14)
+                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14)
                 ),
                 const SizedBox(height: 3),
                 Text(
                   esFijo
                       ? '${gasto.categoriaNombre ?? 'Fijo'} • Fijo mensual • Día ${gasto.diaPago}'
                       : '${gasto.categoriaNombre ?? 'Variable'} • Gasto del mes (${formatMes(mesRef)})',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)
                 ),
               ],
             ),
@@ -295,7 +304,7 @@ class _GastoItem extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz_rounded, color: AppTheme.textMuted, size: 18),
+                icon: Icon(Icons.more_horiz_rounded, color: AppTheme.textMuted, size: 18),
                 color: AppTheme.bgCard,
                 onSelected: (val) async {
                   if (val == 'pay') {
@@ -303,8 +312,7 @@ class _GastoItem extends ConsumerWidget {
                       await LocalRepository.instance.pagarGastoFijo(gasto.id);
 
                       if (context.mounted) {
-                        ref.invalidate(gastosProvider(currentMonth));
-                        ref.invalidate(dashboardProvider);
+                        ref.refrescarDatos();
                       }
                     } catch (e) {
                       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al pagar: $e')));
@@ -388,14 +396,14 @@ class _FormGastoState extends ConsumerState<FormGasto> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.gastoExistente != null ? 'Editar gasto' : 'Nuevo gasto', style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
+              Text(widget.gastoExistente != null ? 'Editar gasto' : 'Nuevo gasto', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
               const SizedBox(height: 20),
               if (_categorias.isNotEmpty)
                 DropdownButtonFormField<int>(
-                  value: _categoriaId,
+                  initialValue: _categoriaId,
                   decoration:   const InputDecoration(labelText: 'Categoria'),
                   dropdownColor: AppTheme.surfaceColor,
-                  style:        const TextStyle(color: AppTheme.textPrimary),
+                  style:        TextStyle(color: AppTheme.textPrimary),
                   items: _categorias.map<DropdownMenuItem<int>>((c) => DropdownMenuItem(
                     value: c['id'] as int, child: Text(c['nombre'] as String),
                   )).toList(),
@@ -407,7 +415,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                   initialValue: _sobreId,
                   decoration: const InputDecoration(labelText: 'Asignar a sobre virtual (Opcional)'),
                   dropdownColor: AppTheme.surfaceColor,
-                  style: const TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.textPrimary),
                   items: [
                     const DropdownMenuItem<int?>(value: null, child: Text('Ningún sobre')),
                     ..._sobres.map((s) => DropdownMenuItem<int?>(
@@ -420,7 +428,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
               ],
               const SizedBox(height: 12),
               TextFormField(
-                controller: _nombre, style: const TextStyle(color: AppTheme.textPrimary),
+                controller: _nombre, style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Ej: Arriendo o Cena'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
@@ -431,7 +439,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                   child: TextFormField(
                     controller: _monto, keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(labelText: 'Monto', hintText: '1200000'),
                     validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
                   ),
@@ -441,7 +449,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                   child: TextFormField(
                     controller: _dia, keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: const TextStyle(color: AppTheme.textPrimary),
+                    style: TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(labelText: 'Dia pago', hintText: '5'),
                   ),
                 ),
@@ -450,9 +458,9 @@ class _FormGastoState extends ConsumerState<FormGasto> {
               SwitchListTile(
                 value:          _esFijo,
                 onChanged:      (v) => setState(() => _esFijo = v),
-                title:          const Text('¿Es gasto fijo mensual?', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
-                subtitle:       const Text('Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual y luego se limpiará automáticamente.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-                activeColor:    AppTheme.colorGastos,
+                title:          Text('¿Es gasto fijo mensual?', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
+                subtitle:       Text('Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual y luego se limpiará automáticamente.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                activeThumbColor:    AppTheme.colorGastos,
                 contentPadding: EdgeInsets.zero,
               ),
               const SizedBox(height: 20),
@@ -490,8 +498,6 @@ class _FormGastoState extends ConsumerState<FormGasto> {
         await LocalRepository.instance.updateGastoFijo(widget.gastoExistente!.id, data);
       } else {
         await LocalRepository.instance.createGastoFijo(data);
-        final montoVal = double.tryParse(_monto.text);
-        final nombreGasto = _nombre.text.trim();
 
       }
       if (mounted) { Navigator.pop(context); widget.onSave(double.parse(_monto.text)); }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../widgets/section_header.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import 'dart:math' as math;
 import '../core/theme.dart';
 import '../core/formatters.dart';
@@ -40,7 +42,7 @@ class MasScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: analyticsAsync.when(
                 loading: () => const SizedBox.shrink(),
-                error: (_, __) => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
                 data: (analytics) => _AnalyticaPreview(
                   analytics: analytics,
                   onTap: () => Navigator.push(
@@ -54,13 +56,13 @@ class MasScreen extends ConsumerWidget {
 
           // ── Suscripciones ───────────────────────────────────
           SliverToBoxAdapter(
-            child: _SectionHeader(
+            child: SectionHeader(
               title: 'Suscripciones',
               actionLabel: 'Ver todas',
               onAction: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const SuscripcionesScreen()),
-              ).then((_) => ref.invalidate(suscripcionesProvider)),
+              ).then((_) => ref.refrescarDatos()),
             ),
           ),
           SliverToBoxAdapter(
@@ -69,7 +71,7 @@ class MasScreen extends ConsumerWidget {
                 height: 60,
                 child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
               ),
-              error: (_, __) => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
               data: (subs) {
                 final activas = subs.where((s) => s.activa == 1).toList();
                 return _SuscripcionesSection(suscripciones: activas);
@@ -79,7 +81,7 @@ class MasScreen extends ConsumerWidget {
 
           // ── Logros ──────────────────────────────────────────
           SliverToBoxAdapter(
-            child: _SectionHeader(
+            child: SectionHeader(
               title: 'Logros',
               actionLabel: 'Ver todos',
               onAction: () => Navigator.push(
@@ -94,7 +96,7 @@ class MasScreen extends ConsumerWidget {
                 height: 80,
                 child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
               ),
-              error: (_, __) => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
               data: (logros) {
                 final completados = logros.where((l) => l.completado).length;
                 final total = logros.length;
@@ -115,7 +117,7 @@ class MasScreen extends ConsumerWidget {
 
           // ── Herramientas ────────────────────────────────────
           SliverToBoxAdapter(
-            child: _SectionHeader(
+            child: SectionHeader(
               title: 'Herramientas',
               actionLabel: null,
               onAction: null,
@@ -147,10 +149,10 @@ class MasScreen extends ConsumerWidget {
                       context,
                       MaterialPageRoute(builder: (_) => Scaffold(
                         appBar: AppBar(
-                          title: const Text('Reporte Detallado', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textPrimary)),
+                          title: Text('Reporte Detallado', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textPrimary)),
                           backgroundColor: AppTheme.bgCanvas,
                           elevation: 0,
-                          iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+                          iconTheme: IconThemeData(color: AppTheme.textPrimary),
                         ),
                         body: const ReporteDetalladoView(),
                       )),
@@ -191,7 +193,7 @@ class _MasHeader extends StatelessWidget {
         right: 16,
         bottom: 8,
       ),
-      child: const Text(
+      child: Text(
         'Más',
         style: TextStyle(
           fontSize: 22,
@@ -215,10 +217,8 @@ class _AnalyticaPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final termometro = analytics['termometro'] as Map<String, dynamic>? ?? {};
     final eficiencia = analytics['eficiencia_ahorro'] as Map<String, dynamic>? ?? {};
-    final esclavitud = analytics['esclavitud_financiera'] as Map<String, dynamic>? ?? {};
 
     final liquidez = (termometro['disponible_real'] as num?)?.toDouble() ?? 0.0;
-    final pctLibertad = (esclavitud['pct_libertad'] as num?)?.toDouble() ?? 100.0;
     final dependencia = analytics['dependencia_tarjetas'] as Map<String, dynamic>? ?? {};
     // Endeudamiento = cuotas de tarjetas del mes / ingresos del mes
     final endeudamiento = ((dependencia['pct_ingresos_cuotas'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0);
@@ -243,7 +243,7 @@ class _AnalyticaPreview extends StatelessWidget {
                   'Ver Analíticas',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 18),
+                Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 18),
               ],
             ),
             const SizedBox(height: 12),
@@ -299,7 +299,7 @@ class _MiniStat extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
+            style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
@@ -337,7 +337,7 @@ class _SuscripcionesSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppTheme.borderSoft),
           ),
-          child: const Text(
+          child: Text(
             'Sin suscripciones activas. Añade una desde "+"',
             style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
           ),
@@ -376,7 +376,7 @@ class _SuscripcionesSection extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Gasto mensual', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                    Text('Gasto mensual', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
                     Text(
                       formatCOP(totalMensual),
                       style: AppTheme.monoStyle(
@@ -449,7 +449,7 @@ class _SubItem extends StatelessWidget {
               children: [
                 Text(
                   sub.nombre,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.textPrimary,
@@ -458,7 +458,7 @@ class _SubItem extends StatelessWidget {
                 ),
                 Text(
                   '${sub.frecuencia} · Día ${sub.diaCobro}',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
               ],
             ),
@@ -647,7 +647,7 @@ class _MenuRow extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textPrimary,
@@ -655,12 +655,12 @@ class _MenuRow extends StatelessWidget {
                   ),
                   Text(
                     item.desc,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
+            Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
           ],
         ),
       ),
@@ -670,45 +670,6 @@ class _MenuRow extends StatelessWidget {
 
 // ── Section Header ────────────────────────────────────────────────────────
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _SectionHeader({required this.title, this.actionLabel, this.onAction});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          if (actionLabel != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primary,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 // ── Data classes ──────────────────────────────────────────────────────────
 

@@ -441,7 +441,6 @@ class VirtualAssistantNotifier extends Notifier<AssistantState> {
         break;
 
       case 'dias_trabajo':
-        final double diasGastos = (data['dias_en_gastos_fijos'] as num?)?.toDouble() ?? 0.0;
         final double diasCuotas = (data['dias_en_cuotas_tarjeta'] as num?)?.toDouble() ?? 0.0;
         final double diasLibres = (data['dias_libres'] as num?)?.toDouble() ?? 0.0;
 

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/nivel_riesgo.dart';
 import '../core/formatters.dart';
 import '../models/bolsillo_ahorro.dart';
 
@@ -27,12 +28,12 @@ class SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(color: AppTheme.borderLight, width: 1),
           boxShadow: [
             BoxShadow(
@@ -53,19 +54,14 @@ class SummaryCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label.toUpperCase(),
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
+                    style: AppTheme.etiqueta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (subtitulo != null) ...[
                   const SizedBox(width: 4),
-                  Text(subtitulo!, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+                  Text(subtitulo!, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
                 ],
               ],
             ),
@@ -161,7 +157,7 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'CAPACIDAD CREDITICIA',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
@@ -214,7 +210,7 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
             children: [
               Text(
                 'Endeudado: ${widget.pct.toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
               ),
               Text(
                 'Liquidez: ${formatCOP(widget.liquidez)}',
@@ -281,7 +277,7 @@ class _RiesgoBadge extends StatelessWidget {
         children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
           const SizedBox(width: 6),
-          Text('Riesgo $nivel', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text('Riesgo ${NivelRiesgo.parse(nivel).label}', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -336,7 +332,7 @@ class CuotaRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(formatFecha(cuota['fecha_vencimiento'].toString()), style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
+                Text(formatFecha(cuota['fecha_vencimiento'].toString()), style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 3),
                 Row(
                   children: [
@@ -419,7 +415,7 @@ class ProgresoAhorroBar extends StatelessWidget {
                 child: Icon(Icons.savings_rounded, color: color, size: 18),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(bolsillo.nombre, style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14))),
+              Expanded(child: Text(bolsillo.nombre, style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14))),
               Text('${pct.toStringAsFixed(0)}%', style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
             ],
           ),

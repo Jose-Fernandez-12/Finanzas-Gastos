@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/amortization_calculator.dart';
 import '../../core/local_repository.dart';
-import '../../core/database_service.dart';
-import '../../providers/tarjetas_provider.dart';
-import '../../providers/dashboard_provider.dart';
+import '../../core/dao/tarjetas_dao.dart';
 import '../../providers/presupuesto_provider.dart';
 
 class ModalAdelantarPagoTarjeta extends ConsumerStatefulWidget {
@@ -74,16 +73,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
 
     try {
       // 1. Cargar cuotas pendientes de todas las compras de esta tarjeta
-      final dbCuotas = await DatabaseService.instance.query('''
-        SELECT c.*, cp.descripcion as compra_descripcion, cp.saldo_capital as compra_saldo_capital,
-               cp.cuota_actual as compra_cuota_actual, cp.num_cuotas as compra_num_cuotas
-        FROM cuotas_amortizacion c
-        JOIN compras_tarjeta cp ON c.compra_id = cp.id
-        WHERE c.tarjeta_id = ? AND UPPER(c.estado) = 'PENDIENTE'
-        ORDER BY c.fecha_vencimiento ASC, c.id ASC
-      ''', [tId]);
-
-      final cuotas = dbCuotas.map((e) => Map<String, dynamic>.from(e)).toList();
+      final cuotas = await TarjetasDao.instance.getCuotasPendientes(tId);
 
       double sumaMes = 0.0;
       double sumaDeuda = 0.0;
@@ -145,7 +135,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
     if (_loadingCuotas) {
       return Container(
         height: 250,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppTheme.bgCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -173,7 +163,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
     final nuevoCupoSimulado = cupoDispo + _montoIngresado;
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -212,7 +202,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Adelantar pago / Abono libre',
                         style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18),
                       ),
@@ -224,7 +214,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: AppTheme.textSecondary),
+                  icon: Icon(Icons.close_rounded, color: AppTheme.textSecondary),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -245,7 +235,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Cuota del mes', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
+                        Text('Cuota del mes', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
                         const SizedBox(height: 2),
                         Text(
                           formatCOP(_cuotaMesActual),
@@ -260,7 +250,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Deuda diferida', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
+                        Text('Deuda diferida', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
                         const SizedBox(height: 2),
                         Text(
                           formatCOP(_deudaTotalActiva),
@@ -275,7 +265,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Cupo libre', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
+                        Text('Cupo libre', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
                         const SizedBox(height: 2),
                         Text(
                           formatCOP(cupoDispo),
@@ -290,7 +280,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
             const SizedBox(height: 20),
 
             // Input monto libre
-            const Text(
+            Text(
               '¿Cuánto dinero deseas pagar / abonar?',
               style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 13),
             ),
@@ -466,7 +456,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
             ],
 
             // Selector de Sobre de presupuesto
-            const Text(
+            Text(
               'Descontar este pago de un sobre de presupuesto:',
               style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
             ),
@@ -474,9 +464,9 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
             _loadingSobres
                 ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2)))
                 : DropdownButtonFormField<int?>(
-                    value: _sobreSeleccionadoId,
+                    initialValue: _sobreSeleccionadoId,
                     dropdownColor: AppTheme.surfaceColor,
-                    style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                    style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
                     decoration: InputDecoration(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       fillColor: AppTheme.surfaceColor,
@@ -566,12 +556,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
 
       if (res['ok'] == true) {
         if (mounted) {
-          final mes = mesActual();
-          ref.invalidate(tarjetasProvider);
-          ref.invalidate(comprasActivasProvider);
-          ref.invalidate(todasLasComprasProvider);
-          ref.invalidate(dashboardProvider);
-          ref.invalidate(presupuestoProvider(mes));
+          ref.refrescarDatos();
 
           Navigator.pop(context);
           widget.onCompletado();

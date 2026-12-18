@@ -1,12 +1,11 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/amortization_calculator.dart';
 import '../../core/local_repository.dart';
-import '../../providers/tarjetas_provider.dart';
-import '../../providers/dashboard_provider.dart';
 import '../../providers/presupuesto_provider.dart';
 
 class ModalAnticiparCuotas extends ConsumerStatefulWidget {
@@ -97,7 +96,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
     if (_cuotasPendientes.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppTheme.bgCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -106,12 +105,12 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
           children: [
             const Icon(Icons.check_circle_outline_rounded, color: AppTheme.colorIngresos, size: 48),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               '¡Compra 100% al día!',
               style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'No hay cuotas pendientes para esta compra.',
               style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
             ),
@@ -144,7 +143,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
 
     return Container(
       padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -182,7 +181,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Anticipar cuotas',
                         style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18),
                       ),
@@ -194,7 +193,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: AppTheme.textSecondary),
+                  icon: Icon(Icons.close_rounded, color: AppTheme.textSecondary),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -226,14 +225,14 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                       children: [
                         Text(
                           widget.compra['descripcion'] as String? ?? 'Compra',
-                          style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
+                          style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 14),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${widget.nombreTarjeta} · Saldo: ${formatCOP(saldoActual)}',
-                          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                         ),
                       ],
                     ),
@@ -320,7 +319,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     '¿Cuántas cuotas deseas adelantar?',
                     style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
@@ -403,7 +402,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               ),
             ] else ...[
               // Input monto libre para esta compra
-              const Text(
+              Text(
                 'Monto en pesos a abonar a esta compra:',
                 style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 13),
               ),
@@ -537,7 +536,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   Expanded(
                     child: Text(
                       'Liberas ${formatCOP(capitalPagar)} de cupo en tu tarjeta de inmediato. Tu nuevo saldo será ${formatCOP(nuevoSaldo)}.',
-                      style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11),
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
                     ),
                   ),
                 ],
@@ -546,7 +545,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
             const SizedBox(height: 18),
 
             // Selector de Sobre (Opcional)
-            const Text(
+            Text(
               'Descontar de un sobre de presupuesto (opcional):',
               style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
             ),
@@ -554,9 +553,9 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
             _loadingSobres
                 ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2)))
                 : DropdownButtonFormField<int?>(
-                    value: _sobreSeleccionadoId,
+                    initialValue: _sobreSeleccionadoId,
                     dropdownColor: AppTheme.surfaceColor,
-                    style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                    style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
                     decoration: InputDecoration(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       fillColor: AppTheme.surfaceColor,
@@ -661,12 +660,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
 
       if (res['ok'] == true) {
         if (mounted) {
-          final mes = mesActual();
-          ref.invalidate(tarjetasProvider);
-          ref.invalidate(comprasActivasProvider);
-          ref.invalidate(todasLasComprasProvider);
-          ref.invalidate(dashboardProvider);
-          ref.invalidate(presupuestoProvider(mes));
+          ref.refrescarDatos();
 
           Navigator.pop(context);
           widget.onCompletado();

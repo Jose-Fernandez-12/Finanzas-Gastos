@@ -1,6 +1,5 @@
 import '../../models/tarjeta_credito.dart';
 import '../../models/compra_tarjeta.dart';
-import '../../models/cuota_amortizacion.dart';
 import '../database_service.dart';
 
 class TarjetasDao {
@@ -131,5 +130,19 @@ class TarjetasDao {
       result.add(CompraTarjeta.fromMap(cMap));
     }
     return result;
+  }
+
+  /// Cuotas pendientes de todas las compras de una tarjeta, de la más
+  /// próxima a la más lejana, con datos de su compra.
+  Future<List<Map<String, dynamic>>> getCuotasPendientes(int tarjetaId) async {
+    final rows = await DatabaseService.instance.query('''
+      SELECT c.*, cp.descripcion as compra_descripcion, cp.saldo_capital as compra_saldo_capital,
+             cp.cuota_actual as compra_cuota_actual, cp.num_cuotas as compra_num_cuotas
+      FROM cuotas_amortizacion c
+      JOIN compras_tarjeta cp ON c.compra_id = cp.id
+      WHERE c.tarjeta_id = ? AND UPPER(c.estado) = 'PENDIENTE'
+      ORDER BY c.fecha_vencimiento ASC, c.id ASC
+    ''', [tarjetaId]);
+    return rows.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 }

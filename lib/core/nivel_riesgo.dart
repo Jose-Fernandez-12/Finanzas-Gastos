@@ -1,0 +1,48 @@
+import 'package:flutter/material.dart';
+
+/// Nivel de riesgo por endeudamiento (egresos del mes / ingresos del mes).
+///
+/// Única fuente de verdad para los umbrales y los colores: antes cada pantalla
+/// calculaba su propio nivel con umbrales y textos distintos ('MEDIO',
+/// 'MODERADO', 'Medio'...), y el color caía a verde para el riesgo medio.
+enum NivelRiesgo {
+  bajo('BAJO', 'Bajo', Color(0xFF10B981)),
+  medio('MEDIO', 'Medio', Color(0xFFF59E0B)),
+  alto('ALTO', 'Alto', Color(0xFFEF4444));
+
+  const NivelRiesgo(this.codigo, this.label, this.color);
+
+  /// Código que se guarda en los mapas de datos (`'nivel_riesgo'`).
+  final String codigo;
+
+  /// Texto para mostrar al usuario.
+  final String label;
+
+  final Color color;
+
+  /// Por encima de este % de endeudamiento el riesgo es medio.
+  static const double umbralMedio = 40;
+
+  /// Por encima de este % de endeudamiento el riesgo es alto.
+  static const double umbralAlto = 60;
+
+  static NivelRiesgo desdePorcentaje(double pctEndeudamiento) {
+    if (pctEndeudamiento > umbralAlto) return NivelRiesgo.alto;
+    if (pctEndeudamiento > umbralMedio) return NivelRiesgo.medio;
+    return NivelRiesgo.bajo;
+  }
+
+  /// Interpreta cualquier texto histórico ('MEDIO', 'Moderado', 'CRITICO'...).
+  static NivelRiesgo parse(String? valor) {
+    switch ((valor ?? '').trim().toUpperCase()) {
+      case 'MEDIO':
+      case 'MODERADO':
+        return NivelRiesgo.medio;
+      case 'ALTO':
+      case 'CRITICO':
+        return NivelRiesgo.alto;
+      default:
+        return NivelRiesgo.bajo;
+    }
+  }
+}

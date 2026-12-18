@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
 import '../../providers/tarjetas_provider.dart';
-import '../../providers/dashboard_provider.dart';
 
 import '../../providers/presupuesto_provider.dart';
 import '../../widgets/common_widgets.dart';
@@ -39,9 +39,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
       final tId = _tarjeta.id;
       final data = await LocalRepository.instance.getComprasTarjeta(tId); // Reemplazar con DAO
       if (!mounted) return;
-      ref.invalidate(tarjetasProvider);
-      ref.invalidate(comprasActivasProvider);
-      ref.invalidate(dashboardProvider);
+      ref.refrescarDatos();
 
       final lista = await ref.read(tarjetasProvider.future);
       final index = lista.indexWhere((t) => t.id == tId);
@@ -87,10 +85,10 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: Text('${t.banco} — ${t.nombreTarjeta}', style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 18)),
+        title: Text('${t.banco} — ${t.nombreTarjeta}', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 18)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_rounded, color: AppTheme.primary),
@@ -129,7 +127,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
                 ),
                 const SizedBox(height: 20),
                 if (_compras.isEmpty)
-                  const Center(
+                  Center(
                     child: Padding(
                       padding: EdgeInsets.all(40),
                       child: Text('Sin compras registradas', style: TextStyle(color: AppTheme.textSecondary)),
@@ -357,7 +355,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                             Flexible(
                               child: Text(
                                 c['descripcion'] as String? ?? '',
-                                style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 16),
+                                style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 16),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -375,7 +373,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                                   children: [
                                     Icon(Icons.check_circle_rounded, size: 11, color: AppTheme.colorIngresos),
                                     SizedBox(width: 3),
-                                    Text('PAGADA', style: TextStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w800, fontSize: 10)),
+                                    Text('PAGADA', style: TextStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w800, fontSize: 11)),
                                   ],
                                 ),
                               ),
@@ -387,7 +385,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                           todasPagadas
                               ? 'Completada · $numCuotas cuotas pagadas'
                               : '· Cuota $cuotaAct/$numCuotas · Tasa ${tasa.toStringAsFixed(1)}% mensual',
-                          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                         ),
                       ],
                     ),
@@ -420,7 +418,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                   AnimatedRotation(
                     turns: _expandida ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 200),
-                    child: const Icon(Icons.expand_more_rounded, color: AppTheme.textSecondary),
+                    child: Icon(Icons.expand_more_rounded, color: AppTheme.textSecondary),
                   ),
                 ],
               ),
@@ -466,13 +464,13 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Anticipar cuotas',
                                   style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 13),
                                 ),
                                 Text(
                                   '${cuotasPendientes.length} cuotas pendientes · Ahorra intereses',
-                                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11),
+                                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
                                 ),
                               ],
                             ),
@@ -504,7 +502,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Tabla de amortizacion', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text('Tabla de amortizacion', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
                       if (!todasPagadas && cuotasPendientes.length > 1)
                         InkWell(
                           onTap: () => _abrirModalAnticipar(context),
@@ -584,19 +582,19 @@ Future<void> _promptPagoCuotaConSobre(
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppTheme.bgCard,
-          title: const Text('Confirmar pago de cuota', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
+          title: Text('Confirmar pago de cuota', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Monto a pagar: ${formatCOP(montoCuota)}', style: const TextStyle(color: AppTheme.textSecondary)),
+              Text('Monto a pagar: ${formatCOP(montoCuota)}', style: TextStyle(color: AppTheme.textSecondary)),
               const SizedBox(height: 16),
-              const Text('Descontar este pago de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+              Text('Descontar este pago de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               DropdownButtonFormField<int?>(
-                value: sobreSeleccionadoId,
+                initialValue: sobreSeleccionadoId,
                 dropdownColor: AppTheme.surfaceColor,
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
                 items: [
                   const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
                   ...sobres.map((s) => DropdownMenuItem<int?>(
@@ -621,7 +619,7 @@ Future<void> _promptPagoCuotaConSobre(
                     montoCuota,
                     'Pago Cuota Tarjeta',
                   );
-                  ref.invalidate(presupuestoProvider(mes));
+                  ref.refrescarDatos();
                 }
 
                 onPagoCuota();

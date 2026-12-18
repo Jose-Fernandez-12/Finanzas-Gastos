@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../providers/ingresos_provider.dart';
@@ -7,11 +8,12 @@ import '../providers/gastos_provider.dart';
 import '../providers/presupuesto_provider.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
-import '../providers/dashboard_provider.dart';
 import 'presupuesto_base_cero_screen.dart';
 import 'ingresos_screen.dart';
 import 'gastos_screen.dart';
 import 'historial_movimientos_screen.dart';
+
+part 'movimientos/movimientos_widgets.dart';
 
 /// Pantalla unificada: Ingresos + Gastos + Presupuesto base cero
 class MovimientosScreen extends ConsumerStatefulWidget {
@@ -89,7 +91,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
               onAction: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-              ).then((_) => ref.invalidate(presupuestoProvider(_mesActual()))),
+              ).then((_) => ref.refrescarDatos()),
             ),
           ),
           SliverToBoxAdapter(
@@ -98,13 +100,13 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 height: 120,
                 child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
               ),
-              error: (_, __) => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
               data: (state) => _SobresCarrusel(
                 sobres: state.sobres,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-                ).then((_) => ref.invalidate(presupuestoProvider(_mesActual()))),
+                ).then((_) => ref.refrescarDatos()),
               ),
             ),
           ),
@@ -126,12 +128,12 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
             loading: () => const SliverToBoxAdapter(
               child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
             ),
-            error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+            error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
             data: (ingresos) => gastosAsync.when(
               loading: () => const SliverToBoxAdapter(
                 child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
               ),
-              error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+              error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
               data: (gastos) {
                 final items = _buildMovimientos(ingresos, gastos);
                 if (items.isEmpty) {
@@ -178,10 +180,10 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Filtrar Movimientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+              Text('Filtrar Movimientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
               const SizedBox(height: 16),
               ListTile(
-                title: const Text('Todos', style: TextStyle(color: AppTheme.textPrimary)),
+                title: Text('Todos', style: TextStyle(color: AppTheme.textPrimary)),
                 trailing: _filtroTipo == 0 ? const Icon(Icons.check, color: AppTheme.primary) : null,
                 onTap: () {
                   setState(() => _filtroTipo = 0);
@@ -189,7 +191,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 },
               ),
               ListTile(
-                title: const Text('Solo Ingresos', style: TextStyle(color: AppTheme.textPrimary)),
+                title: Text('Solo Ingresos', style: TextStyle(color: AppTheme.textPrimary)),
                 trailing: _filtroTipo == 1 ? const Icon(Icons.check, color: AppTheme.primary) : null,
                 onTap: () {
                   setState(() => _filtroTipo = 1);
@@ -197,7 +199,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 },
               ),
               ListTile(
-                title: const Text('Solo Gastos', style: TextStyle(color: AppTheme.textPrimary)),
+                title: Text('Solo Gastos', style: TextStyle(color: AppTheme.textPrimary)),
                 trailing: _filtroTipo == 2 ? const Icon(Icons.check, color: AppTheme.primary) : null,
                 onTap: () {
                   setState(() => _filtroTipo = 2);
@@ -304,564 +306,4 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
       return isoDate;
     }
   }
-}
-
-// ── Header ────────────────────────────────────────────────────────────────
-
-class _MovHeader extends StatelessWidget {
-  final VoidCallback onFilter;
-  const _MovHeader({required this.onFilter});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 8,
-        left: 16,
-        right: 16,
-        bottom: 8,
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Movimientos',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-          ),
-          GestureDetector(
-            onTap: onFilter,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                border: Border.all(color: AppTheme.borderLight),
-              ),
-              child: const Icon(Icons.tune_rounded, size: 18, color: AppTheme.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Period Selector ───────────────────────────────────────────────────────
-
-class _PeriodSelector extends StatelessWidget {
-  final int selected;
-  final ValueChanged<int> onSelect;
-  static const _labels = ['Semana', 'Mes', 'Año'];
-
-  const _PeriodSelector({required this.selected, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
-        children: List.generate(_labels.length, (i) {
-          final active = i == selected;
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(right: i < _labels.length - 1 ? 8 : 0),
-              child: GestureDetector(
-                onTap: () => onSelect(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: active ? AppTheme.primary : AppTheme.bgCard,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    border: Border.all(
-                      color: active ? AppTheme.primary : AppTheme.borderLight,
-                    ),
-                  ),
-                  child: Text(
-                    _labels[i],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : AppTheme.textMuted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-}
-
-// ── Resumen Card ─────────────────────────────────────────────────────────
-
-class _ResumenCard extends StatelessWidget {
-  final AsyncValue<List<Ingreso>> ingresosAsync;
-  final AsyncValue<List<GastoFijo>> gastosAsync;
-
-  const _ResumenCard({
-    required this.ingresosAsync,
-    required this.gastosAsync,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ingresos = ingresosAsync.value ?? [];
-    final gastos   = gastosAsync.value ?? [];
-    final totalInc = ingresos.fold<double>(0, (s, i) => s + i.monto);
-    final totalExp = gastos.fold<double>(0, (s, g) => s + g.monto);
-    final balance  = totalInc - totalExp;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: Border.all(color: AppTheme.borderSoft),
-        ),
-        child: Row(
-          children: [
-            _ResumenItem(label: 'Ingresos', value: totalInc, color: AppTheme.success),
-            _Divider(),
-            _ResumenItem(label: 'Gastos', value: totalExp, color: AppTheme.danger),
-            _Divider(),
-            _ResumenItem(label: 'Balance', value: balance, color: AppTheme.textPrimary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ResumenItem extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color color;
-  const _ResumenItem({required this.label, required this.value, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            child: Text(
-              formatCOP(value),
-              style: AppTheme.monoStyle(
-                color: color,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 1,
-    height: 40,
-    color: AppTheme.borderSoft,
-    margin: const EdgeInsets.symmetric(horizontal: 8),
-  );
-}
-
-// ── Sobres Carrusel ───────────────────────────────────────────────────────
-
-class _SobresCarrusel extends StatelessWidget {
-  final List<Sobre> sobres;
-  final VoidCallback? onTap;
-  const _SobresCarrusel({required this.sobres, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    if (sobres.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppTheme.bgCardWarm,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.borderSoft),
-          ),
-          child: const Text(
-            'Sin sobres configurados. Toca "+ Sobre" para crear uno.',
-            style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 145,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: sobres.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, i) => GestureDetector(
-          onTap: onTap,
-          child: _SobreCard(sobre: sobres[i]),
-        ),
-      ),
-    );
-  }
-}
-
-class _SobreCard extends StatelessWidget {
-  final Sobre sobre;
-  const _SobreCard({required this.sobre});
-
-  Color _parseColor() {
-    try {
-      final hex = sobre.color.replaceAll('#', '');
-      return Color(int.parse('FF$hex', radix: 16));
-    } catch (_) {
-      return AppTheme.primary;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _parseColor();
-    final pct = sobre.porcentajeUsado;
-    final isOverBudget = pct >= 1.0;
-
-    return Container(
-      width: 140,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isOverBudget ? AppTheme.danger.withAlpha(100) : AppTheme.borderSoft,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color.withAlpha(25),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(Icons.account_balance_wallet_rounded, color: color, size: 16),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            sobre.nombre,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: pct,
-              minHeight: 4,
-              backgroundColor: AppTheme.borderSoft,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isOverBudget ? AppTheme.danger : color,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            formatCOP(sobre.disponible),
-            style: AppTheme.monoStyle(
-              color: isOverBudget ? AppTheme.danger : color,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          Text(
-            isOverBudget ? 'excedido' : 'de ${formatCOP(sobre.montoAsignado)}',
-            style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Section Header ────────────────────────────────────────────────────────
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _SectionHeader({
-    required this.title,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          if (actionLabel != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primary,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Transaction list items ────────────────────────────────────────────────
-
-class _TxDateHeader extends StatelessWidget {
-  final String label;
-  const _TxDateHeader({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: Text(
-        label.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppTheme.textMuted,
-          letterSpacing: 0.6,
-        ),
-      ),
-    );
-  }
-}
-
-class _TransactionRow extends ConsumerWidget {
-  final _TxItem tx;
-  const _TransactionRow({required this.tx});
-
-  Color _parseCat() {
-    if (tx.color == null) return tx.isIngreso ? AppTheme.success : AppTheme.danger;
-    try {
-      final hex = tx.color!.replaceAll('#', '');
-      return Color(int.parse('FF$hex', radix: 16));
-    } catch (_) {
-      return tx.isIngreso ? AppTheme.success : AppTheme.danger;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final color = _parseCat();
-    final bgColor = color.withAlpha(25);
-
-    return InkWell(
-      onTap: () {
-        if (tx.isIngreso && tx.ingreso != null) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-            builder: (_) => FormIngreso(
-              ingreso: tx.ingreso,
-              onSave: (_) {
-                ref.invalidate(ingresosProvider);
-                ref.invalidate(dashboardProvider);
-              },
-            ),
-          );
-        } else if (!tx.isIngreso && tx.gasto != null) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-            builder: (_) => FormGasto(
-              gastoExistente: tx.gasto,
-              onSave: (_) {
-                ref.invalidate(gastosProvider);
-                ref.invalidate(dashboardProvider);
-              },
-            ),
-          );
-        }
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
-        decoration: const BoxDecoration(
-          color: Colors.transparent,
-          border: Border(bottom: BorderSide(color: AppTheme.borderLight, width: 1)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                color: color,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx.nombre,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
-                    style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              '${tx.isIngreso ? '+' : '-'}\$${formatCOP(tx.monto).replaceAll('\$', '').trim()}',
-              style: AppTheme.monoStyle(
-                color: color,
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Empty state ───────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  final String periodo;
-  const _EmptyState({required this.periodo});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppTheme.bgCardWarm,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.receipt_long_rounded, color: AppTheme.primary, size: 40),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Sin movimientos este $periodo',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Usa el botón + para registrar ingresos o gastos',
-            style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Data models (privados) ────────────────────────────────────────────────
-
-class _DateHeader {
-  final String label;
-  const _DateHeader({required this.label});
-}
-
-class _TxItem {
-  final String id;
-  final String nombre;
-  final String categoria;
-  final double monto;
-  final String fecha;
-  final bool isIngreso;
-  final String? color;
-  final Ingreso? ingreso;
-  final GastoFijo? gasto;
-
-  const _TxItem({
-    required this.id,
-    required this.nombre,
-    required this.categoria,
-    required this.monto,
-    required this.fecha,
-    required this.isIngreso,
-    this.color,
-    this.ingreso,
-    this.gasto,
-  });
 }

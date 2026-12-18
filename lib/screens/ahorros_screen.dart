@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
+import '../widgets/abrir_al_iniciar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/local_repository.dart';
 import '../providers/ahorros_provider.dart';
-import '../providers/dashboard_provider.dart';
 
 import '../models/bolsillo_ahorro.dart';
 
 
 class AhorrosScreen extends ConsumerStatefulWidget {
-  const AhorrosScreen({super.key});
+  /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
+  final bool abrirFormulario;
+
+  const AhorrosScreen({super.key, this.abrirFormulario = false});
   @override
   ConsumerState<AhorrosScreen> createState() => _AhorrosScreenState();
 }
@@ -24,7 +29,10 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
   @override
   Widget build(BuildContext context) {
     final ahorrosAsync = ref.watch(ahorrosProvider);
-    return Scaffold(
+    return AbrirAlIniciar(
+      activo: widget.abrirFormulario,
+      alIniciar: () => _showForm(context, ref),
+      child: Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(title: const Text('Metas de Ahorro')),
       floatingActionButton: FloatingActionButton.extended(
@@ -36,8 +44,8 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
         foregroundColor: Colors.white,
       ),
       body: ahorrosAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        loading: () => const EstadoCargando(),
+        error: (err, _) => EstadoError(error: err),
         data: (ahorrosList) {
           // Banner resumen
           final double totalAcumulado = ahorrosList.fold(0, (s, b) => s + b.montoActual);
@@ -52,7 +60,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
                 ),
               Expanded(
                 child: ahorrosList.isEmpty
-                    ? const Center(child: Text('Sin metas de ahorro', style: TextStyle(color: AppTheme.textSecondary)))
+                    ? Center(child: Text('Sin metas de ahorro', style: TextStyle(color: AppTheme.textSecondary)))
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
                         itemCount: ahorrosList.length,
@@ -74,6 +82,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
           );
         },
       ),
+    ),
     );
   }
 
@@ -86,8 +95,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
       builder:            (_) => _FormAhorro(
         existente: bolsillo,
         onSave: () {
-          ref.invalidate(ahorrosProvider);
-          ref.invalidate(dashboardProvider);
+          ref.refrescarDatos();
         },
       ),
     );
@@ -100,12 +108,12 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
       builder: (_) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
         title: Text('Aporte a: ${bolsillo.nombre}',
-            style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
+            style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: montoCtrl,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: const TextStyle(color: AppTheme.textPrimary),
+          style: TextStyle(color: AppTheme.textPrimary),
           decoration: const InputDecoration(labelText: 'Monto del aporte', hintText: '100000'),
         ),
         actions: [
@@ -120,8 +128,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
               });
               if (context.mounted) {
                 Navigator.pop(context);
-                ref.invalidate(ahorrosProvider);
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
 
               }
             },
@@ -137,8 +144,8 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        title: const Text('Eliminar bolsillo', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${b.nombre}"?', style: const TextStyle(color: AppTheme.textSecondary)),
+        title: Text('Eliminar bolsillo', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+        content: Text('¿Seguro que deseas eliminar "${b.nombre}"?', style: TextStyle(color: AppTheme.textSecondary)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
           TextButton(
@@ -146,8 +153,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
               Navigator.pop(ctx);
               await LocalRepository.instance.deleteAhorro(b.id);
               if (context.mounted) {
-                ref.invalidate(ahorrosProvider);
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
               }
             },
             child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
@@ -272,14 +278,14 @@ class _BolsilloCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(b.nombre,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppTheme.textPrimary)),
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppTheme.textPrimary)),
                         const SizedBox(height: 2),
                         if (cuotaActiva)
                           Text('${b.frecuenciaCuota} · ${_fmtMoney(b.cuotaMonto)}/cuota',
-                              style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12))
+                              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12))
                         else
                           Text('Meta: ${_fmtMoney(b.metaMonto)}',
-                              style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -287,7 +293,7 @@ class _BolsilloCard extends StatelessWidget {
                   _CircularProgress(percent: pct, color: color),
                   const SizedBox(width: 8),
                   PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert_rounded, size: 18, color: AppTheme.textMuted),
+                    icon: Icon(Icons.more_vert_rounded, size: 18, color: AppTheme.textMuted),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     color: AppTheme.bgCard,
                     onSelected: (v) {
@@ -295,7 +301,7 @@ class _BolsilloCard extends StatelessWidget {
                       if (v == 'delete') onDelete();
                       if (v == 'aporte') onAporte();
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                       PopupMenuItem(value: 'aporte', child: Row(children: [Icon(Icons.add_circle_rounded, size: 16, color: AppTheme.colorAhorros), SizedBox(width: 8), Text('Agregar aporte')])),
                       PopupMenuItem(value: 'edit',   child: Row(children: [Icon(Icons.edit_rounded,         size: 16, color: AppTheme.textSecondary), SizedBox(width: 8), Text('Editar')])),
                       PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_rounded,       size: 16, color: Colors.redAccent),        SizedBox(width: 8), Text('Eliminar', style: TextStyle(color: Colors.redAccent))])),
@@ -324,14 +330,14 @@ class _BolsilloCard extends StatelessWidget {
                   Text(_fmtMoney(b.montoActual),
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: color, fontFamily: 'JetBrains Mono')),
                   Text('de ${_fmtMoney(b.metaMonto)}',
-                      style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                 ],
               ),
 
               // Info de cuotas
               if (cuotaActiva && cuotasRestantes != null && fechaEstimada != null) ...[
                 const SizedBox(height: 8),
-                const Divider(color: AppTheme.borderLight, height: 1),
+                Divider(color: AppTheme.borderLight, height: 1),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -358,7 +364,7 @@ class _BolsilloCard extends StatelessWidget {
                         atrasado ? 'Atrasado' : 'En curso',
                         style: TextStyle(
                           color: atrasado ? AppTheme.colorGastos : AppTheme.colorIngresos,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -398,7 +404,7 @@ class _CircularProgress extends StatelessWidget {
             child: Text(
               '${(percent * 100).toStringAsFixed(0)}%',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: color,
                 fontFamily: 'JetBrains Mono',
@@ -506,9 +512,11 @@ class _FormAhorroState extends State<_FormAhorro> {
       }
       if (mounted) { Navigator.pop(context); widget.onSave(); }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
       );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -530,12 +538,12 @@ class _FormAhorroState extends State<_FormAhorro> {
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppTheme.borderLight, borderRadius: BorderRadius.circular(2)))),
               const SizedBox(height: 16),
               Text(isEdit ? 'Editar meta de ahorro' : 'Nueva meta de ahorro',
-                  style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
+                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
               const SizedBox(height: 20),
 
               TextFormField(
                 controller: _nombreCtrl,
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Nombre de la meta', hintText: 'Ej: Vacaciones, MacBook'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
@@ -545,7 +553,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                 controller: _metaCtrl,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
                 decoration: const InputDecoration(labelText: 'Meta (\$)', hintText: '5000000'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
                 onChanged: (_) => setState(() {}),
@@ -557,7 +565,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                 initialValue: _frecuencia,
                 decoration: const InputDecoration(labelText: 'Frecuencia de ahorro'),
                 dropdownColor: AppTheme.bgCard,
-                style: const TextStyle(color: AppTheme.textPrimary),
+                style: TextStyle(color: AppTheme.textPrimary),
                 items: ['Mensual', 'Quincenal', 'Semanal'].map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
                 onChanged: (v) => setState(() => _frecuencia = v!),
               ),
@@ -584,7 +592,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                   controller: _cuotaCtrl,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.textPrimary),
                   decoration: InputDecoration(labelText: 'Cuota ${_frecuencia.toLowerCase()} (\$)', hintText: '200000'),
                   onChanged: (_) => setState(() {}),
                 )
@@ -593,7 +601,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                   controller: _mesesCtrl,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: AppTheme.textPrimary),
+                  style: TextStyle(color: AppTheme.textPrimary),
                   decoration: const InputDecoration(labelText: 'Numero de meses', hintText: '12'),
                   onChanged: (_) => setState(() {}),
                 ),

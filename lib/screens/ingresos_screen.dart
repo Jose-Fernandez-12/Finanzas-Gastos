@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
+import '../widgets/abrir_al_iniciar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../providers/ingresos_provider.dart';
-import '../providers/dashboard_provider.dart';
 
 import '../models/ingreso.dart';
 import 'presupuesto_base_cero_screen.dart';
 
 class IngresosScreen extends ConsumerStatefulWidget {
-  const IngresosScreen({super.key});
+  /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
+  final bool abrirFormulario;
+
+  const IngresosScreen({super.key, this.abrirFormulario = false});
   @override
   ConsumerState<IngresosScreen> createState() => _IngresosScreenState();
 }
@@ -27,17 +32,20 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
   @override
   Widget build(BuildContext context) {
     final ingresosAsync = ref.watch(ingresosProvider(_mes));
-    return Scaffold(
+    return AbrirAlIniciar(
+      activo: widget.abrirFormulario,
+      alIniciar: () => _showForm(context, ref),
+      child: Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       appBar: AppBar(
-        title: const Text('Ingresos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
+        title: Text('Ingresos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
+        iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            onPressed: () => ref.invalidate(ingresosProvider(_mes)),
+            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
+            onPressed: () => ref.refrescarDatos(),
           ),
         ],
       ),
@@ -65,11 +73,13 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
         ],
       ),
       body: ingresosAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+        loading: () => const EstadoCargando(),
+        error: (err, _) => EstadoError(error: err),
         data: (ingresosList) {
           double total = 0.0;
-          for(var i in ingresosList) total += i.monto;
+          for(var i in ingresosList) {
+            total += i.monto;
+          }
 
           return Column(
             children: [
@@ -89,7 +99,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Historial Reciente', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                    Text('Historial Reciente', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                     Text(formatMes(_mes), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.primary)),
                   ],
                 ),
@@ -98,10 +108,15 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
               // Lista
               Expanded(
                 child: ingresosList.isEmpty
-                    ? const _Empty(mensaje: 'Sin ingresos registrados este mes')
+                    ? EstadoVacio(
+                        icono: Icons.trending_up_rounded,
+                        mensaje: 'Sin ingresos registrados este mes',
+                        accionLabel: 'Registrar ingreso',
+                        onAccion: () => _showForm(context, ref),
+                      )
                     : RefreshIndicator(
                         color: AppTheme.primary,
-                        onRefresh: () async => ref.invalidate(ingresosProvider(_mes)),
+                        onRefresh: () async => ref.refrescarDatos(),
                         child: ListView.builder(
                           padding:     const EdgeInsets.all(16).copyWith(top: 4),
                           itemCount:   ingresosList.length,
@@ -116,6 +131,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
           );
         },
       ),
+    ),
     );
   }
 
@@ -128,8 +144,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
       builder:            (_) => FormIngreso(
         ingreso: ingreso,
         onSave: (monto) {
-          ref.invalidate(ingresosProvider(_mes));
-          ref.invalidate(dashboardProvider);
+          ref.refrescarDatos();
         }
       ),
     );
@@ -178,7 +193,7 @@ class _TotalBanner extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 4),
-              Text(label.toUpperCase(), style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+              Text(label.toUpperCase(), style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
               const SizedBox(height: 6),
               Text(
                 formatCOP(monto), 
@@ -258,12 +273,12 @@ class _IngresoItem extends ConsumerWidget {
               children: [
                 Text(
                   ingreso.descripcion ?? '', 
-                  style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14)
+                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14)
                 ),
                 const SizedBox(height: 3),
                 Text(
                   '${ingreso.categoriaNombre ?? 'General'} • ${formatFecha(ingreso.fecha)}',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)
                 ),
               ],
             ),
@@ -277,7 +292,7 @@ class _IngresoItem extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               IconButton(
-                icon: const Icon(Icons.edit_rounded, color: AppTheme.textMuted, size: 18),
+                icon: Icon(Icons.edit_rounded, color: AppTheme.textMuted, size: 18),
                 onPressed: () => onEdit(ingreso),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -343,15 +358,15 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Nuevo ingreso', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
+              Text('Nuevo ingreso', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
               const SizedBox(height: 20),
 
               if (_categorias.isNotEmpty)
                 DropdownButtonFormField<int>(
-                  value: _categoriaId,
+                  initialValue: _categoriaId,
                   decoration:   const InputDecoration(labelText: 'Categoria'),
                   dropdownColor: AppTheme.surfaceColor,
-                  style:        const TextStyle(color: AppTheme.textPrimary),
+                  style:        TextStyle(color: AppTheme.textPrimary),
                   items: _categorias.map<DropdownMenuItem<int>>((c) => DropdownMenuItem(
                     value: c['id'] as int,
                     child: Text(c['nombre'] as String),
@@ -362,7 +377,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
               const SizedBox(height: 12),
               TextFormField(
                 controller:  _desc,
-                style:       const TextStyle(color: AppTheme.textPrimary),
+                style:       TextStyle(color: AppTheme.textPrimary),
                 decoration:  const InputDecoration(labelText: 'Descripcion', hintText: 'Ej: Salario julio'),
                 validator:   (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
@@ -371,22 +386,22 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                 controller:   _monto,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style:        const TextStyle(color: AppTheme.textPrimary),
+                style:        TextStyle(color: AppTheme.textPrimary),
                 decoration:   const InputDecoration(labelText: 'Monto', hintText: '3500000'),
                 validator:    (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller:  _fecha,
-                style:       const TextStyle(color: AppTheme.textPrimary),
+                style:       TextStyle(color: AppTheme.textPrimary),
                 decoration:  const InputDecoration(labelText: 'Fecha', hintText: 'YYYY-MM-DD'),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
                 value:          _esFijo,
                 onChanged:      (v) => setState(() => _esFijo = v),
-                title:          const Text('Ingreso fijo mensual', style: TextStyle(color: AppTheme.textPrimary)),
-                activeColor:    AppTheme.primary,
+                title:          Text('Ingreso fijo mensual', style: TextStyle(color: AppTheme.textPrimary)),
+                activeThumbColor:    AppTheme.primary,
                 contentPadding: EdgeInsets.zero,
               ),
               const SizedBox(height: 16),
@@ -435,8 +450,8 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        title: const Text('Eliminar ingreso', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${_desc.text.trim()}"?', style: const TextStyle(color: AppTheme.textSecondary)),
+        title: Text('Eliminar ingreso', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
+        content: Text('¿Seguro que deseas eliminar "${_desc.text.trim()}"?', style: TextStyle(color: AppTheme.textSecondary)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
           TextButton(
@@ -479,7 +494,6 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
         };
         if (widget.ingreso == null) {
           if (monto > 0) {
-            final nombreIngreso = _desc.text.trim();
             await LocalRepository.instance.createIngreso(reqData);
 
           }
@@ -494,22 +508,4 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
       if (mounted) setState(() => _saving = false);
     }
   }
-}
-
-
-class _Empty extends StatelessWidget {
-  final String mensaje;
-  const _Empty({required this.mensaje});
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.inbox_rounded, color: AppTheme.textMuted, size: 52),
-        const SizedBox(height: 12),
-        Text(mensaje, style: const TextStyle(color: AppTheme.textSecondary)),
-      ],
-    ),
-  );
 }

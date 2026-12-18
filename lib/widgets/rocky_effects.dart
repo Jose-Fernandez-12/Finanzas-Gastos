@@ -10,13 +10,10 @@ RockyPose? getRockyEffects(
   RockyPose pose,
 ) {
   final sinPi = math.sin(action * math.pi);
-  final _random = math.Random();
+  final random = math.Random();
   Color? glowColor = pose.glowColor;
   EyeState eyeState = pose.eyeState;
   MouthState mouthState = pose.mouthState;
-
-  // Additional variables from original switch
-  double pushupCycle = math.sin(action * math.pi * 4);
 
   switch (anim) {
     case AssistantAnimation.jump:
@@ -46,8 +43,8 @@ RockyPose? getRockyEffects(
         pixelObjects.add(
           PixelObject(
             type: 'spark',
-            x: 10 + _random.nextDouble() * 52,
-            y: -5 - _random.nextDouble() * 20 * sinPi,
+            x: 10 + random.nextDouble() * 52,
+            y: -5 - random.nextDouble() * 20 * sinPi,
             progress: action,
             color: Colors.cyanAccent,
           ),
@@ -324,7 +321,6 @@ RockyPose? getRockyEffects(
       break;
     case AssistantAnimation.flyingStars:
       glowColor = Colors.white.withAlpha((sinPi * 200).toInt());
-      final smoothAction = Curves.easeInOutSine.transform(action);
       eyeState = EyeState.star;
       mouthState = MouthState.open;
       for (int i = 0; i < 6; i++) {

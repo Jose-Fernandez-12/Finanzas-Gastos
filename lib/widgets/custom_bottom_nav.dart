@@ -26,7 +26,7 @@ class CustomBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.bgCard,
         border: Border(top: BorderSide(color: AppTheme.borderSoft)),
         boxShadow: [
@@ -59,7 +59,12 @@ class CustomBottomNav extends StatelessWidget {
     final item = _items[index];
 
     return Expanded(
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        label: item.label,
+        excludeSemantics: true,
+        child: GestureDetector(
         onTap: () => onTabSelected(screenIndex),
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
@@ -86,12 +91,17 @@ class CustomBottomNav extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 
   Widget _buildFab() {
     return Expanded(
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        label: 'Agregar movimiento',
+        excludeSemantics: true,
+        child: GestureDetector(
         onTap: onFabTap,
         behavior: HitTestBehavior.opaque,
         child: Column(
@@ -125,6 +135,7 @@ class CustomBottomNav extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

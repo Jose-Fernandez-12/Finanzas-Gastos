@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/health_score_calculator.dart';
-import '../core/theme.dart';
 
 class HealthScoreCard extends StatefulWidget {
   final HealthScore healthScore;
@@ -156,7 +155,7 @@ class _HealthScoreCardState extends State<HealthScoreCard> with SingleTickerProv
                                         Text(
                                           'LAB',
                                           style: TextStyle(
-                                            fontSize: 9,
+                                            fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             color: Colors.white,
                                             letterSpacing: 0.5,
