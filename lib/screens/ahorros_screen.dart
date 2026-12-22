@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
+import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../providers/ahorros_provider.dart';
 
 import '../models/bolsillo_ahorro.dart';
 
-
+/// Ahorros y metas · sistema G (tablero Open Design): total ahorrado frente a
+/// las metas, tarjeta por meta con su avance y aporte.
 class AhorrosScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
@@ -22,67 +25,65 @@ class AhorrosScreen extends ConsumerStatefulWidget {
 
 class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ahorrosAsync = ref.watch(ahorrosProvider);
     return AbrirAlIniciar(
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
       child: Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(title: const Text('Metas de Ahorro')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab_ahorros',
-        onPressed: () => _showForm(context, ref),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Nueva meta'),
-        backgroundColor: AppTheme.colorAhorros,
-        foregroundColor: Colors.white,
-      ),
-      body: ahorrosAsync.when(
-        loading: () => const EstadoCargando(),
-        error: (err, _) => EstadoError(error: err),
-        data: (ahorrosList) {
-          // Banner resumen
-          final double totalAcumulado = ahorrosList.fold(0, (s, b) => s + b.montoActual);
-          final double totalMeta      = ahorrosList.fold(0, (s, b) => s + b.metaMonto);
+        backgroundColor: AppTheme.bgCanvas,
+        body: RefreshIndicator(
+          color: AppTheme.primary,
+          onRefresh: () async => ref.refrescarDatos(),
+          child: ahorrosAsync.when(
+            loading: () => const EstadoCargando(),
+            error: (err, _) => EstadoError(error: err),
+            data: (ahorrosList) {
+              final totalAcumulado = ahorrosList.fold<double>(0, (s, b) => s + b.montoActual);
+              final totalMeta = ahorrosList.fold<double>(0, (s, b) => s + b.metaMonto);
 
-          return Column(
-            children: [
-              if (ahorrosList.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: _BannerAhorros(total: totalAcumulado, meta: totalMeta),
-                ),
-              Expanded(
-                child: ahorrosList.isEmpty
-                    ? Center(child: Text('Sin metas de ahorro', style: TextStyle(color: AppTheme.textSecondary)))
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                        itemCount: ahorrosList.length,
-                        itemBuilder: (ctx, i) {
-                          final b = ahorrosList[i];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _BolsilloCard(
-                              bolsillo: b,
-                              onAporte:  () => _showAporteDialog(context, ref, b),
-                              onEdit:    () => _showForm(context, ref, bolsillo: b),
-                              onDelete:  () => _confirmDelete(context, ref, b),
-                            ),
-                          );
-                        },
+              return ListView(
+                padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
+                children: [
+                  GCabeceraSecundaria(
+                    titulo: 'Ahorros y metas',
+                    tooltipVolver: 'Volver',
+                    onVolver: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(height: 8),
+
+                  _BannerAhorros(total: totalAcumulado, meta: totalMeta),
+
+                  const SizedBox(height: 20),
+                  GSeccion(
+                    titulo: 'Metas',
+                    accionLabel: 'Nueva meta',
+                    onAccion: () => _showForm(context, ref),
+                  ),
+                  const SizedBox(height: 8),
+                  if (ahorrosList.isEmpty)
+                    GTarjeta(
+                      child: Text(
+                        'Sin metas de ahorro. Crea una, por ejemplo un fondo de emergencia o un viaje.',
+                        style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
                       ),
-              ),
-            ],
-          );
-        },
+                    )
+                  else
+                    for (final b in ahorrosList) ...[
+                      _BolsilloCard(
+                        bolsillo: b,
+                        onAporte: () => _showAporteDialog(context, ref, b),
+                        onEdit: () => _showForm(context, ref, bolsillo: b),
+                        onDelete: () => _confirmDelete(context, ref, b),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                ],
+              );
+            },
+          ),
+        ),
       ),
-    ),
     );
   }
 
@@ -164,63 +165,49 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
   }
 }
 
-// ─── Banner resumen ───────────────────────────────────────────────────────────
+// ─── Héroe: total ahorrado frente a las metas ───────────────────────────────
+
 class _BannerAhorros extends StatelessWidget {
   final double total;
   final double meta;
+
   const _BannerAhorros({required this.total, required this.meta});
 
   @override
   Widget build(BuildContext context) {
     final pct = meta > 0 ? (total / meta).clamp(0.0, 1.0) : 0.0;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF3B82F6), Color(0xFF2563EB)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF3B82F6).withAlpha(60),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+    return GHero(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Total acumulado', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 4),
-          Text(
-            _fmtMoney(total),
-            style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700, fontFamily: 'JetBrains Mono', letterSpacing: -0.5),
-          ),
-          const SizedBox(height: 4),
-          Text('de ${_fmtMoney(meta)} en metas activas', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: pct,
-              minHeight: 6,
-              backgroundColor: Colors.white24,
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+          const GEtiqueta('Total ahorrado'),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatCOP(total),
+              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
             ),
           ),
-          const SizedBox(height: 6),
-          Text('${(pct * 100).toStringAsFixed(0)}% del total de metas',
-              style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          const SizedBox(height: 4),
+          Text(
+            meta > 0 ? '${(pct * 100).round()}% de tus metas (${formatCOP(meta)})' : 'Crea tu primera meta',
+            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+          ),
+          if (meta > 0) ...[
+            const SizedBox(height: 14),
+            GBarra(valor: pct, color: AppTheme.posColor, semantica: 'Avance del total de metas'),
+          ],
         ],
       ),
     );
   }
 }
 
-// ─── Card de bolsillo ─────────────────────────────────────────────────────────
+// ─── Tarjeta por meta ───────────────────────────────────────────────────────
+
 class _BolsilloCard extends StatelessWidget {
   final BolsilloAhorro bolsillo;
   final VoidCallback onAporte;
@@ -237,179 +224,76 @@ class _BolsilloCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = bolsillo;
-    final color = _hexToColor(b.color);
-    final pct   = b.metaMonto > 0 ? (b.montoActual / b.metaMonto).clamp(0.0, 1.0) : 0.0;
+    final ratio = b.metaMonto > 0 ? b.montoActual / b.metaMonto : 0.0;
+    final pct = (ratio * 100).round();
+    final cumplida = b.montoActual >= b.metaMonto;
+    final faltan = b.metaMonto - b.montoActual;
 
-    // Calculo de cuotas restantes
-    final cuotaActiva = b.cuotaMonto > 0;
-    int? cuotasRestantes;
-    String? fechaEstimada;
-    if (cuotaActiva && b.cuotaMonto > 0) {
-      final faltante = b.metaMonto - b.montoActual;
-      cuotasRestantes = (faltante / b.cuotaMonto).ceil().clamp(0, 999);
-      final now = DateTime.now();
-      final fin = DateTime(now.year, now.month + cuotasRestantes);
-      const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-      fechaEstimada = '${meses[fin.month - 1]} ${fin.year}';
-    }
-
-    final atrasado = b.mesesMeta != null && cuotasRestantes != null && cuotasRestantes > (b.mesesMeta ?? 0);
-
-    return GestureDetector(
-      onTap: onAporte,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
-          border: Border(left: BorderSide(color: color, width: 4)),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return GTarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(b.nombre,
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppTheme.textPrimary)),
-                        const SizedBox(height: 2),
-                        if (cuotaActiva)
-                          Text('${b.frecuenciaCuota} · ${_fmtMoney(b.cuotaMonto)}/cuota',
-                              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12))
-                        else
-                          Text('Meta: ${_fmtMoney(b.metaMonto)}',
-                              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                  // Progreso circular
-                  _CircularProgress(percent: pct, color: color),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    icon: Icon(Icons.more_vert_rounded, size: 18, color: AppTheme.textMuted),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    color: AppTheme.bgCard,
-                    onSelected: (v) {
-                      if (v == 'edit')   onEdit();
-                      if (v == 'delete') onDelete();
-                      if (v == 'aporte') onAporte();
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'aporte', child: Row(children: [Icon(Icons.add_circle_rounded, size: 16, color: AppTheme.colorAhorros), SizedBox(width: 8), Text('Agregar aporte')])),
-                      PopupMenuItem(value: 'edit',   child: Row(children: [Icon(Icons.edit_rounded,         size: 16, color: AppTheme.textSecondary), SizedBox(width: 8), Text('Editar')])),
-                      PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_rounded,       size: 16, color: Colors.redAccent),        SizedBox(width: 8), Text('Eliminar', style: TextStyle(color: Colors.redAccent))])),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Barra de progreso
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: pct,
-                  minHeight: 6,
-                  backgroundColor: color.withAlpha(30),
-                  valueColor: AlwaysStoppedAnimation<Color>(color),
+              Expanded(
+                child: Text(
+                  b.nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                 ),
               ),
-
-              // Montos
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(_fmtMoney(b.montoActual),
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: color, fontFamily: 'JetBrains Mono')),
-                  Text('de ${_fmtMoney(b.metaMonto)}',
-                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+              Text('$pct%', style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              PopupMenuButton<String>(
+                tooltip: 'Opciones',
+                icon: Icon(Icons.more_vert_rounded, color: AppTheme.textMuted, size: 20),
+                color: AppTheme.bgCard,
+                onSelected: (v) {
+                  if (v == 'edit') onEdit();
+                  if (v == 'delete') onDelete();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Editar')),
+                  PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
                 ],
               ),
-
-              // Info de cuotas
-              if (cuotaActiva && cuotasRestantes != null && fechaEstimada != null) ...[
-                const SizedBox(height: 8),
-                Divider(color: AppTheme.borderLight, height: 1),
-                const SizedBox(height: 8),
-                Row(
+            ],
+          ),
+          const SizedBox(height: 10),
+          GBarra(valor: ratio, color: cumplida ? AppTheme.posColor : AppTheme.primary, semantica: 'Avance de ${b.nombre}'),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.notifications_rounded, size: 13, color: atrasado ? AppTheme.colorGastos : AppTheme.colorAhorros),
-                    const SizedBox(width: 5),
                     Text(
-                      cuotasRestantes == 0
-                          ? 'Meta alcanzada'
-                          : 'Faltan $cuotasRestantes cuota${cuotasRestantes != 1 ? 's' : ''} · Terminas en $fechaEstimada',
-                      style: TextStyle(
-                        color: atrasado ? AppTheme.colorGastos : AppTheme.colorAhorros,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      '${formatCOP(b.montoActual)} de ${formatCOP(b.metaMonto)}',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                     ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: (atrasado ? AppTheme.colorGastos : AppTheme.colorIngresos).withAlpha(20),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        atrasado ? 'Atrasado' : 'En curso',
-                        style: TextStyle(
-                          color: atrasado ? AppTheme.colorGastos : AppTheme.colorIngresos,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    Text(
+                      cumplida ? 'Meta cumplida' : 'Faltan ${formatCOP(faltan)}',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
+                          color: cumplida ? AppTheme.posColor : AppTheme.textMuted),
                     ),
                   ],
                 ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Progreso circular SVG ────────────────────────────────────────────────────
-class _CircularProgress extends StatelessWidget {
-  final double percent;
-  final Color color;
-  const _CircularProgress({required this.percent, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CircularProgressIndicator(
-            value: percent,
-            strokeWidth: 4,
-            backgroundColor: color.withAlpha(30),
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-          Center(
-            child: Text(
-              '${(percent * 100).toStringAsFixed(0)}%',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: color,
-                fontFamily: 'JetBrains Mono',
               ),
-            ),
+              OutlinedButton(
+                onPressed: onAporte,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.textPrimary,
+                  minimumSize: const Size(44, 44),
+                  side: BorderSide(color: AppTheme.borderStrong),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: const Text('Aportar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+            ],
           ),
         ],
       ),
@@ -417,7 +301,6 @@ class _CircularProgress extends StatelessWidget {
   }
 }
 
-// ─── Formulario ───────────────────────────────────────────────────────────────
 class _FormAhorro extends StatefulWidget {
   final BolsilloAhorro? existente;
   final VoidCallback onSave;
@@ -612,17 +495,16 @@ class _FormAhorroState extends State<_FormAhorro> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppTheme.colorAhorros.withAlpha(15),
+                    color: AppTheme.posSoft,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.colorAhorros.withAlpha(50)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.lightbulb_rounded, size: 16, color: AppTheme.colorAhorros),
+                      Icon(Icons.lightbulb_rounded, size: 16, color: AppTheme.posColor),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(_calculoLabel,
-                            style: const TextStyle(color: AppTheme.colorAhorros, fontSize: 12, fontWeight: FontWeight.w600)),
+                            style: TextStyle(color: AppTheme.posColor, fontSize: 13, fontWeight: FontWeight.w600)),
                       ),
                     ],
                   ),
@@ -634,7 +516,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _saving ? null : _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.colorAhorros),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: AppTheme.onPrimary),
                   child: _saving
                       ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                       : Text(isEdit ? 'Guardar cambios' : 'Crear meta'),
@@ -665,14 +547,14 @@ class _TabOption extends StatelessWidget {
           margin: const EdgeInsets.all(4),
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? AppTheme.colorAhorros : Colors.transparent,
+            color: selected ? AppTheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : AppTheme.textSecondary,
+                color: selected ? AppTheme.onPrimary : AppTheme.textSecondary,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
@@ -682,13 +564,6 @@ class _TabOption extends StatelessWidget {
       ),
     );
   }
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-Color _hexToColor(String hex) {
-  hex = hex.replaceAll('#', '');
-  if (hex.length == 6) hex = 'FF$hex';
-  return Color(int.parse(hex, radix: 16));
 }
 
 String _fmtMoney(double v) {
