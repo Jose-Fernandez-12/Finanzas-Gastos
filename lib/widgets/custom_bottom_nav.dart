@@ -122,6 +122,10 @@ class CustomBottomNav extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 item.label,
+                // Una sola línea: en la cápsula (pestañas más estrechas) un rótulo
+                // que salta de línea desborda la altura fija de 64.
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
@@ -171,6 +175,8 @@ class CustomBottomNav extends StatelessWidget {
               offset: Offset(0, AppTheme.fabLift + 2),
               child: Text(
                 'Agregar',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
