@@ -12,6 +12,7 @@ import 'reporte_detallado_screen.dart';
 import '../widgets/common_widgets.dart';
 import '../providers/proyeccion_capacidad_provider.dart';
 import '../widgets/diseno_g.dart';
+import 'analytics/analytics_tablero.dart';
 
 part 'analytics/analytics_tarjetas.dart';
 part 'analytics/analytics_categorias_perfiles.dart';
@@ -232,6 +233,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         children: [
           _buildMonthSelector(),
           const SizedBox(height: 16),
+
+          // Módulos del tablero Open Design (solo lectura, datos derivados)
+          const BloqueAnaliticaTablero(),
+          const SizedBox(height: 20),
+          const _SectionTitle(title: 'Más análisis'),
+          const SizedBox(height: 10),
 
           // Alerta de estrés siempre visible (banner)
           if (adv != null && adv['estres'] != null) ...[
