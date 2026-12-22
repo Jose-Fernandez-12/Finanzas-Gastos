@@ -839,6 +839,14 @@ const Map<String, SistemaOverrides> kOverrides = {
       'list': _superficieK,
       'notice': _superficieK,
       'act': _superficieK,
+      // `.act.primary`: hereda el bisel de `.act`; borde en accent-edge (base del primario).
+      'act-primary': SuperficieSpec(
+        bordeAncho: 2.0,
+        bordeColor: ColorRef.token('accent-edge'),
+        sombras: [
+          SombraSpec(dx: 0, dy: 4, color: ColorRef.token('border-strong')),
+        ],
+      ),
       'chip': _superficieK,
       'icon-btn': _superficieK,
       'tpl-b': _superficieK,
