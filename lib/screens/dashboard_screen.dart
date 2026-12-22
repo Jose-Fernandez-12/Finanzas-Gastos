@@ -9,9 +9,11 @@ import '../models/capacidad_mes.dart';
 import '../models/tarjeta_credito.dart';
 import '../providers/dashboard_provider.dart';
 import '../providers/datos_version_provider.dart';
+import '../providers/inicio_alertas_provider.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/estados.dart';
 import 'analytics_screen.dart';
+import 'dashboard/inicio_widgets_tablero.dart';
 import 'gastos_mes_screen.dart';
 import 'ingresos_screen.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
@@ -30,6 +32,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final dashboardAsync = ref.watch(dashboardProvider);
+    final gastoDetectado = ref.watch(gastoDetectadoPendienteProvider).value;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -97,6 +100,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                 ),
 
+                // ── Gasto detectado por revisar (como el tablero) ────
+                if (gastoDetectado != null) ...[
+                  const SizedBox(height: 12),
+                  AvisoGastoDetectado(gasto: gastoDetectado),
+                ],
+
                 // ── Alertas de mora ──────────────────────────────────
                 if (cuentasMora.isNotEmpty) ...[
                   const SizedBox(height: 20),
@@ -136,6 +145,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  const LiquidezSeisMeses(),
                   const SizedBox(height: 12),
                   IntrinsicHeight(
                     child: Row(
