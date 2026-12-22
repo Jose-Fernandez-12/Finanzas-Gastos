@@ -62,7 +62,7 @@ class NotificationListener : NotificationListenerService() {
             Regex("""\bnu\b|nubank""", RegexOption.IGNORE_CASE) to "com.nu.production"
         )
         // Un SMS solo cuenta si parece una transaccion real (verbo de movimiento)...
-        val SMS_TRANSACCION = Regex("""recibiste|te\s+envi|compraste|compra\s+(?:por|en|aprobada)|pago\s+(?:de|por|recibido|exitoso)|transferiste|transferencia|retiro|retiraste|abono|consignaci|avance|debit""", RegexOption.IGNORE_CASE)
+        val SMS_TRANSACCION = Regex("""recibiste|te\s+envi|compraste|pagaste|compra\s+(?:por|en|aprobada)|pago\s+(?:de|por|recibido|exitoso)|transferiste|transferencia|retiro|retiraste|abono|consignaci|avance|debit""", RegexOption.IGNORE_CASE)
         // ...y no es publicidad (promos, recargas, enlaces, TyC)
         val SMS_PROMO = Regex("""aplican|\bTyC\b|t[eé]rminos|gratis|obsequio|promo|oferta|descuento|recarga\s+hoy|desde\s+\$|paquete|bit\.ly|https?://|\bwww\.|\d+\s*%|beneficio|cr[eé]dito\s+preaprobado|aprovecha""", RegexOption.IGNORE_CASE)
 
@@ -117,6 +117,12 @@ class NotificationListener : NotificationListenerService() {
                 )
             ),
             "com.bancolombia.smv" to listOf(
+                // "Pagaste $2,330,142.00 a CORPORACION UNIVERSITARIA IBER desde tu producto 2095"
+                Triple(
+                    Regex("""pagaste\s+(?:[\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
+                    Regex("""pagaste\s+\S+\s+a\s+(.+?)\s+desde""", RegexOption.IGNORE_CASE),
+                    "debito"
+                ),
                 // "Compra por $150,000 en EXITO con tu tarjeta"
                 Triple(
                     Regex("""(?:[\$\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
@@ -429,7 +435,8 @@ class NotificationListener : NotificationListenerService() {
             texto.contains("debito", ignoreCase = true) ||
             texto.contains("debit", ignoreCase = true) ||
             Regex("""t\.?\s?deb""", RegexOption.IGNORE_CASE).containsMatchIn(texto) ||
-            texto.contains("retiro", ignoreCase = true) -> "debito"
+            texto.contains("retiro", ignoreCase = true) ||
+            tipoEncontrado == "debito" -> "debito"
             texto.contains("crédito", ignoreCase = true) ||
             texto.contains("credito", ignoreCase = true) ||
             texto.contains("credit", ignoreCase = true) ||
