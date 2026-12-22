@@ -1,64 +1,126 @@
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import 'design_tokens_datos.dart' as datos;
+import 'design_tokens_modelo.dart';
 import 'nivel_riesgo.dart';
 
 /// Paleta de colores y tema principal de la app.
-/// Versión de prueba: paleta «Mandarina y teal» + forma «iOS nativo» (tablero de Open Design).
+///
+/// Todos los colores, radios, tipografía y sombras salen de los TOKENS ACTIVOS
+/// (una paleta × un sistema de diseño del tablero de Open Design). Los nombres
+/// públicos se conservan para que el resto de la app no cambie.
 class AppTheme {
   // ──────────────────────────────────────────────────────────────
-  // ACENTO PRINCIPAL  (mandarina #F2630C)
+  // SELECCIÓN ACTIVA
   // ──────────────────────────────────────────────────────────────
-  static const Color primary     = Color(0xFFF2630C); // Mandarina
-  static const Color primaryDark = Color(0xFFD85405); // Mandarina profundo
-  static const Color primaryMid  = Color(0xFFFF7A22); // Mandarina medio (gradiente)
-  static const Color primaryLight= Color(0xFFFF8A3D); // Mandarina claro (gradiente)
+  static const String paletaPorDefecto = '2'; // Mandarina
+  static const String sistemaPorDefecto = 'g'; // G · iOS
+
+  static PaletaTokens _paleta = paletaPorId(paletaPorDefecto);
+  static SistemaTokens _sistema = sistemaPorId(sistemaPorDefecto);
+
+  /// Paleta y sistema activos (los fija [activar]).
+  static PaletaTokens get paleta => _paleta;
+  static SistemaTokens get sistema => _sistema;
+
+  /// Cambia la paleta y el sistema activos. Quien llama debe repintar el árbol.
+  static void activar(String paletaId, String sistemaId) {
+    _paleta = paletaPorId(paletaId);
+    _sistema = sistemaPorId(sistemaId);
+  }
+
+  static PaletaTokens paletaPorId(String id) {
+    final lista = datos.kPaletas;
+    for (final p in lista) {
+      if (p.id == id) return p;
+    }
+    return lista.firstWhere((p) => p.id == paletaPorDefecto, orElse: () => lista.first);
+  }
+
+  static SistemaTokens sistemaPorId(String id) {
+    final lista = datos.kSistemas;
+    for (final s in lista) {
+      if (s.id == id) return s;
+    }
+    return lista.firstWhere((s) => s.id == sistemaPorDefecto, orElse: () => lista.first);
+  }
+
+  /// Todas las paletas y sistemas disponibles (los datos del tablero).
+  static List<PaletaTokens> get todasLasPaletas => datos.kPaletas;
+  static List<SistemaTokens> get todosLosSistemas => datos.kSistemas;
+
+  /// Carga fuentes de Google (`google_fonts`). En tests se desactiva.
+  static bool usarGoogleFonts = true;
+
+  /// Modo oscuro efectivo. Lo fija el `builder` de MaterialApp según el tema activo.
+  static bool oscuro = false;
+
+  /// Valor de un token de la paleta en el modo activo (cae al claro si falta en oscuro).
+  static Color _c(String clave) {
+    final mapa = oscuro ? _paleta.oscuro : _paleta.claro;
+    return mapa[clave] ?? _paleta.claro[clave] ?? const Color(0xFFFF00FF);
+  }
+
+  /// Valor literal (`#RRGGBB`) de la variable extra del sistema, si lo es.
+  /// Ej. OLED (Q) fija el fondo en #000000; los que apuntan a `var(...)` usan la paleta.
+  static Color? _colorExtra(String clave) {
+    final v = _sistema.extra[clave];
+    if (v == null || !v.startsWith('#')) return null;
+    final hex = v.substring(1);
+    final n = int.tryParse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
+    return n == null ? null : Color(n);
+  }
+
+  /// Paso de fondo que elige el sistema (flat / paper / grouped).
+  static Color _paso(String clave) => _paleta.pasos[clave] ?? _c('bg');
+
+  // ──────────────────────────────────────────────────────────────
+  // ACENTO PRINCIPAL
+  // ──────────────────────────────────────────────────────────────
+  static Color get primary     => _c('accent');
+  static Color get primaryDark => _c('accent-hover');
+  static Color get primaryMid  => primary;
+  static Color get primaryLight => Color.lerp(primary, Colors.white, 0.2)!;
 
   /// Alias para compatibilidad con codigo existente que usaba `accent`
-  static const Color accent      = primary;
-  static const Color secondary   = Color(0xFF00938D); // Teal (acento de la paleta)
+  static Color get accent      => primary;
+  static Color get secondary   => _c('ch-2');
 
   // ──────────────────────────────────────────────────────────────
   // COLORES SEMANTICOS FINANCIEROS
   // ──────────────────────────────────────────────────────────────
-  // Salen de la misma familia que la marca: verde teal, coral/frambuesa y dorado.
-  static const Color colorIngresos    = Color(0xFF00916C); // Verde teal
-  static const Color colorGastos      = Color(0xFFF0325C); // Frambuesa
-  static const Color colorDeudas      = Color(0xFFE8A100); // Dorado
-  static const Color colorAhorros     = Color(0xFF00938D); // Teal
-  static const Color colorMora        = Color(0xFFF0325C);
-  static const Color colorAlDia       = Color(0xFF00916C);
-  static const Color colorCancelado   = Color(0xFF7A6C64);
+  static Color get colorIngresos  => posColor;
+  static Color get colorGastos    => negColor;
+  static Color get colorDeudas    => warnColor;
+  static Color get colorAhorros   => _c('ch-2');
+  static Color get colorMora      => negColor;
+  static Color get colorAlDia     => posColor;
+  static Color get colorCancelado => textMuted;
 
   // Semaforo rapido
-  static const Color success = Color(0xFF00916C);
-  static const Color warn    = Color(0xFFE8A100);
-  static const Color danger  = Color(0xFFF0325C);
+  static Color get success => posColor;
+  static Color get warn    => warnColor;
+  static Color get danger  => negColor;
 
   // ──────────────────────────────────────────────────────────────
   // ESCALA DE RIESGO CREDITICIO
   // ──────────────────────────────────────────────────────────────
-  static const Color riesgoBajo     = Color(0xFF00916C);
-  static const Color riesgoModerado = Color(0xFFE8A100);
-  static const Color riesgoAlto     = Color(0xFFF0325C);
-  static const Color riesgoCritico  = Color(0xFFC2184A);
+  static Color get riesgoBajo     => posColor;
+  static Color get riesgoModerado => warnColor;
+  static Color get riesgoAlto     => negColor;
+  static Color get riesgoCritico  => _c('neg-strong');
 
   // ──────────────────────────────────────────────────────────────
-  // FONDOS Y SUPERFICIES  (tinte lila suave)
+  // FONDOS Y SUPERFICIES
   // ──────────────────────────────────────────────────────────────
-  // Estos colores cambian con el modo oscuro, por eso son getters y no
-  // constantes. [oscuro] lo fija el `builder` de MaterialApp según el tema
-  // activo, y el árbol completo se reconstruye al cambiar.
-  static bool oscuro = false;
-
-  // iOS: gris agrupado de fondo y tarjetas blancas encima
-  static Color get bgCanvas    => oscuro ? const Color(0xFF140E0A) : const Color(0xFFF1EDEA); // Fondo agrupado
-  static Color get bgCard      => oscuro ? const Color(0xFF1F1712) : const Color(0xFFFFFFFF); // Superficie
-  static Color get bgCardWarm  => oscuro ? const Color(0xFF2B211A) : const Color(0xFFEFEBE8); // Superficie 2
-  static Color get bgCardLight => bgCardWarm; // Alias de bgCardWarm
-  static Color get surfaceColor=> bgCardWarm; // Inputs y hover
+  /// Fondo: en claro, el paso que indica el sistema; en oscuro, el fondo oscuro de la paleta.
+  static Color get bgCanvas     => oscuro ? (_colorExtra('bg') ?? _c('bg')) : _paso('p-bg-${_sistema.fondo.name}');
+  static Color get bgCard       => _c('surface');
+  static Color get bgCardWarm   => _c('surface-2');
+  static Color get bgCardLight  => bgCardWarm; // Alias de bgCardWarm
+  static Color get surfaceColor => bgCardWarm; // Inputs y hover
 
   // Alias de compatibilidad
   static Color get bgDark => bgCanvas;
@@ -66,74 +128,101 @@ class AppTheme {
   // ──────────────────────────────────────────────────────────────
   // BORDES
   // ──────────────────────────────────────────────────────────────
-  static Color get borderLight => oscuro ? const Color(0xFF3A2C23) : const Color(0xFFE0D8D2); // Borde general
-  static Color get borderSoft  => oscuro ? const Color(0xFF2B211A) : const Color(0xFFEAE4DF); // Borde suave (cards)
+  static Color get borderLight  => _c('border');
+  static Color get borderSoft   => Color.lerp(_c('border'), bgCard, 0.5)!;
+  static Color get borderStrong => Color.lerp(_c('border'), textPrimary, 0.3)!;
+
+  /// Grosor del borde de tarjeta (0 = sin borde; brutalista = 2).
+  static double get bordeTarjeta => _sistema.bordeTarjeta;
 
   // ──────────────────────────────────────────────────────────────
-  // TEXTO  (contraste ≥ 4.5:1 sobre todos los fondos, en ambos modos)
+  // TEXTO
   // ──────────────────────────────────────────────────────────────
-  static Color get textPrimary   => oscuro ? const Color(0xFFFBF1EA) : const Color(0xFF1F1611);
-  static Color get textSecondary => oscuro ? const Color(0xFFE0CFC3) : const Color(0xFF4A3A32);
-  static Color get textMuted     => oscuro ? const Color(0xFFB09C8F) : const Color(0xFF6B5A50);
+  static Color get textPrimary   => _c('text');
+  static Color get textSecondary => _c('text-2');
+  static Color get textMuted     => _c('muted');
 
-  /// Acento para texto/enlaces: la mandarina base necesita un tono más profundo
-  /// sobre blanco y uno más claro sobre oscuro para pasar contraste 4,5:1.
-  static Color get primaryTexto  => oscuro ? const Color(0xFFFFB183) : const Color(0xFFB44200);
+  /// Acento para texto/enlaces (la paleta ya trae el tono con contraste suficiente).
+  static Color get primaryTexto  => _c('accent-text');
 
   // ──────────────────────────────────────────────────────────────
-  // TINTAS SEMÁNTICAS (sistema G · paleta Mandarina, tablero Open Design)
+  // TINTAS SEMÁNTICAS
   // ──────────────────────────────────────────────────────────────
-  static Color get accentSoft => oscuro ? const Color(0x2EFF8A3D) : const Color(0xFFFFE6D4);
-  static Color get posColor   => oscuro ? const Color(0xFF2CE0B4) : const Color(0xFF00765F);
-  static Color get posSoft    => oscuro ? const Color(0x2E2CE0B4) : const Color(0xFFD4F5EC);
-  static Color get negColor   => oscuro ? const Color(0xFFFF7A96) : const Color(0xFFC2184A);
-  static Color get negSoft    => oscuro ? const Color(0x2EFF7A96) : const Color(0xFFFFE1E8);
-  static Color get warnColor  => oscuro ? const Color(0xFFFFC24D) : const Color(0xFF8F5B00);
-  static Color get warnSoft   => oscuro ? const Color(0x2EFFC24D) : const Color(0xFFFDEED4);
-  static Color get borderStrong => oscuro ? const Color(0xFF554134) : const Color(0xFFCBC0B8);
+  static Color get accentSoft => _c('accent-soft');
+  static Color get posColor   => _c('pos');
+  static Color get posSoft    => _c('pos-soft');
+  static Color get negColor   => _c('neg');
+  static Color get negSoft    => _c('neg-soft');
+  static Color get warnColor  => _c('warn');
+  static Color get warnSoft   => _c('warn-soft');
 
-  /// Texto e icono sobre el acento mandarina (contraste ≥ 4,5:1; el blanco no pasa).
-  static const Color onPrimary = Color(0xFF2B1000);
+  /// Texto e icono sobre el acento (contraste ≥ 4,5:1 según la paleta).
+  static Color get onPrimary => _c('on-accent');
 
   /// Segmentos del reparto del ingreso (hero de Inicio).
-  static Color get segGastos => oscuro ? const Color(0xFFFF7A96) : const Color(0xFFFF7A5C);
-  static Color get segCuotas => oscuro ? const Color(0xFFFFC24D) : const Color(0xFFFFC24D);
-  static Color get segLibre  => oscuro ? const Color(0xFF2CE0B4) : const Color(0xFF2CE0B4);
+  static Color get segGastos => _c('seg-1');
+  static Color get segCuotas => _c('seg-2');
+  static Color get segLibre  => _c('seg-3');
 
   // Color de marca especial
   static const Color brandWhatsapp = Color(0xFF25D366);
+
+  // ──────────────────────────────────────────────────────────────
+  // HÉROE  (blanco en G/iOS; bloque de color en el resto)
+  // ──────────────────────────────────────────────────────────────
+  static bool get heroBlanco => _sistema.heroBlanco;
+  /// Editorial (M) deja el héroe abierto: `extra['hero-bg']` = transparent.
+  static Color get heroBg    => _sistema.extra['hero-bg'] == 'transparent' ? const Color(0x00000000) : _c('hero-bg');
+  static Color get heroFg    => _c('hero-fg');
+  static Color get heroMuted => _c('hero-muted');
+  static Color get heroNum   => _c('hero-num');
+  static Color get heroTrack => _c('hero-track');
 
   // ──────────────────────────────────────────────────────────────
   // GRADIENTES
   // ──────────────────────────────────────────────────────────────
 
   /// Gradiente hero de la app (health card, hero cards)
-  static const LinearGradient heroGradient = LinearGradient(
+  static LinearGradient get heroGradient => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFD85405),
-      Color(0xFFF2630C),
-      Color(0xFFFF8A3D),
-    ],
-    stops: [0.0, 0.5, 1.0],
+    colors: [primaryDark, primary, primaryLight],
+    stops: const [0.0, 0.5, 1.0],
   );
 
   /// Gradiente por defecto para tarjetas sin color válido
-  static const LinearGradient cardDefaultGradient = LinearGradient(
+  static LinearGradient get cardDefaultGradient => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFD85405),
-      Color(0xFFF2630C),
-      Color(0xFFFFA367),
-    ],
-    stops: [0.0, 0.6, 1.0],
+    colors: [primaryDark, primary, Color.lerp(primary, Colors.white, 0.35)!],
+    stops: const [0.0, 0.6, 1.0],
   );
 
   // ──────────────────────────────────────────────────────────────
-  // SOMBRAS
+  // FORMA: radios, sombras, FAB
   // ──────────────────────────────────────────────────────────────
+  static double get radiusSm   => _sistema.rSm;
+  static double get radiusMd   => _sistema.rMd;
+  static double get radiusLg   => _sistema.rLg;
+  static double get radiusBtn  => _sistema.rBtn;
+  static double get radiusSheet => _sistema.rSheet;
+  static double get radiusCc   => _sistema.rCc;
+  static const double radiusPill = 999.0;
+
+  /// Radio del botón central (FAB); `null` = círculo.
+  static double? get fabRadius => _sistema.fabRadius;
+
+  /// Sombra de tarjeta: 0 ninguna, 1 suave, 2 dura desplazada (brutalista).
+  static List<BoxShadow> get sombraTarjeta {
+    switch (_sistema.sombraTarjeta) {
+      case 1:
+        return [BoxShadow(color: _c('text').withAlpha(24), blurRadius: 12, offset: const Offset(0, 2))];
+      case 2:
+        return [BoxShadow(color: _c('text'), offset: const Offset(4, 4))];
+      default:
+        return const [];
+    }
+  }
 
   /// Sombra del FAB central
   static List<BoxShadow> get fabShadow => [
@@ -148,10 +237,10 @@ class AppTheme {
   // TEMA MATERIAL
   // ──────────────────────────────────────────────────────────────
 
-  /// Tema claro principal (Gradient Design System)
+  /// Tema claro principal
   static ThemeData get lightTheme => _construirTema(false);
 
-  /// Tema oscuro con la misma identidad púrpura.
+  /// Tema oscuro
   static ThemeData get darkTheme => _construirTema(true);
 
   static ThemeData _construirTema(bool modoOscuro) {
@@ -166,6 +255,8 @@ class AppTheme {
 
   static ThemeData _temaActual(bool modoOscuro) {
     final base = modoOscuro ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
+    final radioBoton = BorderRadius.circular(radiusBtn);
+    final radioSm = BorderRadius.circular(radiusSm);
     return base.copyWith(
       brightness: modoOscuro ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: bgCanvas,
@@ -179,16 +270,14 @@ class AppTheme {
       }),
       colorScheme: (modoOscuro ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
         primary:   primary,
+        onPrimary: onPrimary,
         secondary: secondary,
         surface:   bgCard,
         onSurface: textPrimary,
         error:     colorGastos,
       ),
-      // Tipografía del sistema (como iOS): sin fuentes descargadas
-      textTheme: base.textTheme.apply(
-        bodyColor:    textPrimary,
-        displayColor: textPrimary,
-      ),
+      // Tipografía del sistema activo (system = fuente del sistema)
+      textTheme: _textTheme(base.textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: bgCanvas,
         elevation:       0,
@@ -205,7 +294,7 @@ class AppTheme {
         color:        bgCard,
         elevation:    0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(radiusMd),
           side: BorderSide(color: borderSoft, width: 1),
         ),
       ),
@@ -213,16 +302,16 @@ class AppTheme {
         filled:          true,
         fillColor:       bgCardWarm,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: radioSm,
           borderSide:   BorderSide(color: borderLight),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: radioSm,
           borderSide:   BorderSide(color: borderSoft),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide:   const BorderSide(color: primary, width: 2),
+          borderRadius: radioSm,
+          borderSide:   BorderSide(color: primary, width: 2),
         ),
         labelStyle:   TextStyle(color: textSecondary),
         hintStyle:    TextStyle(color: textMuted),
@@ -231,22 +320,24 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: const Color(0xFF2B1000),
+          foregroundColor: onPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(borderRadius: radioBoton),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
           elevation: 0,
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: Color(0xFF2B1000),
-        shape: CircleBorder(),
+        foregroundColor: onPrimary,
+        shape: fabRadius == null
+            ? const CircleBorder()
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(fabRadius!)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 64,
         backgroundColor: bgCard,
-        indicatorColor: const Color(0x1FF2630C), // ~12% opacidad del primary
+        indicatorColor: primary.withAlpha(31), // ~12% opacidad del primary
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: -0.2),
         ),
@@ -266,23 +357,66 @@ class AppTheme {
   }
 
   // ──────────────────────────────────────────────────────────────
+  // TIPOGRAFÍA DEL SISTEMA ACTIVO
+  // ──────────────────────────────────────────────────────────────
+
+  /// Aplica una familia (Google Fonts) a un estilo. 'system' o fallo → estilo tal cual.
+  static TextStyle _fuente(TextStyle estilo, String familia) {
+    if (familia == 'system' || !usarGoogleFonts) return estilo;
+    try {
+      return GoogleFonts.getFont(familia, textStyle: estilo);
+    } catch (_) {
+      return estilo; // familia desconocida: fuente del sistema
+    }
+  }
+
+  static FontWeight _peso(int w) => FontWeight.values[((w ~/ 100) - 1).clamp(0, 8)];
+
+  static TextTheme _textTheme(TextTheme t0) {
+    final t = t0.apply(bodyColor: textPrimary, displayColor: textPrimary);
+    TextStyle? fam(TextStyle? s, String f) => s == null ? null : _fuente(s, f);
+    final fd = _sistema.fontDisplay;
+    final fb = _sistema.fontBody;
+    return t.copyWith(
+      displayLarge:  fam(t.displayLarge, fd),
+      displayMedium: fam(t.displayMedium, fd),
+      displaySmall:  fam(t.displaySmall, fd),
+      headlineLarge: fam(t.headlineLarge, fd),
+      headlineMedium: fam(t.headlineMedium, fd),
+      headlineSmall: fam(t.headlineSmall, fd),
+      titleLarge:    fam(t.titleLarge, fb),
+      titleMedium:   fam(t.titleMedium, fb),
+      titleSmall:    fam(t.titleSmall, fb),
+      bodyLarge:     fam(t.bodyLarge, fb),
+      bodyMedium:    fam(t.bodyMedium, fb),
+      bodySmall:     fam(t.bodySmall, fb),
+      labelLarge:    fam(t.labelLarge, fb),
+      labelMedium:   fam(t.labelMedium, fb),
+      labelSmall:    fam(t.labelSmall, fb),
+    );
+  }
+
+  // ──────────────────────────────────────────────────────────────
   // UTILIDADES
   // ──────────────────────────────────────────────────────────────
 
-  /// Estilo tipografico JetBrains Mono para cifras y montos monetarios
+  /// Estilo tipografico para cifras y montos monetarios (familia numérica del sistema).
   static TextStyle monoStyle({
     Color? color,
     double? fontSize,
     FontWeight? fontWeight,
     double? letterSpacing,
   }) {
-    // iOS: la misma fuente del sistema, con cifras de ancho fijo para alinear montos
-    return TextStyle(
-      color:         color ?? textPrimary,
-      fontSize:      fontSize ?? 16,
-      fontWeight:    fontWeight ?? FontWeight.w600,
-      letterSpacing: letterSpacing ?? -0.4,
-      fontFeatures:  const [FontFeature.tabularFigures()],
+    final size = fontSize ?? 16;
+    return _fuente(
+      TextStyle(
+        color:         color ?? textPrimary,
+        fontSize:      size,
+        fontWeight:    fontWeight ?? _peso(_sistema.numWeight),
+        letterSpacing: letterSpacing ?? _sistema.numTrack * size,
+        fontFeatures:  const [FontFeature.tabularFigures()],
+      ),
+      _sistema.fontNum,
     );
   }
 
@@ -321,33 +455,36 @@ class AppTheme {
   // ──────────────────────────────────────────────────────────────
 
   /// Cifra protagonista de una pantalla (28).
-  static TextStyle get display => TextStyle(
-      fontSize: 28, fontWeight: FontWeight.w800, color: textPrimary, letterSpacing: -0.5);
+  static TextStyle get display => _fuente(TextStyle(
+      fontSize: 28, fontWeight: _peso(_sistema.displayWeight), color: textPrimary,
+      letterSpacing: _sistema.displayTrack * 28), _sistema.fontDisplay);
 
   /// Título de pantalla (20).
-  static TextStyle get titulo => TextStyle(
-      fontSize: 20, fontWeight: FontWeight.w700, color: textPrimary, letterSpacing: -0.3);
+  static TextStyle get titulo => _fuente(TextStyle(
+      fontSize: 20, fontWeight: _peso(_sistema.h2Weight), color: textPrimary,
+      letterSpacing: _sistema.displayTrack * 20), _sistema.fontDisplay);
 
   /// Título de sección o tarjeta (16).
-  static TextStyle get tituloSeccion => TextStyle(
-      fontSize: 16, fontWeight: FontWeight.w700, color: textPrimary);
+  static TextStyle get tituloSeccion => _fuente(TextStyle(
+      fontSize: 16, fontWeight: _peso(_sistema.h2Weight), color: textPrimary), _sistema.fontDisplay);
 
   /// Acción secundaria junto a un título ("Ver todo") (13).
-  static TextStyle get accionSeccion => TextStyle(
-      fontSize: 13, fontWeight: FontWeight.w600, color: primaryTexto);
+  static TextStyle get accionSeccion => _fuente(TextStyle(
+      fontSize: 13, fontWeight: FontWeight.w600, color: primaryTexto), _sistema.fontBody);
 
   /// Texto normal (14).
-  static TextStyle get cuerpo => TextStyle(
-      fontSize: 14, fontWeight: FontWeight.w400, color: textPrimary);
+  static TextStyle get cuerpo => _fuente(TextStyle(
+      fontSize: 14, fontWeight: FontWeight.w400, color: textPrimary), _sistema.fontBody);
 
   /// Texto de apoyo (13).
-  static TextStyle get cuerpoSecundario => TextStyle(
-      fontSize: 13, fontWeight: FontWeight.w500, color: textSecondary);
+  static TextStyle get cuerpoSecundario => _fuente(TextStyle(
+      fontSize: 13, fontWeight: FontWeight.w500, color: textSecondary), _sistema.fontBody);
 
-  /// Etiqueta en mayúsculas sobre una cifra (12). Tamaño mínimo para texto
-  /// informativo; evitar 10–11 salvo en la barra de navegación.
-  static TextStyle get etiqueta => TextStyle(
-      fontSize: 12, fontWeight: FontWeight.w600, color: textSecondary, letterSpacing: 0.4);
+  /// Etiqueta sobre una cifra (12). Las mayúsculas las aplica el widget según
+  /// `sistema.labelMayusculas`. Tamaño mínimo para texto informativo.
+  static TextStyle get etiqueta => _fuente(TextStyle(
+      fontSize: 12, fontWeight: _peso(_sistema.labelWeight), color: textSecondary,
+      letterSpacing: _sistema.labelTrack * 12), _sistema.fontBody);
 
   // ──────────────────────────────────────────────────────────────
   // ESPACIADO
@@ -360,12 +497,4 @@ class AppTheme {
 
   /// Margen lateral estándar de las pantallas.
   static const double margenPantalla = espacioLg;
-
-  // ──────────────────────────────────────────────────────────────
-  // RADIOS DE BORDE ESTANDAR
-  // ──────────────────────────────────────────────────────────────
-  static const double radiusSm  = 10.0;
-  static const double radiusMd  = 14.0;
-  static const double radiusLg  = 22.0;
-  static const double radiusPill = 999.0;
 }

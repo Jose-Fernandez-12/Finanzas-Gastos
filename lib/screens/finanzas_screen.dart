@@ -238,7 +238,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: todasLasComprasAsync.when(
-                loading: () => const SizedBox(
+                loading: () => SizedBox(
                   height: 80,
                   child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
                 ),
@@ -275,7 +275,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: ahorrosAsync.when(
-                loading: () => const SizedBox(
+                loading: () => SizedBox(
                   height: 80,
                   child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
                 ),
@@ -304,7 +304,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: cuentasAsync.when(
-                loading: () => const SizedBox(
+                loading: () => SizedBox(
                   height: 80,
                   child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
                 ),

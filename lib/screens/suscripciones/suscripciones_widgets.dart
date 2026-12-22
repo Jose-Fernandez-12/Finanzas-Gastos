@@ -171,7 +171,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
               TextFormField(
                 controller: _nombreCtrl,
                 style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Nombre del servicio',
                   hintText: 'Ej: Netflix, Spotify, Gimnasio',
                   prefixIcon: Icon(Icons.subscriptions_rounded, color: AppTheme.primary),
@@ -215,7 +215,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Monto (\$)',
                   hintText: '49900',
                   prefixIcon: Icon(Icons.attach_money_rounded, color: AppTheme.primary),
@@ -227,7 +227,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
               // Frecuencia
               DropdownButtonFormField<String>(
                 initialValue: _frecuencia,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Frecuencia',
                   prefixIcon: Icon(Icons.repeat_rounded, color: AppTheme.primary),
                 ),
@@ -298,7 +298,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
               // Recordatorio
               DropdownButtonFormField<int>(
                 initialValue: _recordDias,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Recordarme',
                   prefixIcon: Icon(Icons.notifications_rounded, color: AppTheme.primary),
                 ),

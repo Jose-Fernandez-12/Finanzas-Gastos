@@ -170,7 +170,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
                 },
                 child: Text(
                   _selectedCompraIds.length == widget.compras.length ? 'Deseleccionar todas' : 'Seleccionar todas',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primary),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primary),
                 ),
               ),
             ],

@@ -100,7 +100,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           _buildProfileSelector(profileState),
           // Botón personalizar
           IconButton(
-            icon: const Icon(Icons.tune_rounded, color: AppTheme.primary),
+            icon: Icon(Icons.tune_rounded, color: AppTheme.primary),
             tooltip: 'Personalizar Vista',
             onPressed: () => _showCustomizeSheet(context, profileState),
           ),
@@ -108,9 +108,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       ),
       backgroundColor: AppTheme.bgCanvas,
       body: _loadingGastos
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+          ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : providerData == null
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+              ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
               : Column(
                   children: [
                     // Indicador de recarga discreto (sin destruir la UI)
@@ -157,7 +157,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(color: AppTheme.secondary.withAlpha(30), borderRadius: BorderRadius.circular(6)),
-                  child: const Text('default', style: TextStyle(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: Text('default', style: TextStyle(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
             ],
           ),
@@ -165,7 +165,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         const PopupMenuDivider(),
         PopupMenuItem<String>(
           value: '__manage__',
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.manage_accounts_rounded, color: AppTheme.primary, size: 18),
               SizedBox(width: 10),
@@ -186,14 +186,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.layers_rounded, color: AppTheme.primary, size: 15),
+            Icon(Icons.layers_rounded, color: AppTheme.primary, size: 15),
             const SizedBox(width: 5),
             Text(
               profileState.perfilActivo.nombre,
-              style: const TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w700),
+              style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 3),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.primary, size: 16),
+            Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.primary, size: 16),
           ],
         ),
       ),
@@ -405,7 +405,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, color: AppTheme.primary),
+                icon: Icon(Icons.chevron_left_rounded, color: AppTheme.primary),
                 onPressed: _proyeccionOffset > 1
                     ? () {
                         setState(() {
@@ -420,7 +420,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, color: AppTheme.primary),
+                icon: Icon(Icons.chevron_right_rounded, color: AppTheme.primary),
                 onPressed: _proyeccionOffset < 6
                     ? () {
                         setState(() {
@@ -441,7 +441,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 liquidez: data['liquidez_disponible'] as double,
               );
             },
-            loading: () => const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary))),
+            loading: () => Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary))),
             error: (e, st) => Center(child: Padding(padding: EdgeInsets.all(20), child: Text('Error al cargar proyección.', style: TextStyle(color: AppTheme.colorGastos)))),
           ),
         ],
@@ -488,7 +488,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      trailing: isSelected ? const Icon(Icons.check_rounded, color: AppTheme.primary) : null,
+                      trailing: isSelected ? Icon(Icons.check_rounded, color: AppTheme.primary) : null,
                       onTap: () {
                         Navigator.pop(context);
                         setState(() { _selectedMonth = mStr; });
@@ -721,7 +721,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Abono Extra (% de Liquidez)', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
-                  Text('${_pctAbonoExtra.toInt()}%', style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold)),
+                  Text('${_pctAbonoExtra.toInt()}%', style: TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold)),
                 ],
               ),
               SliderTheme(
@@ -781,7 +781,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Proyección estimada', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-              Text('Libre de deuda: $mesLibre', style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('Libre de deuda: $mesLibre', style: TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12)),
             ],
           ),
           const SizedBox(height: 16),

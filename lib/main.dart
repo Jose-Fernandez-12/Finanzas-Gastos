@@ -32,6 +32,7 @@ void main() async {
   // Inicializar notificaciones locales (alertas de pago)
   await NotificationService.instance.init();
   await TemaNotifier.cargar();
+  await TemaVisualNotifier.cargar();
 
   // Mostrar la app cuanto antes; permisos y agenda de alertas van después,
   // para no dejar la pantalla en blanco mientras se consulta la base de datos.
@@ -49,16 +50,22 @@ Future<void> _tareasDeArranque() async {
   await notifService.checkAndNotifyUpcomingPayments();
 }
 
+/// Último modo pintado: si cambia (preferencia, sistema o sistema de diseño),
+/// hay que repintar el árbol entero (ver [repintarTodo]).
+bool? _oscuroPintado;
+
 class FinanzasApp extends ConsumerWidget {
   const FinanzasApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Observa paleta/sistema: al cambiar, MaterialApp recibe los temas nuevos.
+    ref.watch(temaVisualProvider);
     return MaterialApp(
       title: 'Mis Finanzas',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ref.watch(temaProvider),
+      themeMode: ref.watch(temaModoEfectivoProvider),
       debugShowCheckedModeBanner: false,
       home: const MainNavigation(),
       // Rutas para el QuickAddSheet
@@ -71,13 +78,13 @@ class FinanzasApp extends ConsumerWidget {
         '/cuentas-cobrar/nuevo':   (_) => const CuentasCobrarScreen(abrirFormulario: true),
       },
       builder: (context, child) {
-        // Los colores de AppTheme leen este valor. Al cambiar de tema se
-        // vuelve a montar el árbol (KeyedSubtree) para que todo se repinte.
-        AppTheme.oscuro = Theme.of(context).brightness == Brightness.dark;
-        return KeyedSubtree(
-          key: ValueKey(AppTheme.oscuro),
-          child: child ?? const SizedBox.shrink(),
-        );
+        // Los colores de AppTheme leen este valor. Si cambia, se repinta el
+        // árbol sin remontarlo (así no se pierde la pila de rutas).
+        final oscuro = Theme.of(context).brightness == Brightness.dark;
+        AppTheme.oscuro = oscuro;
+        if (_oscuroPintado != null && _oscuroPintado != oscuro) repintarTodo();
+        _oscuroPintado = oscuro;
+        return child ?? const SizedBox.shrink();
       },
     );
   }

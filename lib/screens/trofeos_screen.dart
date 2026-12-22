@@ -27,7 +27,7 @@ class TrofeosScreen extends ConsumerWidget {
     'credit_card': Icons.credit_card_rounded,
   };
 
-  static const Map<String, Color> _categoryColors = {
+  static final Map<String, Color> _categoryColors = {
     'basico': AppTheme.primary,
     'salud': AppTheme.success,
     'deuda': AppTheme.danger,
@@ -178,7 +178,7 @@ class TrofeosScreen extends ConsumerWidget {
           ),
           child: Text(
             '$count',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primary),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primary),
           ),
         ),
       ],

@@ -325,7 +325,7 @@ Future<void> _promptPagoCuotaDirecta(
                 color: AppTheme.primary.withAlpha(25),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.payment_rounded, color: AppTheme.primary, size: 20),
+              child: Icon(Icons.payment_rounded, color: AppTheme.primary, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(

@@ -51,7 +51,7 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
         future: _future,
         builder: (context, snap) {
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator(color: AppTheme.primary));
+            return Center(child: CircularProgressIndicator(color: AppTheme.primary));
           }
           final data = snap.data!;
           final total = data.values.fold(0.0, (a, l) => a + _sum(l));

@@ -44,7 +44,7 @@ class EstadoError extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(AppTheme.espacioLg),
               decoration: BoxDecoration(color: AppTheme.danger.withAlpha(20), shape: BoxShape.circle),
-              child: const Icon(Icons.error_outline_rounded, color: AppTheme.danger, size: 40),
+              child: Icon(Icons.error_outline_rounded, color: AppTheme.danger, size: 40),
             ),
             const SizedBox(height: AppTheme.espacioLg),
             Text(mensaje, style: AppTheme.tituloSeccion, textAlign: TextAlign.center),

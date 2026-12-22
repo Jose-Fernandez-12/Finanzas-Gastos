@@ -138,7 +138,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                               ref.read(analyticsProfileProvider.notifier).actualizarModulos(perfil.id, selected.toList());
                               Navigator.pop(context);
                             },
-                            child: const Text('Guardar', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 14)),
+                            child: Text('Guardar', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 14)),
                           ),
                         ],
                       ),
@@ -226,8 +226,8 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                           Text('Gestionar Perfiles', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppTheme.textPrimary)),
                           TextButton.icon(
                             onPressed: () => _showCreateProfileDialog(context),
-                            icon: const Icon(Icons.add_rounded, size: 18, color: AppTheme.primary),
-                            label: const Text('Nuevo', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700)),
+                            icon: Icon(Icons.add_rounded, size: 18, color: AppTheme.primary),
+                            label: Text('Nuevo', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
@@ -280,7 +280,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                                   if (!p.esPorDefecto) const PopupMenuItem(value: 'default', child: Text('Marcar como predeterminado')),
                                   const PopupMenuItem(value: 'rename', child: Text('Renombrar')),
                                   if (state.perfiles.length > 1)
-                                    const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.colorGastos))),
+                                    PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.colorGastos))),
                                 ],
                               ),
                               onTap: () => ref.read(analyticsProfileProvider.notifier).seleccionarPerfil(p.id),

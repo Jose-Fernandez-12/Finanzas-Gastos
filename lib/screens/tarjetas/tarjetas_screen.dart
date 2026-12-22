@@ -231,7 +231,7 @@ class TarjetasScreen extends ConsumerWidget {
     final tarjetasOpt = ref.read(tarjetasProvider).value;
     if (tarjetasOpt == null || tarjetasOpt.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Debes registrar al menos una tarjeta primero.'), backgroundColor: AppTheme.colorGastos),
+        SnackBar(content: Text('Debes registrar al menos una tarjeta primero.'), backgroundColor: AppTheme.colorGastos),
       );
       return;
     }

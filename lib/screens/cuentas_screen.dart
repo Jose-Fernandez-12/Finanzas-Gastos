@@ -165,7 +165,7 @@ class _CuentasScreenState extends State<CuentasScreen> {
           future: _cuentas,
           builder: (context, snap) {
             if (!snap.hasData) {
-              return ListView(children: const [
+              return ListView(children: [
                 SizedBox(height: 240),
                 Center(child: CircularProgressIndicator(color: AppTheme.primary)),
               ]);
@@ -391,7 +391,7 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppTheme.primary));
+          if (!snap.hasData) return Center(child: CircularProgressIndicator(color: AppTheme.primary));
           final movs = snap.data!;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Center(child: Text(formatCOP(_saldo), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w800))),

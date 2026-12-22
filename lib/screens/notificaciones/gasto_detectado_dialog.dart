@@ -126,7 +126,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
     final monto = double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0.0;
     if (monto <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa un monto valido'), backgroundColor: AppTheme.colorGastos),
+        SnackBar(content: Text('Ingresa un monto valido'), backgroundColor: AppTheme.colorGastos),
       );
       return;
     }
@@ -251,7 +251,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                   color: AppTheme.primary.withAlpha(20),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.notifications_active_rounded, color: AppTheme.primary, size: 20),
+                child: Icon(Icons.notifications_active_rounded, color: AppTheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -307,7 +307,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           Center(
             child: Text(
               formatCOP(double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0),
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.colorGastos, fontSize: 32, fontWeight: FontWeight.w900,
               ),
             ),

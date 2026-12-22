@@ -365,7 +365,7 @@ class CuotaRow extends StatelessWidget {
                   ),
                 ),
               if (estado == 'PAGADA')
-                const Icon(Icons.check_circle_rounded, color: AppTheme.colorAlDia, size: 18),
+                Icon(Icons.check_circle_rounded, color: AppTheme.colorAlDia, size: 18),
             ],
           ),
         ],

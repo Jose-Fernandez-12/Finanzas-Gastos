@@ -139,7 +139,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
           color: AppTheme.bgCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        child: const Center(
+        child: Center(
           child: CircularProgressIndicator(color: AppTheme.primary),
         ),
       );
@@ -299,7 +299,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                 contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: AppTheme.borderLight)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: AppTheme.borderLight)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppTheme.primary, width: 2)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
               ),
             ),
             const SizedBox(height: 10),

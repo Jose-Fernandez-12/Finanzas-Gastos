@@ -40,7 +40,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(color: AppTheme.primary.withAlpha(30), shape: BoxShape.circle),
-                  child: const Icon(Icons.local_fire_department_rounded, color: AppTheme.primary, size: 20),
+                  child: Icon(Icons.local_fire_department_rounded, color: AppTheme.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Text('Plata Libre de Culpa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppTheme.textPrimary)),
@@ -151,10 +151,10 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.tips_and_updates_rounded, size: 16, color: AppTheme.colorDeudas),
+                  Icon(Icons.tips_and_updates_rounded, size: 16, color: AppTheme.colorDeudas),
                   const SizedBox(width: 8),
                   Expanded(child: Text('Reserva fondos antes del día $diaInicio. Día de mayor pago: día $diaPico.',
-                      style: const TextStyle(color: AppTheme.colorDeudas, fontSize: 11, fontWeight: FontWeight.w600))),
+                      style: TextStyle(color: AppTheme.colorDeudas, fontSize: 11, fontWeight: FontWeight.w600))),
                 ],
               ),
             ),
@@ -241,7 +241,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: AppTheme.colorGastos.withAlpha(25), shape: BoxShape.circle),
-                child: const Icon(Icons.local_fire_department_rounded, color: AppTheme.colorGastos, size: 20),
+                child: Icon(Icons.local_fire_department_rounded, color: AppTheme.colorGastos, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -447,7 +447,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(color: AppTheme.colorAhorros.withAlpha(25), shape: BoxShape.circle),
-                  child: const Icon(Icons.credit_card_rounded, color: AppTheme.colorAhorros, size: 20),
+                  child: Icon(Icons.credit_card_rounded, color: AppTheme.colorAhorros, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Text('Carga por Banco', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppTheme.textPrimary)),
@@ -652,7 +652,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.secondary)),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppTheme.secondary)),
                     const SizedBox(width: 6),
                     Text('A Favor', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
                   ]),
@@ -665,7 +665,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorGastos)),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorGastos)),
                     const SizedBox(width: 6),
                     Text('Cuentas x Pagar', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
                   ]),
@@ -742,10 +742,10 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.bug_report_rounded, color: AppTheme.colorGastos, size: 22),
+            Icon(Icons.bug_report_rounded, color: AppTheme.colorGastos, size: 22),
             const SizedBox(width: 8),
             Expanded(child: Text('Fuga anual detectada: ${formatCOP(anual)} / año',
-                style: const TextStyle(color: AppTheme.colorGastos, fontWeight: FontWeight.w700, fontSize: 13))),
+                style: TextStyle(color: AppTheme.colorGastos, fontWeight: FontWeight.w700, fontSize: 13))),
           ]),
           const SizedBox(height: 14),
           if (lista.isEmpty)
@@ -768,7 +768,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 final an = (item['anualizado'] as num?)?.toDouble() ?? 0.0;
                 return Row(
                   children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorDeudas)),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorDeudas)),
                     const SizedBox(width: 10),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(nombre, style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),

@@ -67,7 +67,7 @@ Fecha: ${log['timestamp'] ?? ''}
 ''';
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Log copiado al portapapeles'), backgroundColor: AppTheme.colorAlDia),
+      SnackBar(content: Text('Log copiado al portapapeles'), backgroundColor: AppTheme.colorAlDia),
     );
   }
 
@@ -146,7 +146,7 @@ Fecha: ${log['timestamp'] ?? ''}
         actions: [
           if (_logs.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_rounded, color: AppTheme.colorGastos),
+              icon: Icon(Icons.delete_sweep_rounded, color: AppTheme.colorGastos),
               tooltip: 'Limpiar logs',
               onPressed: _clearLogs,
             ),
@@ -158,7 +158,7 @@ Fecha: ${log['timestamp'] ?? ''}
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+          ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : _logs.isEmpty
               ? _buildEmpty()
               : _buildList(),
@@ -194,12 +194,12 @@ Fecha: ${log['timestamp'] ?? ''}
           ),
           child: Row(
             children: [
-              const Icon(Icons.info_outline_rounded, color: AppTheme.primary, size: 18),
+              Icon(Icons.info_outline_rounded, color: AppTheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '${_logs.length} notificaciones capturadas. Toca el icono de registro (+) para procesar o copiar.',
-                  style: const TextStyle(color: AppTheme.primary, fontSize: 12),
+                  style: TextStyle(color: AppTheme.primary, fontSize: 12),
                 ),
               ),
             ],
@@ -300,7 +300,7 @@ class _LogCard extends StatelessWidget {
                       color: AppTheme.primary.withAlpha(25),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.add_circle_outline_rounded, size: 14, color: AppTheme.primary),

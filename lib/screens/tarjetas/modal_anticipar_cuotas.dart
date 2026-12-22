@@ -103,7 +103,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle_outline_rounded, color: AppTheme.colorIngresos, size: 48),
+            Icon(Icons.check_circle_outline_rounded, color: AppTheme.colorIngresos, size: 48),
             const SizedBox(height: 12),
             Text(
               '¡Compra 100% al día!',
@@ -174,7 +174,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                     color: AppTheme.colorIngresos.withAlpha(25),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.flash_on_rounded, color: AppTheme.colorIngresos, size: 24),
+                  child: Icon(Icons.flash_on_rounded, color: AppTheme.colorIngresos, size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -245,7 +245,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                     ),
                     child: Text(
                       '$maxCuotas pendientes',
-                      style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 11),
+                      style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 11),
                     ),
                   ),
                 ],
@@ -342,7 +342,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.remove_circle_outline_rounded, color: AppTheme.primary, size: 28),
+                      icon: Icon(Icons.remove_circle_outline_rounded, color: AppTheme.primary, size: 28),
                       onPressed: _cantidadSeleccionada > 1
                           ? () => setState(() => _cantidadSeleccionada--)
                           : null,
@@ -366,7 +366,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.add_circle_outline_rounded, color: AppTheme.primary, size: 28),
+                      icon: Icon(Icons.add_circle_outline_rounded, color: AppTheme.primary, size: 28),
                       onPressed: _cantidadSeleccionada < maxCuotas
                           ? () => setState(() => _cantidadSeleccionada++)
                           : null,
@@ -421,7 +421,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppTheme.borderLight)),
                   enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppTheme.borderLight)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppTheme.primary, width: 2)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
                 ),
               ),
               const SizedBox(height: 10),
@@ -531,7 +531,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.credit_card_rounded, color: AppTheme.primary, size: 20),
+                  Icon(Icons.credit_card_rounded, color: AppTheme.primary, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

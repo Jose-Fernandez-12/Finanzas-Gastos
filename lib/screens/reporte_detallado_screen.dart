@@ -200,7 +200,7 @@ class ReporteDetalladoView extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.credit_card, color: AppTheme.colorDeudas),
+              Icon(Icons.credit_card, color: AppTheme.colorDeudas),
               const SizedBox(width: 8),
               Text('Análisis de Tarjetas', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
@@ -274,7 +274,7 @@ class ReporteDetalladoView extends ConsumerWidget {
                       children: [
                         Text(cuota['compra_descripcion'] ?? 'Cuota', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         Text('${cuota['nombre_tarjeta']} - Cuota ${cuota['numero_cuota']}', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        Text('Vence: ${formatFecha(cuota['fecha_vencimiento']?.toString())}', style: const TextStyle(fontSize: 12, color: AppTheme.colorGastos, fontWeight: FontWeight.w600)),
+                        Text('Vence: ${formatFecha(cuota['fecha_vencimiento']?.toString())}', style: TextStyle(fontSize: 12, color: AppTheme.colorGastos, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -297,7 +297,7 @@ class ReporteDetalladoView extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.savings, color: AppTheme.colorAhorros),
+              Icon(Icons.savings, color: AppTheme.colorAhorros),
               const SizedBox(width: 8),
               Text('Respaldo Financiero (Ahorros)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
@@ -345,7 +345,7 @@ class ReporteDetalladoView extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.people, color: AppTheme.primary),
+              Icon(Icons.people, color: AppTheme.primary),
               const SizedBox(width: 8),
               Text('Cuentas por Cobrar', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
@@ -354,7 +354,7 @@ class ReporteDetalladoView extends ConsumerWidget {
           Text('Total Pendiente: ${formatCOP(totalCuentas)}', style: AppTheme.monoStyle(color: AppTheme.primary, fontSize: 16)),
           if (mora.isNotEmpty) ...[
             const Divider(height: 32),
-            const Text('Atención: Deudores en Mora', style: TextStyle(color: AppTheme.colorMora, fontWeight: FontWeight.bold)),
+            Text('Atención: Deudores en Mora', style: TextStyle(color: AppTheme.colorMora, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             ...mora.map((m) {
               final map = Map<String, dynamic>.from(m);

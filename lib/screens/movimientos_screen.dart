@@ -326,7 +326,7 @@ class _Cargando extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.all(24),
       child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
     );
