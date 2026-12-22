@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/tema_provider.dart';
 import '../core/theme.dart';
+import 'apariencia_screen.dart';
 import '../core/notification_listener_channel.dart';
 import 'notificaciones/notification_logs_screen.dart';
 
@@ -156,6 +157,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _SectionHeader(title: 'Apariencia', icon: Icons.palette_outlined),
             const SizedBox(height: 10),
             const _SelectorTema(),
+            const SizedBox(height: 10),
+            const EntradaAparienciaTile(),
 
             const SizedBox(height: 32),
 
@@ -182,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             _InfoCard(
               child: _loadingPerms
-                  ? const Center(child: Padding(
+                  ? Center(child: Padding(
                       padding: EdgeInsets.all(8),
                       child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2)))
                   : Column(
