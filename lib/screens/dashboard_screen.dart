@@ -373,7 +373,8 @@ class _Leyenda extends StatelessWidget {
           Text(valor,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              // Dentro del héroe: tinta del héroe (no el texto de la app), para que se lea sobre su fondo.
+              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 14, fontWeight: FontWeight.w600)),
         ],
       ),
     );
