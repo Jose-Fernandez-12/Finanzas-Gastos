@@ -1,28 +1,31 @@
 import 'package:flutter/material.dart';
-import '../widgets/section_header.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/datos_version_provider.dart';
+
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../core/dao/tarjetas_dao.dart';
+import '../core/dao/cuentas_dao.dart';
+import '../providers/datos_version_provider.dart';
 import '../providers/tarjetas_provider.dart';
 import '../providers/ahorros_provider.dart';
 import '../providers/cuentas_cobrar_provider.dart';
 import '../providers/presupuesto_provider.dart';
 import '../models/tarjeta_credito.dart';
 import '../models/bolsillo_ahorro.dart';
+import '../widgets/diseno_g.dart';
+import '../widgets/tarjeta_visual.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
 import 'tarjetas/tarjetas_screen.dart';
 import 'ahorros_screen.dart';
 import 'cuentas_cobrar_screen.dart';
 import 'cuentas_screen.dart';
-import '../core/dao/cuentas_dao.dart';
 
 part 'finanzas/finanzas_widgets.dart';
 part 'finanzas/modal_pagar_cuotas.dart';
 
-/// Pantalla unificada: Tarjetas + Ahorros + Cuentas por Cobrar
+/// Finanzas · sistema G (tablero Open Design): resumen, carrusel de tarjetas y
+/// cuentas, cuotas del mes, compras en cuotas, metas y cuentas por cobrar.
 class FinanzasScreen extends ConsumerStatefulWidget {
   const FinanzasScreen({super.key});
 
@@ -85,60 +88,72 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tarjetasAsync       = ref.watch(tarjetasProvider);
-    final comprasActivasAsync = ref.watch(comprasActivasProvider);
+    final tarjetasAsync        = ref.watch(tarjetasProvider);
+    final comprasActivasAsync  = ref.watch(comprasActivasProvider);
     final todasLasComprasAsync = ref.watch(todasLasComprasProvider);
-    final ahorrosAsync        = ref.watch(ahorrosProvider);
-    final cuentasAsync        = ref.watch(cuentasCobrarProvider);
+    final ahorrosAsync         = ref.watch(ahorrosProvider);
+    final cuentasAsync         = ref.watch(cuentasCobrarProvider);
+
+    void alVolver() {
+      ref.refrescarDatos();
+      _refrescarCuentas();
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
       body: RefreshIndicator(
         color: AppTheme.primary,
-        onRefresh: () async {
-          ref.refrescarDatos();
-          _refrescarCuentas();
-        },
-        child: CustomScrollView(
-          slivers: [
-            // ── Header ─────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: _FinanzasHeader(),
-            ),
+        onRefresh: () async => alVolver(),
+        child: ListView(
+          padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 8, bottom: 32),
+          children: [
+            GCabecera(eyebrow: 'Tarjetas y deudas', titulo: 'Finanzas'),
 
-            // ── Todas mis tarjetas: débito/billeteras/efectivo + crédito ──
-            SliverToBoxAdapter(
-              child: FutureBuilder<List<Map<String, dynamic>>>(
-                future: _cuentasFuture,
-                builder: (context, snap) {
-                  final cuentas = snap.data ?? const <Map<String, dynamic>>[];
-                  final tarjetas = tarjetasAsync.asData?.value ?? const <TarjetaCredito>[];
-                  final enCuentas = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
-                  final deuda = tarjetas.fold<double>(0, (a, t) => a + (t.cupoTotal - t.cupoDisponible));
-                  final items = <Object>[...cuentas, ...tarjetas];
-                  void alVolver() {
-                    ref.refrescarDatos();
-                    _refrescarCuentas();
-                  }
-                  return Column(children: [
-                    SectionHeader(
-                      title: 'Mis tarjetas',
-                      actionLabel: '+ Agregar',
-                      onAction: () => _menuAgregar(context, cuentas, alVolver),
-                    ),
+            // ── Resumen y carrusel: cuentas + tarjetas de crédito ──────
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _cuentasFuture,
+              builder: (context, snap) {
+                final cuentas = snap.data ?? const <Map<String, dynamic>>[];
+                final tarjetas = tarjetasAsync.asData?.value ?? const <TarjetaCredito>[];
+                final enCuentas = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
+                final deuda = tarjetas.fold<double>(0, (a, t) => a + (t.cupoTotal - t.cupoDisponible));
+                final cupoTotal = tarjetas.fold<double>(0, (a, t) => a + t.cupoTotal);
+                final items = <Object>[...cuentas, ...tarjetas];
+                final anchoTarjeta = MediaQuery.sizeOf(context).width - 32;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Row(children: [
-                        Expanded(child: _ResumenChip(label: 'En cuentas', value: formatCOP(enCuentas), color: AppTheme.colorAlDia)),
-                        const SizedBox(width: 10),
-                        Expanded(child: _ResumenChip(label: 'Deuda en tarjetas', value: formatCOP(deuda), color: AppTheme.colorGastos)),
-                      ]),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _ResumenFinanzas(
+                        enCuentas: enCuentas,
+                        deuda: deuda,
+                        cupoTotal: cupoTotal,
+                        numTarjetas: tarjetas.length,
+                      ),
                     ),
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: GSeccion(
+                        titulo: 'Mis tarjetas',
+                        accionLabel: '+ Agregar',
+                        onAccion: () => _menuAgregar(context, cuentas, alVolver),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     if (items.isEmpty)
-                      _EmptyTarjetas()
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _EmptySection(
+                          icon: Icons.credit_card_off_rounded,
+                          message: 'Sin tarjetas ni cuentas. Agrégalas desde «+ Agregar».',
+                        ),
+                      )
                     else ...[
                       SizedBox(
-                        height: 190,
+                        height: anchoTarjeta / 1.586 + 4,
                         child: PageView.builder(
                           controller: _pageController,
                           onPageChanged: (i) => setState(() => _cardIndex = i),
@@ -149,20 +164,14 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                             return Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: it is TarjetaCredito
-                                  ? _TarjetaCard(
-                                      tarjeta: it,
-                                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: it))).then((_) => alVolver()),
-                                    )
-                                  : CuentaCard(
-                                      cuenta: it as Map<String, dynamic>,
-                                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: it))).then((_) => alVolver()),
-                                    ),
+                                  ? _tarjetaCredito(context, it, alVolver)
+                                  : _cuenta(context, it as Map<String, dynamic>, alVolver),
                             );
                           },
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.only(top: 10),
+                        padding: const EdgeInsets.only(top: 6),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -173,7 +182,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                                 width: i == _cardIndex ? 20 : 8,
                                 height: 8,
                                 decoration: BoxDecoration(
-                                  color: i == _cardIndex ? AppTheme.primary : AppTheme.borderLight,
+                                  color: i == _cardIndex ? AppTheme.primary : AppTheme.borderStrong,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
@@ -181,54 +190,53 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                         ),
                       ),
                     ],
-                  ]);
-                },
-              ),
+                  ],
+                );
+              },
             ),
 
-            // ── Cuotas activas resumen ──────────────────────────
-            SliverToBoxAdapter(
-              child: comprasActivasAsync.when(
-                loading: () => const SizedBox.shrink(),
-                error: (_, _) => const SizedBox.shrink(),
-                data: (compras) {
-                  if (compras.isEmpty) return const SizedBox.shrink();
-                  final totalCuotas = compras.fold<double>(
-                    0,
-                    (s, c) => s + ((c['valor_cuota'] as num?)?.toDouble() ?? 0),
-                  );
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: _CuotasResumenCard(
-                      totalCuotas: totalCuotas,
-                      count: compras.length,
-                      onPagarCuotas: () => _mostrarModalPagarCuotasMes(context, ref, compras),
-                    ),
-                  );
-                },
-              ),
+            // ── Cuotas activas del mes ─────────────────────────────────
+            comprasActivasAsync.when(
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+              data: (compras) {
+                if (compras.isEmpty) return const SizedBox.shrink();
+                final totalCuotas = compras.fold<double>(
+                  0,
+                  (s, c) => s + ((c['valor_cuota'] as num?)?.toDouble() ?? 0),
+                );
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  child: _CuotasResumenCard(
+                    totalCuotas: totalCuotas,
+                    count: compras.length,
+                    onPagarCuotas: () => _mostrarModalPagarCuotasMes(context, ref, compras),
+                  ),
+                );
+              },
             ),
 
-            // ── Compras en cuotas ───────────────────────────────
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: 'Compras en cuotas',
-                actionLabel: '+ Registrar',
-                onAction: () => Navigator.push(
+            // ── Compras en cuotas ──────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: GSeccion(
+                titulo: 'Compras en cuotas',
+                accionLabel: '+ Registrar',
+                onAccion: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const TarjetasScreen()),
-                ).then((_) {
-                  ref.refrescarDatos();
-                }),
+                ).then((_) => ref.refrescarDatos()),
               ),
             ),
-            SliverToBoxAdapter(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: _SubTabBar(
                 selected: _verPagadas ? 1 : 0,
                 onSelect: (i) => setState(() => _verPagadas = i == 1),
               ),
             ),
-            SliverToBoxAdapter(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: todasLasComprasAsync.when(
                 loading: () => const SizedBox(
                   height: 80,
@@ -246,26 +254,26 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                   return _ComprasList(
                     compras: filtradas,
                     isPagadas: _verPagadas,
-                    onRefresh: () {
-                      ref.refrescarDatos();
-                    },
+                    onRefresh: () => ref.refrescarDatos(),
                   );
                 },
               ),
             ),
 
-            // ── Metas de ahorro ─────────────────────────────────
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: 'Metas de Ahorro',
-                actionLabel: 'Ver todas',
-                onAction: () => Navigator.push(
+            // ── Metas de ahorro ────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: GSeccion(
+                titulo: 'Metas de ahorro',
+                accionLabel: 'Ver todas',
+                onAccion: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const AhorrosScreen()),
                 ).then((_) => ref.refrescarDatos()),
               ),
             ),
-            SliverToBoxAdapter(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: ahorrosAsync.when(
                 loading: () => const SizedBox(
                   height: 80,
@@ -273,26 +281,28 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                 ),
                 error: (_, _) => const SizedBox.shrink(),
                 data: (ahorros) => ahorros.isEmpty
-                    ? const _EmptySection(
+                    ? _EmptySection(
                         icon: Icons.savings_rounded,
-                        message: 'Sin metas de ahorro. Crea una desde "+"',
+                        message: 'Sin metas de ahorro. Crea una desde «+ Agregar».',
                       )
                     : _MetasList(ahorros: ahorros),
               ),
             ),
 
-            // ── Cuentas por cobrar ──────────────────────────────
-            SliverToBoxAdapter(
-              child: SectionHeader(
-                title: 'Cuentas por Cobrar',
-                actionLabel: 'Ver todas',
-                onAction: () => Navigator.push(
+            // ── Cuentas por cobrar ─────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+              child: GSeccion(
+                titulo: 'Cuentas por cobrar',
+                accionLabel: 'Ver todas',
+                onAccion: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const CuentasCobrarScreen()),
                 ).then((_) => ref.refrescarDatos()),
               ),
             ),
-            SliverToBoxAdapter(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: cuentasAsync.when(
                 loading: () => const SizedBox(
                   height: 80,
@@ -302,33 +312,64 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                 data: (cuentas) {
                   final activas = cuentas.where((c) => c.estado != 'CANCELADO').toList();
                   if (activas.isEmpty) {
-                    return const _EmptySection(
+                    return _EmptySection(
                       icon: Icons.people_rounded,
                       message: 'Sin deudores activos',
                     );
                   }
-                  final total = activas.fold<double>(
-                    0,
-                    (s, c) => s + c.saldoPendiente,
-                  );
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: GestureDetector(
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const CuentasCobrarScreen()),
-                      ).then((_) => ref.refrescarDatos()),
-                      child: _CuentasCobrarCard(total: total, count: activas.length),
-                    ),
+                  final total = activas.fold<double>(0, (s, c) => s + c.saldoPendiente);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CuentasCobrarScreen()),
+                    ).then((_) => ref.refrescarDatos()),
+                    child: _CuentasCobrarCard(total: total, count: activas.length),
                   );
                 },
               ),
             ),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ],
         ),
       ),
+    );
+  }
+
+  /// Tarjeta de crédito del carrusel: color de marca de la tarjeta.
+  Widget _tarjetaCredito(BuildContext context, TarjetaCredito t, VoidCallback alVolver) {
+    return TarjetaVisual(
+      color: hexToColor(t.color),
+      nombre: t.nombreTarjeta,
+      etiqueta: 'Crédito',
+      icono: Icons.credit_card_rounded,
+      cifraEtiqueta: 'Disponible',
+      cifra: formatCOP(t.cupoDisponible),
+      pie: 'Corte día ${t.fechaCorte}',
+      pieDerecha: 'Pago día ${t.fechaPago}',
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: t)),
+      ).then((_) => alVolver()),
+    );
+  }
+
+  /// Cuenta de débito, billetera o efectivo del carrusel.
+  Widget _cuenta(BuildContext context, Map<String, dynamic> c, VoidCallback alVolver) {
+    final tipo = (c['tipo'] as String?) ?? 'debito';
+    final saldo = (c['saldo'] as num).toDouble();
+    return TarjetaVisual(
+      color: hexToColor((c['color'] as String?) ?? '#1D4ED8'),
+      nombre: '${c['nombre']}',
+      etiqueta: tiposCuenta[tipo] ?? 'Débito',
+      icono: iconoCuenta(tipo),
+      cifraEtiqueta: 'Saldo disponible',
+      cifra: formatCOP(saldo),
+      negativa: saldo < 0,
+      pie: 'Cuenta propia',
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: c)),
+      ).then((_) => alVolver()),
     );
   }
 }

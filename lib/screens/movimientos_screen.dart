@@ -5,9 +5,9 @@ import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../providers/ingresos_provider.dart';
 import '../providers/gastos_provider.dart';
-import '../providers/presupuesto_provider.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
+import '../widgets/diseno_g.dart';
 import 'presupuesto_base_cero_screen.dart';
 import 'ingresos_screen.dart';
 import 'gastos_screen.dart';
@@ -15,7 +15,8 @@ import 'historial_movimientos_screen.dart';
 
 part 'movimientos/movimientos_widgets.dart';
 
-/// Pantalla unificada: Ingresos + Gastos + Presupuesto base cero
+/// Movimientos · sistema G (tablero Open Design): periodo, resumen de entradas
+/// y salidas, filtro por tipo y lista agrupada por día.
 class MovimientosScreen extends ConsumerStatefulWidget {
   const MovimientosScreen({super.key});
 
@@ -33,6 +34,11 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
     (label: 'Semana', mes: 'week:${_fechaHoy()}'),
     (label: 'Mes',    mes: _mesActual()),
     (label: 'Año',    mes: 'year:${_yearActual()}'),
+  ];
+
+  static const _meses = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
   ];
 
   static String _fechaHoy() {
@@ -54,163 +60,153 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
     final mes = _periodos[_periodoIndex].mes;
     final ingresosAsync = ref.watch(ingresosProvider(mes));
     final gastosAsync   = ref.watch(gastosProvider(mes));
-    final sobresAsync   = ref.watch(presupuestoProvider(_mesActual()));
+    final ahora = DateTime.now();
 
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
-      body: CustomScrollView(
-        slivers: [
-          // ── Header ───────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: _MovHeader(
-              onFilter: () => _mostrarFiltros(context),
-            ),
-          ),
-
-          // ── Selector de periodo ───────────────────────────────
-          SliverToBoxAdapter(
-            child: _PeriodSelector(
-              selected: _periodoIndex,
-              onSelect: (i) => setState(() => _periodoIndex = i),
-            ),
-          ),
-
-          // ── Resumen ───────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: _ResumenCard(
-              ingresosAsync: ingresosAsync,
-              gastosAsync: gastosAsync,
-            ),
-          ),
-
-          // ── Sobres de presupuesto ─────────────────────────────
-          SliverToBoxAdapter(
-            child: _SectionHeader(
-              title: 'Presupuesto Base Cero',
-              actionLabel: '+ Sobre',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-              ).then((_) => ref.refrescarDatos()),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: sobresAsync.when(
-              loading: () => const SizedBox(
-                height: 120,
-                child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-              ),
-              error: (_, _) => const SizedBox.shrink(),
-              data: (state) => _SobresCarrusel(
-                sobres: state.sobres,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-                ).then((_) => ref.refrescarDatos()),
+      body: RefreshIndicator(
+        color: AppTheme.primary,
+        onRefresh: () async => ref.refrescarDatos(),
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 8),
+              sliver: SliverToBoxAdapter(
+                child: GCabecera(
+                  eyebrow: '${_meses[ahora.month - 1]} ${ahora.year}',
+                  titulo: 'Movimientos',
+                ),
               ),
             ),
-          ),
 
-          // ── Ultimos movimientos ───────────────────────────────
-          SliverToBoxAdapter(
-            child: _SectionHeader(
-              title: 'Últimos movimientos',
-              actionLabel: 'Ver todo',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const HistorialMovimientosScreen()),
+            // ── Selector de periodo ───────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              sliver: SliverToBoxAdapter(
+                child: GSegmentado(
+                  opciones: [for (final p in _periodos) p.label],
+                  seleccionado: _periodoIndex,
+                  onSelect: (i) => setState(() => _periodoIndex = i),
+                ),
               ),
             ),
-          ),
 
-          // Combina ingresos y gastos en una lista ordenada por fecha
-          ingresosAsync.when(
-            loading: () => const SliverToBoxAdapter(
-              child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-            ),
-            error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-            data: (ingresos) => gastosAsync.when(
-              loading: () => const SliverToBoxAdapter(
-                child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+            // ── Resumen ───────────────────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(
+                child: _ResumenFromAsync(
+                  ingresosAsync: ingresosAsync,
+                  gastosAsync: gastosAsync,
+                ),
               ),
-              error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-              data: (gastos) {
-                final items = _buildMovimientos(ingresos, gastos);
-                if (items.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: _EmptyState(periodo: _periodos[_periodoIndex].label),
-                  );
-                }
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) {
-                      final item = items[i];
-                      if (item is _DateHeader) {
-                        return _TxDateHeader(label: item.label);
-                      } else if (item is _TxItem) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _TransactionRow(tx: item),
-                        );
-                      }
-                      return const SizedBox.shrink();
-                    },
-                    childCount: items.length,
+            ),
+
+            // ── Filtro por tipo ───────────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (i, texto) in const [(0, 'Todos'), (1, 'Ingresos'), (2, 'Gastos')])
+                      GChip(
+                        texto: texto,
+                        seleccionado: _filtroTipo == i,
+                        onTap: () => setState(() => _filtroTipo = i),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+            // ── Presupuesto base cero (acceso) ────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: GAviso(
+                  icono: Icons.account_balance_wallet_outlined,
+                  tono: GTono.tarjeta,
+                  titulo: 'Presupuesto base cero',
+                  meta: 'Asigna cada peso a un sobre',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
+                  ).then((_) => ref.refrescarDatos()),
+                ),
+              ),
+            ),
+
+            // ── Movimientos agrupados por día ─────────────────────
+            ...ingresosAsync.when<List<Widget>>(
+              loading: () => const <Widget>[SliverToBoxAdapter(child: _Cargando())],
+              error: (_, _) => const <Widget>[SliverToBoxAdapter(child: SizedBox.shrink())],
+              data: (ingresos) => gastosAsync.when<List<Widget>>(
+                loading: () => const <Widget>[SliverToBoxAdapter(child: _Cargando())],
+                error: (_, _) => const <Widget>[SliverToBoxAdapter(child: SizedBox.shrink())],
+                data: (gastos) => _slivers(context, ingresos, gastos),
+              ),
+            ),
+
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: GAviso(
+                  icono: Icons.history_rounded,
+                  titulo: 'Historial de movimientos',
+                  meta: 'Busca en meses anteriores',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HistorialMovimientosScreen()),
                   ),
-                );
-              },
+                ),
+              ),
             ),
-          ),
 
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
-        ],
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          ],
+        ),
       ),
     );
   }
 
-  void _mostrarFiltros(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.bgCanvas,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Filtrar Movimientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
-              const SizedBox(height: 16),
-              ListTile(
-                title: Text('Todos', style: TextStyle(color: AppTheme.textPrimary)),
-                trailing: _filtroTipo == 0 ? const Icon(Icons.check, color: AppTheme.primary) : null,
-                onTap: () {
-                  setState(() => _filtroTipo = 0);
-                  Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                title: Text('Solo Ingresos', style: TextStyle(color: AppTheme.textPrimary)),
-                trailing: _filtroTipo == 1 ? const Icon(Icons.check, color: AppTheme.primary) : null,
-                onTap: () {
-                  setState(() => _filtroTipo = 1);
-                  Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                title: Text('Solo Gastos', style: TextStyle(color: AppTheme.textPrimary)),
-                trailing: _filtroTipo == 2 ? const Icon(Icons.check, color: AppTheme.primary) : null,
-                onTap: () {
-                  setState(() => _filtroTipo = 2);
-                  Navigator.pop(context);
-                },
-              ),
-            ],
+  /// Lista agrupada por día: cada grupo es un título y una lista de filas.
+  List<Widget> _slivers(BuildContext context, List<Ingreso> ingresos, List<GastoFijo> gastos) {
+    final items = _buildMovimientos(ingresos, gastos);
+    if (items.isEmpty) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverToBoxAdapter(child: _EmptyState(periodo: _periodos[_periodoIndex].label)),
+        ),
+      ];
+    }
+
+    final grupos = <(String, List<_TxItem>)>[];
+    for (final item in items) {
+      if (item is _DateHeader) {
+        grupos.add((item.label, <_TxItem>[]));
+      } else if (item is _TxItem && grupos.isNotEmpty) {
+        grupos.last.$2.add(item);
+      }
+    }
+
+    return [
+      for (final (label, txs) in grupos)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _TxDateHeader(label: label),
+                GLista(filas: [for (final tx in txs) _TransactionRow(tx: tx)]),
+              ],
+            ),
           ),
-        );
-      },
-    );
+        ),
+    ];
   }
 
   /// Combina y ordena ingresos + gastos por fecha, agrupa por dia, filtra por periodo
@@ -305,5 +301,34 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
     } catch (_) {
       return isoDate;
     }
+  }
+}
+
+/// Resumen del periodo a partir de los dos providers (ingresos y gastos).
+class _ResumenFromAsync extends StatelessWidget {
+  final AsyncValue<List<Ingreso>> ingresosAsync;
+  final AsyncValue<List<GastoFijo>> gastosAsync;
+
+  const _ResumenFromAsync({required this.ingresosAsync, required this.gastosAsync});
+
+  @override
+  Widget build(BuildContext context) {
+    final ingresos = ingresosAsync.value ?? [];
+    final gastos = gastosAsync.value ?? [];
+    final totalInc = ingresos.fold<double>(0, (s, i) => s + i.monto);
+    final totalExp = gastos.fold<double>(0, (s, g) => s + g.monto);
+    return _ResumenMovimientos(entradas: totalInc, salidas: totalExp, balance: totalInc - totalExp);
+  }
+}
+
+class _Cargando extends StatelessWidget {
+  const _Cargando();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.all(24),
+      child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+    );
   }
 }

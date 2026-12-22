@@ -80,6 +80,23 @@ class AppTheme {
   /// sobre blanco y uno más claro sobre oscuro para pasar contraste 4,5:1.
   static Color get primaryTexto  => oscuro ? const Color(0xFFFFB183) : const Color(0xFFB44200);
 
+  // ──────────────────────────────────────────────────────────────
+  // TINTAS SEMÁNTICAS (sistema G · paleta Mandarina, tablero Open Design)
+  // ──────────────────────────────────────────────────────────────
+  static Color get accentSoft => oscuro ? const Color(0x2EFF8A3D) : const Color(0xFFFFE6D4);
+  static Color get posColor   => oscuro ? const Color(0xFF2CE0B4) : const Color(0xFF00765F);
+  static Color get posSoft    => oscuro ? const Color(0x2E2CE0B4) : const Color(0xFFD4F5EC);
+  static Color get negColor   => oscuro ? const Color(0xFFFF7A96) : const Color(0xFFC2184A);
+  static Color get negSoft    => oscuro ? const Color(0x2EFF7A96) : const Color(0xFFFFE1E8);
+  static Color get warnColor  => oscuro ? const Color(0xFFFFC24D) : const Color(0xFF8F5B00);
+  static Color get warnSoft   => oscuro ? const Color(0x2EFFC24D) : const Color(0xFFFDEED4);
+  static Color get borderStrong => oscuro ? const Color(0xFF554134) : const Color(0xFFCBC0B8);
+
+  /// Segmentos del reparto del ingreso (hero de Inicio).
+  static Color get segGastos => oscuro ? const Color(0xFFFF7A96) : const Color(0xFFFF7A5C);
+  static Color get segCuotas => oscuro ? const Color(0xFFFFC24D) : const Color(0xFFFFC24D);
+  static Color get segLibre  => oscuro ? const Color(0xFF2CE0B4) : const Color(0xFF2CE0B4);
+
   // Color de marca especial
   static const Color brandWhatsapp = Color(0xFF25D366);
 

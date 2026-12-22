@@ -100,7 +100,9 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     ),
     const MovimientosScreen(),
     const FinanzasScreen(),
-    const MasScreen(),
+    MasScreen(
+      onNavigate: (i) => setState(() => _currentIndex = i),
+    ),
   ];
 
   // ── Mapeo index de pantalla → contexto del FAB ─────────────

@@ -1,0 +1,643 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
+
+/// Primitivas visuales del sistema G · iOS nativo (tablero de Open Design,
+/// paleta Mandarina y teal). Las pantallas se arman con estas piezas para que
+/// todas compartan jerarquía, radios, bordes y espaciado.
+///
+/// Reglas del sistema:
+///  - Fondo gris agrupado; tarjetas y héroe BLANCOS con borde fino y sin sombra.
+///  - Cifras principales en color de texto, no en color de marca.
+///  - Etiquetas en mayúsculas pequeñas, títulos de sección en 18/600.
+
+/// Cabecera de pantalla raíz: eyebrow (contexto) + título grande.
+class GCabecera extends StatelessWidget {
+  final String? eyebrow;
+  final String titulo;
+  final Widget? accion;
+
+  const GCabecera({super.key, this.eyebrow, required this.titulo, this.accion});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (eyebrow != null)
+                  Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textMuted)),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    titulo,
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                      letterSpacing: -0.6,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ?accion,
+        ],
+      ),
+    );
+  }
+}
+
+/// Cabecera de pantalla secundaria: flecha de regreso + título centrado.
+class GCabeceraSecundaria extends StatelessWidget {
+  final String titulo;
+  final VoidCallback onVolver;
+  final String tooltipVolver;
+  final Widget? accion;
+
+  const GCabeceraSecundaria({
+    super.key,
+    required this.titulo,
+    required this.onVolver,
+    this.tooltipVolver = 'Volver',
+    this.accion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Row(
+        children: [
+          GIconoBoton(icono: Icons.arrow_back_ios_new_rounded, onTap: onVolver, tooltip: tooltipVolver),
+          Expanded(
+            child: Text(
+              titulo,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+            ),
+          ),
+          accion ?? const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+}
+
+/// Botón cuadrado de 44 pt con borde fino (acción de cabecera).
+class GIconoBoton extends StatelessWidget {
+  final IconData icono;
+  final VoidCallback onTap;
+  final String? tooltip;
+  final bool conPunto;
+
+  const GIconoBoton({super.key, required this.icono, required this.onTap, this.tooltip, this.conPunto = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: AppTheme.bgCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            side: BorderSide(color: AppTheme.borderLight),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(icono, size: 22, color: AppTheme.textPrimary),
+                  if (conPunto)
+                    Positioned(
+                      top: 9,
+                      right: 10,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: AppTheme.negColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppTheme.bgCard, width: 2),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Superficie blanca de G: tarjeta con borde fino y radio 14.
+class GTarjeta extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  const GTarjeta({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final contenido = Padding(padding: padding, child: child);
+    return Material(
+      color: AppTheme.bgCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd + 0.0),
+        side: BorderSide(color: AppTheme.borderLight),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? contenido : InkWell(onTap: onTap, child: contenido),
+    );
+  }
+}
+
+/// Héroe de G: tarjeta blanca grande con cifra protagonista. Sin color de marca.
+class GHero extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+
+  const GHero({super.key, required this.child, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GTarjeta(padding: const EdgeInsets.all(20), onTap: onTap, child: child);
+  }
+}
+
+/// Etiqueta en mayúsculas sobre una cifra (12/600, tracking .03em).
+class GEtiqueta extends StatelessWidget {
+  final String texto;
+  final Color? color;
+
+  const GEtiqueta(this.texto, {super.key, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texto.toUpperCase(),
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.36,
+        color: color ?? AppTheme.textMuted,
+      ),
+    );
+  }
+}
+
+/// Título de sección (18/600) con acción opcional a la derecha.
+class GSeccion extends StatelessWidget {
+  final String titulo;
+  final String? accionLabel;
+  final VoidCallback? onAccion;
+  final EdgeInsetsGeometry padding;
+
+  const GSeccion({
+    super.key,
+    required this.titulo,
+    this.accionLabel,
+    this.onAccion,
+    this.padding = const EdgeInsets.fromLTRB(4, 0, 4, 0),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(titulo,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textPrimary, letterSpacing: -0.3)),
+            ),
+          ),
+          if (accionLabel != null)
+            TextButton(
+              onPressed: onAccion,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                foregroundColor: AppTheme.primaryTexto,
+              ),
+              child: Text(accionLabel!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.primaryTexto)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lista agrupada de G: contenedor blanco, filas separadas por una línea.
+class GLista extends StatelessWidget {
+  final List<Widget> filas;
+
+  const GLista({super.key, required this.filas});
+
+  @override
+  Widget build(BuildContext context) {
+    final hijos = <Widget>[];
+    for (var i = 0; i < filas.length; i++) {
+      if (i > 0) hijos.add(Divider(height: 1, thickness: 1, color: AppTheme.borderSoft));
+      hijos.add(filas[i]);
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.borderLight),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos),
+    );
+  }
+}
+
+/// Tono de un icono de fila.
+enum GTono { neutral, entrada, salida, tarjeta, alerta }
+
+/// Icono cuadrado de 40 pt con tinte suave (`.kind` del tablero).
+class GIcono extends StatelessWidget {
+  final IconData icono;
+  final GTono tono;
+  final double tamano;
+
+  const GIcono(this.icono, {super.key, this.tono = GTono.neutral, this.tamano = 40});
+
+  @override
+  Widget build(BuildContext context) {
+    final (fondo, color) = switch (tono) {
+      GTono.neutral => (AppTheme.bgCardWarm, AppTheme.textSecondary),
+      GTono.entrada => (AppTheme.posSoft, AppTheme.posColor),
+      GTono.salida => (AppTheme.negSoft, AppTheme.negColor),
+      GTono.tarjeta => (AppTheme.accentSoft, AppTheme.primaryTexto),
+      GTono.alerta => (AppTheme.warnSoft, AppTheme.warnColor),
+    };
+    return Container(
+      width: tamano,
+      height: tamano,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(10)),
+      child: Icon(icono, size: tamano * 0.5, color: color),
+    );
+  }
+}
+
+/// Fila de lista de G: icono + título/meta + valor o chevron. Altura mínima 64.
+class GFila extends StatelessWidget {
+  final Widget? leading;
+  final String titulo;
+  final String? meta;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool chevron;
+
+  const GFila({
+    super.key,
+    this.leading,
+    required this.titulo,
+    this.meta,
+    this.trailing,
+    this.onTap,
+    this.chevron = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fila = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(titulo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+                  if (meta != null)
+                    Text(meta!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+            if (chevron) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.textMuted),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return fila;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(onTap: onTap, child: fila),
+    );
+  }
+}
+
+/// Cifra de G: número tabular, sin color de marca salvo que se indique.
+class GCifra extends StatelessWidget {
+  final String texto;
+  final Color? color;
+  final double tamano;
+  final FontWeight peso;
+
+  const GCifra(this.texto, {super.key, this.color, this.tamano = 16, this.peso = FontWeight.w600});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texto,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTheme.monoStyle(color: color ?? AppTheme.textPrimary, fontSize: tamano, fontWeight: peso),
+    );
+  }
+}
+
+/// Píldora de estado (`.pill`).
+class GPildora extends StatelessWidget {
+  final String texto;
+  final GTono tono;
+  final IconData? icono;
+
+  const GPildora(this.texto, {super.key, this.tono = GTono.neutral, this.icono});
+
+  @override
+  Widget build(BuildContext context) {
+    final (fondo, color) = switch (tono) {
+      GTono.neutral => (AppTheme.bgCardWarm, AppTheme.textSecondary),
+      GTono.entrada => (AppTheme.posSoft, AppTheme.posColor),
+      GTono.salida => (AppTheme.negSoft, AppTheme.negColor),
+      GTono.tarjeta => (AppTheme.accentSoft, AppTheme.primaryTexto),
+      GTono.alerta => (AppTheme.warnSoft, AppTheme.warnColor),
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icono != null) ...[Icon(icono, size: 14, color: color), const SizedBox(width: 4)],
+          Text(texto, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra de progreso de 6 pt (`.bar`). [valor] entre 0 y 1.
+class GBarra extends StatelessWidget {
+  final double valor;
+  final Color? color;
+  final String? semantica;
+
+  const GBarra({super.key, required this.valor, this.color, this.semantica});
+
+  @override
+  Widget build(BuildContext context) {
+    final v = valor.clamp(0.0, 1.0);
+    return Semantics(
+      label: semantica,
+      value: semantica == null ? null : '${(v * 100).round()}%',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: LinearProgressIndicator(
+          value: v,
+          minHeight: 6,
+          color: color ?? AppTheme.primary,
+          backgroundColor: AppTheme.bgCardWarm,
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra partida del reparto (`.split`) con leyenda debajo.
+class GReparto extends StatelessWidget {
+  final List<(double, Color)> partes;
+
+  const GReparto({super.key, required this.partes});
+
+  @override
+  Widget build(BuildContext context) {
+    final visibles = partes.where((p) => p.$1 > 0).toList();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 10,
+        child: Row(
+          children: [
+            if (visibles.isEmpty) Expanded(child: Container(color: AppTheme.bgCardWarm)),
+            for (final p in visibles) ...[
+              Expanded(flex: (p.$1 * 1000).round().clamp(1, 1 << 30), child: Container(color: p.$2)),
+              if (p != visibles.last) const SizedBox(width: 3),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Control segmentado (`.seg`): pista gris con la opción activa en blanco.
+class GSegmentado extends StatelessWidget {
+  final List<String> opciones;
+  final int seleccionado;
+  final ValueChanged<int> onSelect;
+
+  const GSegmentado({super.key, required this.opciones, required this.seleccionado, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: AppTheme.bgCardWarm, borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+      child: Row(
+        children: [
+          for (var i = 0; i < opciones.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == seleccionado,
+                child: Material(
+                  color: i == seleccionado ? AppTheme.bgCard : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  elevation: i == seleccionado && !AppTheme.oscuro ? 1 : 0,
+                  shadowColor: Colors.black26,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    onTap: () => onSelect(i),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 40),
+                      alignment: Alignment.center,
+                      child: Text(
+                        opciones[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: i == seleccionado ? AppTheme.textPrimary : AppTheme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip de filtro (`.chip`): seleccionado = fondo de acento.
+class GChip extends StatelessWidget {
+  final String texto;
+  final bool seleccionado;
+  final VoidCallback onTap;
+
+  const GChip({super.key, required this.texto, required this.seleccionado, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: seleccionado,
+      child: Material(
+        color: seleccionado ? AppTheme.primary : AppTheme.bgCard,
+        shape: StadiumBorder(
+          side: BorderSide(color: seleccionado ? AppTheme.primary : AppTheme.borderStrong),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Text(
+              texto,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: seleccionado ? const Color(0xFF2B1000) : AppTheme.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Aviso de una línea (`.notice`): blanco con borde reforzado y chevron.
+class GAviso extends StatelessWidget {
+  final IconData icono;
+  final GTono tono;
+  final String titulo;
+  final String? meta;
+  final VoidCallback onTap;
+
+  const GAviso({
+    super.key,
+    required this.icono,
+    required this.titulo,
+    required this.onTap,
+    this.meta,
+    this.tono = GTono.neutral,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.bgCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        side: BorderSide(color: AppTheme.borderStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: GFila(
+          leading: GIcono(icono, tono: tono),
+          titulo: titulo,
+          meta: meta,
+          chevron: true,
+        ),
+      ),
+    );
+  }
+}
+
+/// Estadística en tarjeta blanca: etiqueta, cifra y nota.
+class GEstadistica extends StatelessWidget {
+  final String etiqueta;
+  final String valor;
+  final String? nota;
+  final Color? color;
+  final double tamano;
+  final VoidCallback? onTap;
+
+  const GEstadistica({
+    super.key,
+    required this.etiqueta,
+    required this.valor,
+    this.nota,
+    this.color,
+    this.tamano = 22,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GTarjeta(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GEtiqueta(etiqueta),
+          const SizedBox(height: 6),
+          GCifra(valor, color: color ?? AppTheme.textPrimary, tamano: tamano),
+          if (nota != null) ...[
+            const SizedBox(height: 4),
+            Text(nota!, style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
+          ],
+        ],
+      ),
+    );
+  }
+}
