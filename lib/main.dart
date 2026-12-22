@@ -6,8 +6,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme.dart';
+import 'core/importar_bd_channel.dart';
 import 'core/notification_listener_channel.dart';
 import 'core/transaction_classifier.dart';
+import 'screens/importar_bd_dialog.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/movimientos_screen.dart';
 import 'screens/finanzas_screen.dart';
@@ -115,6 +117,10 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   bool _isShowingDialog = false;
   StreamSubscription<Map<String, dynamic>>? _transaccionesSub;
 
+  // ── Importación de BD por "Abrir con" ────────────────────────
+  bool _isShowingImportDialog = false;
+  StreamSubscription<void>? _importSub;
+
   static const _prefBateriaPedida = 'bateria_exencion_pedida';
 
   @override
@@ -122,6 +128,8 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _listenForPendingImports();
+      await _checkPendingImportFile();
       final canal = NotificationListenerChannel.instance;
       if (!canal.disponible) return;
       await canal.fetchActiveNotifications();
@@ -145,6 +153,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
 
   @override
   void dispose() {
+    _importSub?.cancel();
     _transaccionesSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -152,8 +161,43 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && NotificationListenerChannel.instance.disponible) {
-      _checkPendingTransactions();
+    if (state == AppLifecycleState.resumed) {
+      _checkPendingImportFile();
+      if (NotificationListenerChannel.instance.disponible) {
+        _checkPendingTransactions();
+      }
+    }
+  }
+
+  void _listenForPendingImports() {
+    if (!ImportarBdChannel.instance.disponible) return;
+    _importSub = ImportarBdChannel.instance.onArchivoRecibido.listen((_) {
+      if (mounted) _checkPendingImportFile();
+    });
+  }
+
+  Future<void> _checkPendingImportFile() async {
+    if (_isShowingImportDialog || !ImportarBdChannel.instance.disponible) return;
+    final pendiente = await ImportarBdChannel.instance.getPendingImportFile();
+    if (!mounted || pendiente == null) return;
+    _isShowingImportDialog = true;
+    try {
+      if (pendiente.tieneError) {
+        await mostrarErrorLecturaImportacion(
+          context,
+          mensaje: pendiente.error!,
+          nombreArchivo: pendiente.nombreMostrar,
+        );
+      } else if (pendiente.tieneArchivo) {
+        await mostrarDialogoImportarBd(
+          context,
+          rutaArchivo: pendiente.ruta!,
+          nombreArchivo: pendiente.nombreMostrar,
+          esArchivoTemporal: true,
+        );
+      }
+    } finally {
+      _isShowingImportDialog = false;
     }
   }
 
@@ -203,11 +247,15 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   // ── Build ────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final importVersion = ref.watch(bdImportadaVersionProvider);
     return Scaffold(
       backgroundColor: AppTheme.bgCanvas,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
+      body: KeyedSubtree(
+        key: ValueKey(importVersion),
+        child: IndexedStack(
+          index: _currentIndex,
+          children: _screens,
+        ),
       ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _currentIndex,
