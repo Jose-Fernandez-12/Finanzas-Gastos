@@ -3,9 +3,9 @@ import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/modal_g.dart';
+import '../widgets/g_donut.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
@@ -243,68 +243,12 @@ class _ReparteAhorro extends StatelessWidget {
         children: [
           const GEtiqueta('Reparto del ahorro'),
           const SizedBox(height: AppTheme.espacioMd),
-          Row(
-            children: [
-              SizedBox(
-                width: 120,
-                height: 120,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    PieChart(PieChartData(
-                      sectionsSpace: 2,
-                      centerSpaceRadius: 40,
-                      startDegreeOffset: -90,
-                      sections: [
-                        for (var i = 0; i < items.length; i++)
-                          PieChartSectionData(
-                            color: AppTheme.chart(i + 1),
-                            value: items[i].montoActual,
-                            radius: 14,
-                            showTitle: false,
-                          ),
-                      ],
-                    )),
-                    Column(mainAxisSize: MainAxisSize.min, children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(formatCOP(total), style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                      ),
-                      Text('ahorrado', style: AppTheme.etiqueta),
-                    ]),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppTheme.espacioLg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(color: AppTheme.chart(i + 1), borderRadius: BorderRadius.circular(3)),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(items[i].nombre,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.cuerpoSecundario),
-                            ),
-                            Text('${total > 0 ? (items[i].montoActual / total * 100).round() : 0}%',
-                                style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+          GDonut(
+            centro: formatCOP(total),
+            etiquetaCentro: 'ahorrado',
+            items: [
+              for (var i = 0; i < items.length; i++)
+                (items[i].nombre, items[i].montoActual, AppTheme.chart(i + 1)),
             ],
           ),
         ],

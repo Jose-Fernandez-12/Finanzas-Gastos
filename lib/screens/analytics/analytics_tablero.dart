@@ -9,6 +9,7 @@ import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../providers/analytics_tablero_provider.dart';
 import '../../widgets/diseno_g.dart';
+import '../../widgets/g_donut.dart';
 
 const _mesesCortos = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const _mesesLargos = [
@@ -201,7 +202,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
           if (d.categorias.isEmpty || d.categorias.every((c) => c.valor <= 0))
             const _Texto('Sin gastos registrados para analizar este mes.')
           else
-            _Donut(
+            GDonut(
               items: [
                 for (var i = 0; i < d.categorias.length; i++)
                   (d.categorias[i].nombre, d.categorias[i].valor, AppTheme.chart(i + 1)),
@@ -493,68 +494,6 @@ class _ArcoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ArcoPainter old) => old.valor != valor || old.color != color || old.fondo != fondo;
-}
-
-/// Donut con leyenda (`donutBlock()` del tablero).
-class _Donut extends StatelessWidget {
-  final List<(String, double, Color)> items;
-  final String centro;
-  final String etiquetaCentro;
-  const _Donut({required this.items, required this.centro, required this.etiquetaCentro});
-
-  @override
-  Widget build(BuildContext context) {
-    final total = items.fold<double>(0, (a, i) => a + i.$2);
-    return Row(
-      children: [
-        SizedBox(
-          width: 120,
-          height: 120,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              PieChart(PieChartData(
-                sectionsSpace: 2,
-                centerSpaceRadius: 40,
-                startDegreeOffset: -90,
-                sections: [
-                  for (final it in items)
-                    PieChartSectionData(color: it.$3, value: it.$2, radius: 14, showTitle: false),
-                ],
-              )),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(centro, style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                ),
-                Text(etiquetaCentro, style: AppTheme.etiqueta),
-              ]),
-            ],
-          ),
-        ),
-        const SizedBox(width: AppTheme.espacioLg),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final it in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Container(width: 10, height: 10, decoration: BoxDecoration(color: it.$3, borderRadius: BorderRadius.circular(3))),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(it.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario)),
-                      Text('${porcentaje(it.$2, total)}%', style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// Tarjeta de estadística (`.card.stat` del tablero).
