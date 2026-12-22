@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -19,14 +21,38 @@ class DatabaseService {
   ///      Se eliminaron los arreglos que corrían en cada arranque (recalcular
   ///      cuotas RappiCard y borrar compras "nubank"/"pago minimo"): ya se
   ///      habían aplicado en todas las bases existentes y podían pisar datos.
-  static const int _schemaVersion = 3;
+  static const int schemaVersion = 3;
+  static const int _schemaVersion = schemaVersion;
+  static const String dbFileName = 'finanzas.db';
+
+  /// Override opcional del directorio de documentos (usado en pruebas unitarias).
+  @visibleForTesting
+  Future<Directory> Function()? documentsDirectoryProvider;
+
+  /// Directorio donde vive `finanzas.db` y la subcarpeta `respaldos/`.
+  Future<Directory> getDocumentsDirectory() {
+    final override = documentsDirectoryProvider;
+    if (override != null) return override();
+    return getApplicationDocumentsDirectory();
+  }
+
+  /// Ruta absoluta al archivo SQLite principal (`finanzas.db`).
+  Future<String> getDatabasePath() async {
+    final dir = await getDocumentsDirectory();
+    return join(dir.path, dbFileName);
+  }
 
   /// Una sola apertura aunque varias pantallas pidan la base a la vez
   /// (p. ej. el dashboard y la agenda de notificaciones al arrancar).
-  Future<Database> get database => _dbFuture ??= _initDB('finanzas.db');
+  Future<Database> get database {
+    return _dbFuture ??= _initDB(dbFileName).catchError((Object e) {
+      _dbFuture = null;
+      throw e;
+    });
+  }
 
   Future<Database> _initDB(String filePath) async {
-    final documentsDirectory = await getApplicationDocumentsDirectory();
+    final documentsDirectory = await getDocumentsDirectory();
     final path = join(documentsDirectory.path, filePath);
 
     return await openDatabase(
@@ -524,9 +550,27 @@ class DatabaseService {
     return await db.transaction(action);
   }
 
-  Future close() async {
-    final db = await instance.database;
+  /// Cierra la conexión activa si existe, sin abrir una nueva.
+  Future<void> cerrar() async {
+    final pending = _dbFuture;
     _dbFuture = null;
-    return db.close();
+    if (pending != null) {
+      try {
+        final db = await pending;
+        if (db.isOpen) {
+          await db.close();
+        }
+      } catch (_) {
+        // Si falló al abrir, igual limpiamos la referencia.
+      }
+    }
   }
+
+  /// Cierra cualquier conexión previa y vuelve a abrir la base (disparando migraciones).
+  Future<Database> reabrir() async {
+    await cerrar();
+    return database;
+  }
+
+  Future close() => cerrar();
 }

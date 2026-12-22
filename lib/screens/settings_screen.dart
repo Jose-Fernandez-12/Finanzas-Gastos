@@ -6,6 +6,7 @@ import '../core/notification_listener_channel.dart';
 import '../widgets/diseno_g.dart';
 import 'apariencia_screen.dart';
 import 'notificaciones/notification_logs_screen.dart';
+import 'importar_bd_dialog.dart';
 
 import 'dart:io';
 import 'package:path/path.dart' hide context;
@@ -101,40 +102,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.any,
       );
-      if (result != null && result.files.single.path != null) {
-        final backupPath = result.files.single.path!;
+      if (result == null || result.files.isEmpty) return;
+      final archivo = result.files.single;
+      final backupPath = archivo.path;
+      if (backupPath == null || backupPath.isEmpty || !mounted) return;
 
-        if (!mounted) return;
-        final conf = await showDialog<bool>(
-          context: context,
-          builder: (c) => AlertDialog(
-            backgroundColor: AppTheme.bgCard,
-            title: Text('¿Importar copia de seguridad?', style: TextStyle(color: AppTheme.textPrimary)),
-            content: Text('Esto reemplazará todos tus datos actuales con los del archivo seleccionado. La app se cerrará para aplicar los cambios.', style: TextStyle(color: AppTheme.textSecondary)),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: AppTheme.onPrimary),
-                onPressed: () => Navigator.pop(c, true),
-                child: const Text('Importar'),
-              ),
-            ],
-          ),
-        );
-
-        if (conf == true) {
-          Directory dir = await getApplicationDocumentsDirectory();
-          String targetPath = join(dir.path, 'finanzas.db');
-
-          await deleteDatabase(targetPath);
-          await File(backupPath).copy(targetPath);
-
-          exit(0);
-        }
-      }
+      await mostrarDialogoImportarBd(
+        context,
+        rutaArchivo: backupPath,
+        nombreArchivo: archivo.name,
+      );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al importar: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al seleccionar archivo: $e')),
+        );
       }
     }
   }
