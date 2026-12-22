@@ -160,7 +160,8 @@ class GIconoBoton extends StatelessWidget {
   }
 }
 
-/// Superficie blanca de G: tarjeta con borde fino y radio 14.
+/// Superficie de tarjeta. Radio, borde, sombra y color salen del sistema activo
+/// (G: borde fino sin sombra; brutalista: borde de 2 px y sombra dura).
 class GTarjeta extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -170,20 +171,17 @@ class GTarjeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final contenido = Padding(padding: padding, child: child);
-    return Material(
+    return _SuperficieTokens(
       color: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd + 0.0),
-        side: BorderSide(color: AppTheme.borderLight),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? contenido : InkWell(onTap: onTap, child: contenido),
+      padding: padding,
+      onTap: onTap,
+      child: child,
     );
   }
 }
 
-/// Héroe de G: tarjeta blanca grande con cifra protagonista. Sin color de marca.
+/// Héroe: en G/iOS es una tarjeta blanca con cifra protagonista; en los demás
+/// sistemas es un bloque del color de marca (`hero-bg`) con texto `hero-fg`.
 class GHero extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -192,11 +190,63 @@ class GHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GTarjeta(padding: const EdgeInsets.all(20), onTap: onTap, child: child);
+    if (AppTheme.heroBlanco) {
+      return GTarjeta(padding: const EdgeInsets.all(20), onTap: onTap, child: child);
+    }
+    return _SuperficieTokens(
+      color: AppTheme.heroBg,
+      padding: const EdgeInsets.all(20),
+      onTap: onTap,
+      colorTexto: AppTheme.heroFg,
+      child: child,
+    );
   }
 }
 
-/// Etiqueta en mayúsculas sobre una cifra (12/600, tracking .03em).
+/// Caja de tarjeta con los tokens del sistema activo.
+class _SuperficieTokens extends StatelessWidget {
+  final Color color;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color? colorTexto;
+  final Widget child;
+
+  const _SuperficieTokens({
+    required this.color,
+    required this.padding,
+    required this.child,
+    this.onTap,
+    this.colorTexto,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radio = BorderRadius.circular(AppTheme.radiusMd);
+    final ancho = AppTheme.bordeTarjeta;
+    final contenido = Padding(padding: padding, child: child);
+    Widget interior = onTap == null ? contenido : InkWell(onTap: onTap, borderRadius: radio, child: contenido);
+    if (colorTexto != null) {
+      interior = DefaultTextStyle.merge(
+        style: TextStyle(color: colorTexto),
+        child: IconTheme.merge(data: IconThemeData(color: colorTexto), child: interior),
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: radio,
+        border: ancho > 0 ? Border.all(color: AppTheme.borderLight, width: ancho) : null,
+        boxShadow: AppTheme.sombraTarjeta,
+      ),
+      child: ClipRRect(
+        borderRadius: radio,
+        child: Material(type: MaterialType.transparency, child: interior),
+      ),
+    );
+  }
+}
+
+/// Etiqueta sobre una cifra. Mayúsculas y tipografía según el sistema activo.
 class GEtiqueta extends StatelessWidget {
   final String texto;
   final Color? color;
@@ -206,13 +256,8 @@ class GEtiqueta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      texto.toUpperCase(),
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.36,
-        color: color ?? AppTheme.textMuted,
-      ),
+      AppTheme.sistema.labelMayusculas ? texto.toUpperCase() : texto,
+      style: AppTheme.etiqueta.copyWith(color: color ?? AppTheme.textMuted),
     );
   }
 }
@@ -564,7 +609,7 @@ class GChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: seleccionado ? const Color(0xFF2B1000) : AppTheme.textSecondary,
+                color: seleccionado ? AppTheme.onPrimary : AppTheme.textSecondary,
               ),
             ),
           ),

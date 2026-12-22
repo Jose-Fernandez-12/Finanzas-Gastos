@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme.dart';
+
 /// Tarjeta bancaria con profundidad: gradiente de la marca, brillo diagonal,
 /// dos halos, chip dorado, número enmascarado y sombra suave.
 ///
@@ -63,7 +65,7 @@ class TarjetaVisual extends StatelessWidget {
       aspectRatio: 1.586,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCc),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -77,7 +79,7 @@ class TarjetaVisual extends StatelessWidget {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCc),
           child: Stack(
             children: [
               // Brillo diagonal (reflejo de vidrio).
