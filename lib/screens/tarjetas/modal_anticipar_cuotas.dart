@@ -245,7 +245,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                     ),
                     child: Text(
                       '$maxCuotas pendientes',
-                      style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 11),
+                      style: TextStyle(color: AppTheme.primaryTexto, fontWeight: FontWeight.w700, fontSize: 12),
                     ),
                   ),
                 ],
@@ -277,7 +277,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                           child: Text(
                             'Por cuotas',
                             style: TextStyle(
-                              color: !_modoMontoLibre ? Colors.white : AppTheme.textSecondary,
+                              color: !_modoMontoLibre ? AppTheme.onPrimary : AppTheme.textSecondary,
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -300,7 +300,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                           child: Text(
                             'Monto libre (\$)',
                             style: TextStyle(
-                              color: _modoMontoLibre ? Colors.white : AppTheme.textSecondary,
+                              color: _modoMontoLibre ? AppTheme.onPrimary : AppTheme.textSecondary,
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
@@ -325,7 +325,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   ),
                   Text(
                     '$_cantidadSeleccionada de $maxCuotas',
-                    style: AppTheme.monoStyle(color: AppTheme.primary, fontWeight: FontWeight.w800, fontSize: 13),
+                    style: AppTheme.monoStyle(color: AppTheme.primaryTexto, fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                 ],
               ),
@@ -589,17 +589,17 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                 ),
                 onPressed: _processing ? null : () => _confirmarAnticipo(capitalPagar, interesAhorrado),
                 child: _processing
-                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.payments_rounded, color: Colors.white, size: 20),
+                          const Icon(Icons.payments_rounded, color: AppTheme.onPrimary, size: 20),
                           const SizedBox(width: 8),
                           Text(
                             interesAhorrado > 0
                                 ? 'PAGAR ${formatCOP(capitalPagar)} (Ahorras ${formatCOP(interesAhorrado)})'
                                 : 'PAGAR ${formatCOP(capitalPagar)}',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(color: AppTheme.onPrimary, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ],
                       ),
@@ -627,7 +627,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
             child: Text(
               label,
               style: TextStyle(
-                color: isSelected ? Colors.white : AppTheme.textSecondary,
+                color: isSelected ? AppTheme.onPrimary : AppTheme.textSecondary,
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),

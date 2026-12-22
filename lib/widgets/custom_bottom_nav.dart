@@ -25,7 +25,12 @@ class CustomBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // La barra tiene altura fija (64): con texto de sistema muy grande los
+    // rótulos se desbordan. Limitamos la escala solo dentro de la barra.
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.0)),
+      child: Container(
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
         border: Border(top: BorderSide(color: AppTheme.borderSoft)),
@@ -48,6 +53,7 @@ class CustomBottomNav extends StatelessWidget {
             }),
           ),
         ),
+      ),
       ),
     );
   }

@@ -86,7 +86,7 @@ class _SobreCard extends StatelessWidget {
                 },
                 itemBuilder: (ctx) => [
                   const PopupMenuItem(value: 'edit', child: Text('Editar presupuesto')),
-                  const PopupMenuItem(value: 'delete', child: Text('Eliminar sobre', style: TextStyle(color: Colors.redAccent))),
+                  PopupMenuItem(value: 'delete', child: Text('Eliminar sobre', style: TextStyle(color: AppTheme.negColor))),
                 ],
               ),
             ],
@@ -225,7 +225,7 @@ class _HistorialSobreSheetState extends State<_HistorialSobreSheet> {
                         children: [
                           Text(
                             formatCOP(item.monto),
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent, fontSize: 14),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.negColor, fontSize: 14),
                           ),
                           if (isDirecto)
                             IconButton(

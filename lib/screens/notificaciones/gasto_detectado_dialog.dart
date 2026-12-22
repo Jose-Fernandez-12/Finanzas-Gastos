@@ -307,8 +307,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           Center(
             child: Text(
               formatCOP(double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0),
-              style: const TextStyle(
-                color: AppTheme.colorGastos, fontSize: 32, fontWeight: FontWeight.w900,
+              style: TextStyle(
+                color: AppTheme.negColor, fontSize: 32, fontWeight: FontWeight.w900,
               ),
             ),
           ),

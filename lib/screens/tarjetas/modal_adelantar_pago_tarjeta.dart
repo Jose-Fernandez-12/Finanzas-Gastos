@@ -239,7 +239,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                         const SizedBox(height: 2),
                         Text(
                           formatCOP(_cuotaMesActual),
-                          style: AppTheme.monoStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 15),
+                          style: AppTheme.monoStyle(color: AppTheme.primaryTexto, fontWeight: FontWeight.w700, fontSize: 15),
                         ),
                       ],
                     ),
@@ -445,7 +445,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                         Text('Nuevo cupo disponible:', style: TextStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
                         Text(
                           formatCOP(nuevoCupoSimulado),
-                          style: AppTheme.monoStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.primary, fontWeight: FontWeight.w900, fontSize: 16),
+                          style: AppTheme.monoStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.primaryTexto, fontWeight: FontWeight.w900, fontSize: 16),
                         ),
                       ],
                     ),
@@ -495,20 +495,21 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primary,
+                  foregroundColor: AppTheme.onPrimary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   elevation: 0,
                 ),
                 onPressed: (_processing || _montoIngresado <= 0) ? null : () => _confirmarAbono(interesAhorrado),
                 child: _processing
-                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                          const Icon(Icons.check_circle_rounded, color: AppTheme.onPrimary, size: 20),
                           const SizedBox(width: 8),
                           Text(
                             'PAGAR ${formatCOP(_montoIngresado)} A LA TARJETA',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(color: AppTheme.onPrimary, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ],
                       ),
@@ -534,7 +535,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? AppTheme.primary : AppTheme.textSecondary,
+            color: isSelected ? AppTheme.primaryTexto : AppTheme.textSecondary,
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           ),

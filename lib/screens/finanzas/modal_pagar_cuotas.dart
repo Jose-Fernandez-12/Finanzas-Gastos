@@ -170,7 +170,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
                 },
                 child: Text(
                   _selectedCompraIds.length == widget.compras.length ? 'Deseleccionar todas' : 'Seleccionar todas',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primary),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.primaryTexto),
                 ),
               ),
             ],
@@ -248,15 +248,17 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
           SizedBox(
             width: double.infinity,
             height: 48,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.colorIngresos,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: AppTheme.onPrimary,
+                disabledBackgroundColor: AppTheme.bgCardWarm,
+                disabledForegroundColor: AppTheme.textMuted,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
               ),
               onPressed: _isProcessing || _selectedCompraIds.isEmpty ? null : _pagarCuotasSeleccionadas,
               child: _isProcessing
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppTheme.onPrimary, strokeWidth: 2))
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
