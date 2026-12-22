@@ -91,12 +91,15 @@ class CapacidadCrediticiaCard extends StatefulWidget {
   final double pct;
   final String nivel;
   final double liquidez;
+  /// El mes no tiene ingresos registrados (la liquidez solo resta egresos).
+  final bool sinIngresos;
 
   const CapacidadCrediticiaCard({
     super.key,
     required this.pct,
     required this.nivel,
     required this.liquidez,
+    this.sinIngresos = false,
   });
 
   @override
@@ -219,6 +222,13 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
               ),
             ],
           ),
+          if (widget.sinIngresos) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Este mes aún no tiene ingresos registrados: la liquidez solo descuenta cuotas y gastos.',
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
+            ),
+          ],
         ],
       ),
     );

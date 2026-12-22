@@ -460,6 +460,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 pct: data['porcentaje_endeudamiento'] as double,
                 nivel: data['nivel_riesgo'] as String,
                 liquidez: data['liquidez_disponible'] as double,
+                sinIngresos: data['sin_ingresos'] == true,
               );
             },
             loading: () => Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary))),

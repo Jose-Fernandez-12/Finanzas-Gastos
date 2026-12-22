@@ -471,7 +471,10 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               final saldo = (item['saldo_total'] as num?)?.toDouble() ?? 0.0;
               final pctIngresos = (item['pct_ingresos'] as num?)?.toDouble() ?? 0.0;
               final pctDeuda = (item['pct_deuda_total'] as num?)?.toDouble() ?? 0.0;
-              final color = hexToColor(item['color'] as String? ?? '#9CA3AF');
+              // legible(): RappiCard es #111111 y desaparecía sobre fondo oscuro.
+              final color = AppTheme.legible(hexToColor(item['color'] as String? ?? '#9CA3AF'));
+              final mesCuota = item['mes_cuota'] as String?;
+              final etiquetaCuota = mesCuota != null ? 'Cuota ${formatMes(mesCuota).split(' ').first.substring(0, 3).toLowerCase()}' : 'Cuota';
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(
@@ -482,7 +485,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                         Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
                         const SizedBox(width: 8),
                         Expanded(child: Text(banco, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.textPrimary))),
-                        Text('Cuota: ${formatCOP(cuotaMes)}', style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text('$etiquetaCuota: ${formatCOP(cuotaMes)}', style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
                       ],
                     ),
                     const SizedBox(height: 6),

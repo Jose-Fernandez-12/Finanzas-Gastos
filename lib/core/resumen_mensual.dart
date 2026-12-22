@@ -17,6 +17,11 @@ class ResumenMensual {
   DatabaseService get _db => DatabaseService.instance;
 
   /// Ingresos, egresos, liquidez y endeudamiento del mes [mes] ("YYYY-MM").
+  ///
+  /// Un mes sin ingresos registrados (típico en meses futuros) se marca con
+  /// `sin_ingresos: true` y endeudamiento 100 %: antes mostraba "0 % · Riesgo bajo"
+  /// junto a una liquidez negativa. No se inventa un ingreso estimado porque el
+  /// último mes puede traer primas u otros pagos que no se repiten.
   Future<Map<String, dynamic>> capacidad(String mes) async {
     final ingresosRow = await _db.query(
       "SELECT COALESCE(SUM(monto), 0) AS total FROM ingresos WHERE mes_referencia = ? OR es_fijo = 1",
@@ -31,14 +36,14 @@ class ResumenMensual {
     );
     final totalGastosFijos = _num(gastosRow.first['total']);
 
-    // Una sola consulta para todas las tarjetas activas (antes: una por tarjeta).
+    // Todas las cuotas que vencen en el mes, pagadas o no (las pagadas también
+    // salieron de los ingresos de ese mes). Antes se exigía
+    // `numero_cuota = cuota_actual`, así que los meses futuros (cuota 3, 4…) salían en 0.
     final cuotasRow = await _db.query(
       "SELECT COALESCE(SUM(c.valor_cuota), 0) AS total "
       "FROM cuotas_amortizacion c "
-      "JOIN compras_tarjeta cp ON c.compra_id = cp.id "
       "JOIN tarjetas_credito t ON c.tarjeta_id = t.id "
-      "WHERE t.activa = 1 AND c.numero_cuota = cp.cuota_actual AND c.estado = 'PENDIENTE' "
-      "AND strftime('%Y-%m', c.fecha_vencimiento) = ?",
+      "WHERE t.activa = 1 AND strftime('%Y-%m', c.fecha_vencimiento) = ?",
       [mes],
     );
     final cuotasTarjetasMes = _num(cuotasRow.first['total']);
@@ -51,10 +56,14 @@ class ResumenMensual {
     final totalSuscripciones = _num(subsRow.first['total']);
 
     final totalEgresos = totalGastosFijos + cuotasTarjetasMes + totalSuscripciones;
-    final pctEndeudamiento = ingresosMes > 0 ? (totalEgresos / ingresosMes) * 100 : 0.0;
+    // Sin ingresos y con egresos el endeudamiento es total, no 0 %.
+    final pctEndeudamiento = ingresosMes > 0
+        ? (totalEgresos / ingresosMes) * 100
+        : (totalEgresos > 0 ? 100.0 : 0.0);
 
     return {
       'ingresos_mes': ingresosMes,
+      'sin_ingresos': ingresosMes <= 0,
       'total_gastos_fijos': totalGastosFijos,
       'cuotas_tarjetas_mes': cuotasTarjetasMes,
       'total_suscripciones': totalSuscripciones,
@@ -131,7 +140,7 @@ class ResumenMensual {
       "t.banco || ' · cuota ' || c.numero_cuota || '/' || cp.num_cuotas || ' · vence ' || c.fecha_vencimiento AS detalle "
       "FROM cuotas_amortizacion c JOIN compras_tarjeta cp ON c.compra_id = cp.id "
       "JOIN tarjetas_credito t ON t.id = c.tarjeta_id "
-      "WHERE t.activa = 1 AND c.numero_cuota = cp.cuota_actual AND c.estado = 'PENDIENTE' "
+      "WHERE t.activa = 1 "
       "AND strftime('%Y-%m', c.fecha_vencimiento) = ? ORDER BY c.fecha_vencimiento",
       [mes],
     );
