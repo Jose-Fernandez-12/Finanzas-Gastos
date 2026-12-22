@@ -49,11 +49,10 @@ class GCabecera extends StatelessWidget {
                   header: true,
                   child: Text(
                     titulo,
-                    style: TextStyle(
+                    // Título `.h1` del tablero: familia de display del sistema (Fraunces en d, etc.).
+                    style: AppTheme.display.copyWith(
                       fontSize: 28,
-                      fontWeight: FontWeight.w700,
                       height: 1.15,
-                      letterSpacing: -0.6,
                       color: AppTheme.textPrimary,
                     ),
                   ),
