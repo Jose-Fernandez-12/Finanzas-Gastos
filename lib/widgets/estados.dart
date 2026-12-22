@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'forma_g.dart';
 
 /// Estados comunes de una pantalla que carga datos: cargando, error y vacío.
 /// Antes cada pantalla resolvía estos casos a su manera (a veces mostrando
@@ -84,12 +85,21 @@ class EstadoVacio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Estado vacío como `.empty` del tablero: tarjeta con la forma del sistema
+    // (borde discontinuo por defecto; sólido en `e`).
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.espacioXl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      child: SizedBox(
+        width: double.infinity,
+        child: FormaCaja(
+          clave: 'empty',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusLg,
+          bordeAncho: 1,
+          bordeColor: AppTheme.borderStrong,
+          padding: const EdgeInsets.all(AppTheme.espacioXl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             Icon(icono, color: AppTheme.textMuted, size: 52),
             const SizedBox(height: AppTheme.espacioMd),
             Text(mensaje, style: AppTheme.cuerpoSecundario, textAlign: TextAlign.center),
@@ -102,6 +112,7 @@ class EstadoVacio extends StatelessWidget {
               ),
             ],
           ],
+          ),
         ),
       ),
     );

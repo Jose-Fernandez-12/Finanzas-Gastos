@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/design_overrides_datos.dart';
+import '../core/forma_sistema.dart';
 import '../core/theme.dart';
+import 'forma_g.dart';
 
 /// Tarjeta bancaria con profundidad: gradiente de la marca, brillo diagonal,
 /// dos halos, chip dorado, número enmascarado y sombra suave.
@@ -61,22 +64,35 @@ class TarjetaVisual extends StatelessWidget {
     final colores = conMarca ? gradiente! : [claro, color, oscuro];
     final paradas = conMarca ? const [0.0, 1.0] : const [0.0, 0.55, 1.0];
 
+    // Forma del sistema (override `cc` del tablero): degradado, borde y sombras.
+    // El degradado de marca (si lo hay) se conserva; sin él, lo pinta el sistema
+    // cuando define un degradado propio; si no, queda el degradado base de la app.
+    final spec = FormaSistema.superficie('cc');
+    final pintaSistema = spec != null && spec.capasFondo.any((c) => c is LinearGradientSpec);
     final contenido = AspectRatio(
       aspectRatio: 1.586,
-      child: Container(
+      child: FormaCaja(
+        clave: 'cc',
+        tarjeta: color,
+        fondo: color,
+        radio: AppTheme.radiusCc,
+        bordeAncho: 1,
+        bordeColor: _blanco.withAlpha(38),
+        sombrasBase: [
+          BoxShadow(color: sombra.withAlpha(110), blurRadius: 18, offset: const Offset(0, 10)),
+          BoxShadow(color: sombra.withAlpha(50), blurRadius: 4, offset: const Offset(0, 2)),
+        ],
+        child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppTheme.radiusCc),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colores,
-            stops: paradas,
-          ),
-          border: Border.all(color: _blanco.withAlpha(38)),
-          boxShadow: [
-            BoxShadow(color: sombra.withAlpha(110), blurRadius: 18, offset: const Offset(0, 10)),
-            BoxShadow(color: sombra.withAlpha(50), blurRadius: 4, offset: const Offset(0, 2)),
-          ],
+          gradient: pintaSistema && !conMarca
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colores,
+                  stops: paradas,
+                ),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppTheme.radiusCc),
@@ -238,6 +254,7 @@ class TarjetaVisual extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
 

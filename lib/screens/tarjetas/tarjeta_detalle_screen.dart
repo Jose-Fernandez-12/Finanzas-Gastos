@@ -10,6 +10,7 @@ import '../../providers/presupuesto_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/diseno_g.dart';
 import '../../widgets/tarjeta_visual.dart';
+import '../../widgets/forma_g.dart';
 import 'forms.dart';
 import 'modal_anticipar_cuotas.dart';
 import 'modal_adelantar_pago_tarjeta.dart';
@@ -339,14 +340,17 @@ class _Accion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = principal ? AppTheme.onPrimary : AppTheme.textPrimary;
-    return Material(
-      color: principal ? AppTheme.primary : AppTheme.bgCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        side: BorderSide(color: principal ? AppTheme.primary : AppTheme.borderLight),
-      ),
-      clipBehavior: Clip.antiAlias,
+    // Forma del sistema (override `act` del tablero). El primario usa la clave
+    // `act-primary` (sin override): su relleno es el acento y no lo sustituye la
+    // superficie translúcida de `act` en Vidrio (`.act.primary` del tablero).
+    return FormaCaja(
+      clave: principal ? 'act-primary' : 'act',
+      fondo: principal ? AppTheme.primary : AppTheme.bgCard,
+      radio: AppTheme.radiusMd,
+      bordeAncho: 1,
+      bordeColor: principal ? AppTheme.primary : AppTheme.borderLight,
       child: InkWell(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 76),

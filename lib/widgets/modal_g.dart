@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/design_overrides_datos.dart';
+import '../core/forma_sistema.dart';
 import '../core/theme.dart';
 import 'forma_g.dart';
 
@@ -101,15 +103,21 @@ class GCampo extends StatelessWidget {
 class GEntrada {
   GEntrada._();
 
+  /// Relleno del campo: `--input-bg` de la paleta (`.input` del tablero).
+  static Color get _relleno => FormaSistema.color(const ColorRef.token('input-bg'));
+
+  /// Foco: `--accent-line` (`.input:focus` del tablero).
+  static Color get _foco => FormaSistema.color(const ColorRef.token('accent-line'));
+
   static InputDecoration texto({String? hint}) => InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: AppTheme.textMuted),
         filled: true,
-        fillColor: AppTheme.bgCard,
+        fillColor: _relleno,
         contentPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg - 2, vertical: 14),
         border: _borde(AppTheme.borderStrong),
         enabledBorder: _borde(AppTheme.borderStrong),
-        focusedBorder: _borde(AppTheme.primary, ancho: 2),
+        focusedBorder: _borde(_foco, ancho: 2),
         errorBorder: _borde(AppTheme.negColor),
         focusedErrorBorder: _borde(AppTheme.negColor, ancho: 2),
         errorStyle: TextStyle(color: AppTheme.negColor),
