@@ -1,77 +1,76 @@
 part of '../movimientos_screen.dart';
 
-// ── Resumen del periodo: entradas y salidas ───────────────────────────────
+const _mesesLargos = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+const _diasLargos = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+/// Fecha larga y capitalizada, como el tablero: «Viernes, 18 de diciembre».
+String fechaLarga(DateTime d) {
+  final s = '${_diasLargos[d.weekday - 1]}, ${d.day} de ${_mesesLargos[d.month - 1]}';
+  return s[0].toUpperCase() + s.substring(1);
+}
+
+// ── Resumen del mes: dos tarjetas de estadística (.od-grid 2) ───────────────
 
 class _ResumenMovimientos extends StatelessWidget {
   final double entradas;
   final double salidas;
-  final double balance;
 
-  const _ResumenMovimientos({required this.entradas, required this.salidas, required this.balance});
+  const _ResumenMovimientos({required this.entradas, required this.salidas});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: GEstadistica(
-                  etiqueta: 'Entradas',
-                  valor: '+${formatCOP(entradas)}',
-                  color: AppTheme.posColor,
-                  tamano: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GEstadistica(
-                  etiqueta: 'Salidas',
-                  valor: formatCOP(salidas),
-                  tamano: 18,
-                ),
-              ),
-            ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: GEstadistica(
+              etiqueta: 'Entradas',
+              valor: '+${formatCOP(entradas)}',
+              color: AppTheme.posColor,
+              tamano: 18,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            'Balance del periodo: ${balance < 0 ? '−' : ''}${formatCOP(balance.abs())}',
-            style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: GEstadistica(
+              etiqueta: 'Salidas',
+              valor: formatCOP(salidas),
+              tamano: 18,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-// ── Encabezado de grupo por día ───────────────────────────────────────────
+// ── Encabezado de grupo (.group-h) ───────────────────────────────────────────
 
 class _TxDateHeader extends StatelessWidget {
   final String label;
-  const _TxDateHeader({required this.label});
+  final bool primero;
+  const _TxDateHeader({required this.label, this.primero = false});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+      padding: EdgeInsets.fromLTRB(4, primero ? 0 : 16, 4, 8),
       child: Semantics(
         header: true,
         child: Text(
           label,
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+          style: AppTheme.cuerpo.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
         ),
       ),
     );
   }
 }
 
-// ── Fila de movimiento ────────────────────────────────────────────────────
+// ── Fila de movimiento (.li con .kind, .amt y eliminar bare) ─────────────────
 
 class _TransactionRow extends ConsumerWidget {
   final _TxItem tx;
@@ -88,62 +87,83 @@ class _TransactionRow extends ConsumerWidget {
       ),
       titulo: tx.nombre,
       meta: '${tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
-      trailing: GCifra('${tx.isIngreso ? '+' : '−'}${formatCOP(tx.monto)}', color: color, tamano: 15, peso: FontWeight.w700),
-      onTap: () {
-        if (tx.isIngreso && tx.ingreso != null) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
-            builder: (_) => FormIngreso(
-              ingreso: tx.ingreso,
-              onSave: (_) => ref.refrescarDatos(),
-            ),
-          );
-        } else if (!tx.isIngreso && tx.gasto != null) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
-            builder: (_) => FormGasto(
-              gastoExistente: tx.gasto,
-              onSave: (_) => ref.refrescarDatos(),
-            ),
-          );
-        }
-      },
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GCifra(
+            '${tx.isIngreso ? '+' : '−'}${formatCOP(tx.monto)}',
+            color: color,
+            tamano: 15,
+            peso: FontWeight.w700,
+          ),
+          IconButton(
+            tooltip: 'Eliminar ${tx.nombre}',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _eliminar(context, ref),
+            icon: Icon(Icons.delete_outline_rounded, color: AppTheme.textMuted, size: 20),
+          ),
+        ],
+      ),
+      onTap: () => _editar(context, ref),
     );
+  }
+
+  void _editar(BuildContext context, WidgetRef ref) {
+    final Widget? hoja = tx.isIngreso && tx.ingreso != null
+        ? FormIngreso(ingreso: tx.ingreso, onSave: (_) => ref.refrescarDatos())
+        : (!tx.isIngreso && tx.gasto != null)
+            ? FormGasto(gastoExistente: tx.gasto, onSave: (_) => ref.refrescarDatos())
+            : null;
+    if (hoja == null) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => hoja,
+    );
+  }
+
+  Future<void> _eliminar(BuildContext context, WidgetRef ref) async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: '¿Eliminar este movimiento?',
+      detalle: '${tx.nombre} · ${formatCOP(tx.monto)}',
+    );
+    if (ok != true) return;
+    if (tx.isIngreso && tx.ingreso != null) {
+      await LocalRepository.instance.deleteIngreso(tx.ingreso!.id);
+    } else if (!tx.isIngreso && tx.gasto != null) {
+      await LocalRepository.instance.deleteGastoFijo(tx.gasto!.id);
+    }
+    ref.refrescarDatos();
   }
 }
 
-// ── Estado vacío ──────────────────────────────────────────────────────────
+// ── Estado vacío (textos del tablero por filtro) ─────────────────────────────
 
 class _EmptyState extends StatelessWidget {
-  final String periodo;
-  const _EmptyState({required this.periodo});
+  final String filtro;
+  final int tipo;
+  const _EmptyState({required this.filtro, required this.tipo});
 
   @override
   Widget build(BuildContext context) {
+    final (titulo, mensaje) = switch (tipo) {
+      1 => ('Sin ingresos este mes', 'Cuando registres un ingreso aparecerá aquí.'),
+      2 => ('Sin gastos este mes', 'Cuando registres un gasto aparecerá aquí.'),
+      3 => ('Sin pagos de tarjeta', 'Cuando pagues una cuota o hagas un abono aparecerá aquí.'),
+      _ => ('Sin movimientos', 'Registra tu primer ingreso o gasto con el botón Agregar.'),
+    };
     return GTarjeta(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.receipt_long_rounded, color: AppTheme.textMuted, size: 40),
+          Icon(Icons.swap_horiz_rounded, color: AppTheme.textMuted, size: 40),
           const SizedBox(height: 12),
-          Text(
-            'Sin movimientos este $periodo',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
-          ),
+          Text(titulo, textAlign: TextAlign.center, style: AppTheme.tituloSeccion),
           const SizedBox(height: 6),
-          Text(
-            'Usa el botón Agregar para registrar ingresos o gastos.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
-          ),
+          Text(mensaje, textAlign: TextAlign.center, style: AppTheme.cuerpoSecundario),
         ],
       ),
     );
