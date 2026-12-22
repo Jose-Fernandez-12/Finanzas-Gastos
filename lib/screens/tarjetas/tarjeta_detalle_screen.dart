@@ -67,6 +67,51 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     }
   }
 
+  /// Paga la próxima cuota pendiente de la tarjeta (acción «Pagar cuota» del tablero).
+  void _pagarProximaCuota(BuildContext context) {
+    for (final c in _compras) {
+      final cuotas = ((c['cuotas'] as List?) ?? const []).cast<Map>();
+      final pendientes = cuotas.where((q) => q['estado'] != 'PAGADA').toList();
+      if (pendientes.isEmpty) continue;
+      final q = pendientes.first;
+      _promptPagoCuotaConSobre(
+        context,
+        ref,
+        _tarjeta.id as int,
+        c['id'] as int,
+        q['id'] as int,
+        (q['valor_cuota'] as num).toDouble(),
+        _recargarTodo,
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No hay cuotas pendientes en esta tarjeta')),
+    );
+  }
+
+  /// «Anticipar cuotas» a nivel tarjeta: usa la primera compra activa.
+  void _abrirAnticipar(BuildContext context, Color color) {
+    if (_compras.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay compras a cuotas para anticipar')),
+      );
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ModalAnticiparCuotas(
+        compra: _compras.first as Map<String, dynamic>,
+        tarjetaId: _tarjeta.id as int,
+        nombreTarjeta: _tarjeta.nombreTarjeta as String,
+        tarjetaColor: color,
+        onCompletado: _recargarTodo,
+      ),
+    );
+  }
+
   void _abrirModalAdelantarPago(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -114,7 +159,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
               padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
               children: [
                 GCabeceraSecundaria(
-                  titulo: '${t.banco} — ${t.nombreTarjeta}',
+                  titulo: t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco,
                   tooltipVolver: 'Volver a Finanzas',
                   onVolver: () => Navigator.maybePop(context),
                   accion: GIconoBoton(
@@ -166,15 +211,35 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // ── Acciones a nivel tarjeta ──────────────────────
+                // ── Acciones a nivel tarjeta (tablero: rejilla 2×2) ─────────
                 Row(
                   children: [
                     Expanded(
                       child: _Accion(
+                        icono: Icons.check_rounded,
+                        texto: 'Pagar cuota',
+                        principal: true,
+                        onTap: () => _pagarProximaCuota(context),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _Accion(
                         icono: Icons.bolt_rounded,
                         texto: 'Adelantar pago',
-                        principal: true,
                         onTap: () => _abrirModalAdelantarPago(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Accion(
+                        icono: Icons.event_rounded,
+                        texto: 'Anticipar cuotas',
+                        onTap: () => _abrirAnticipar(context, color),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -212,6 +277,14 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
                           onTapCuota: (cuota) {},
                         ),
                       )),
+                // Tablero: fechas de corte y pago al pie de la sección.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                  child: Text(
+                    'Fecha de corte: día ${t.fechaCorte} · Fecha de pago: día ${t.fechaPago}',
+                    style: AppTheme.cuerpoSecundario,
+                  ),
+                ),
               ],
             ),
     );
