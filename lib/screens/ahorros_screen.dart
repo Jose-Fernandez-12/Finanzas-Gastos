@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/modal_g.dart';
 import '../widgets/g_donut.dart';
+import '../widgets/dialogo_g.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
@@ -160,28 +161,15 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
     ).whenComplete(montoCtrl.dispose);
   }
 
-  void _confirmDelete(BuildContext context, WidgetRef ref, BolsilloAhorro b) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Eliminar bolsillo', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${b.nombre}"?', style: TextStyle(color: AppTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.deleteAhorro(b.id);
-              if (context.mounted) {
-                ref.refrescarDatos();
-              }
-            },
-            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, BolsilloAhorro b) async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: 'Eliminar bolsillo',
+      detalle: '¿Seguro que deseas eliminar "${b.nombre}"?',
     );
+    if (ok != true) return;
+    await LocalRepository.instance.deleteAhorro(b.id);
+    if (context.mounted) ref.refrescarDatos();
   }
 }
 

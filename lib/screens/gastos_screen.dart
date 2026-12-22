@@ -3,6 +3,7 @@ import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
+import '../widgets/dialogo_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -191,28 +192,15 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
     );
   }
 
-  void _confirmDelete(BuildContext context, WidgetRef ref, GastoFijo gasto) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Eliminar gasto', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${gasto.nombre}"?', style: TextStyle(color: AppTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.deleteGastoFijo(gasto.id);
-              if (context.mounted) {
-                ref.refrescarDatos();
-              }
-            },
-            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, GastoFijo gasto) async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: 'Eliminar gasto',
+      detalle: '¿Seguro que deseas eliminar "${gasto.nombre}"?',
     );
+    if (ok != true) return;
+    await LocalRepository.instance.deleteGastoFijo(gasto.id);
+    if (context.mounted) ref.refrescarDatos();
   }
 }
 

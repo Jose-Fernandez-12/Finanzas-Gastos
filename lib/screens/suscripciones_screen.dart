@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -43,28 +44,15 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
     );
   }
 
-  void _confirmDelete(Suscripcion s) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Eliminar suscripcion',
-            style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${s.nombre}"?',
-            style: TextStyle(color: AppTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.deleteSuscripcion(s.id);
-              if (mounted) ref.refrescarDatos();
-            },
-            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(Suscripcion s) async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: 'Eliminar suscripción',
+      detalle: '¿Seguro que deseas eliminar "${s.nombre}"?',
     );
+    if (ok != true) return;
+    await LocalRepository.instance.deleteSuscripcion(s.id);
+    if (mounted) ref.refrescarDatos();
   }
 
   @override
