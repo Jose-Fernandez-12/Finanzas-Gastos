@@ -145,7 +145,22 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
                           onDelete: () => _confirmDelete(s),
                           onRegistrarCobro: _vista == 0
                               ? () async {
-                                  await LocalRepository.instance.registrarCobroSuscripcion(s.id);
+                                  try {
+                                    await LocalRepository.instance.registrarCobroSuscripcion(s.id);
+                                    if (mounted && s.tarjetaId != null) {
+                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                        content: Text('${s.nombre} cargada a la tarjeta'),
+                                        backgroundColor: AppTheme.colorAlDia,
+                                      ));
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                        content: Text('No se pudo registrar: $e'),
+                                        backgroundColor: AppTheme.colorGastos,
+                                      ));
+                                    }
+                                  }
                                   if (mounted) ref.refrescarDatos();
                                 }
                               : null,

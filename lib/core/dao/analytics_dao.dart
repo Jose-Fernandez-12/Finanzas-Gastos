@@ -142,7 +142,9 @@ class AnalyticsDao {
     final double cuentasEnMora = (morasRes.first['total'] as num?)?.toDouble() ?? 0.0;
 
     final subsRes = await DatabaseService.instance.query(
-      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1"
+      // Las pagadas con tarjeta ya cuentan como cuota de la tarjeta (sin doble conteo).
+      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1 AND (tarjeta_id IS NULL OR ? > ?)",
+      [mesStr, "${now.year}-${now.month.toString().padLeft(2, '0')}"]
     );
     final double suscripcionesMes = (subsRes.first['total'] as num?)?.toDouble() ?? 0.0;
     final double saldoComprometido = gastosFijos + cuotasTarjetas + suscripcionesMes;

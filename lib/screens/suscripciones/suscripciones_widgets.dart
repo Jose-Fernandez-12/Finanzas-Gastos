@@ -82,6 +82,8 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
   String _frecuencia = 'Mensual';
   int    _diaCobro   = 1;
   int    _recordDias = 1;
+  int?   _tarjetaId;
+  List<Map<String, dynamic>> _tarjetas = [];
   bool   _saving     = false;
 
   @override
@@ -94,7 +96,11 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
       _frecuencia      = s.frecuencia;
       _diaCobro        = s.diaCobro;
       _recordDias      = s.recordatorioDias;
+      _tarjetaId       = s.tarjetaId;
     }
+    LocalRepository.instance.getTarjetas().then((r) {
+      if (mounted) setState(() => _tarjetas = List<Map<String, dynamic>>.from(r['data'] ?? []));
+    });
   }
 
   @override
@@ -114,6 +120,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
         'dia_cobro':         _diaCobro,
         'frecuencia':        _frecuencia,
         'recordatorio_dias': _recordDias,
+        'tarjeta_id':        _tarjetaId,
         'color':             Suscripcion.colorParaServicio(_nombreCtrl.text.trim()),
       };
       if (widget.existente != null) {
@@ -310,6 +317,29 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                   DropdownMenuItem(value: 7, child: Text('1 semana antes')),
                 ],
                 onChanged: (v) => setState(() => _recordDias = v!),
+              ),
+              const SizedBox(height: 12),
+
+              // Medio de pago: con tarjeta, cada cobro se carga a la tarjeta.
+              DropdownButtonFormField<int?>(
+                initialValue: _tarjetas.any((t) => t['id'] == _tarjetaId) ? _tarjetaId : null,
+                decoration: InputDecoration(
+                  labelText: 'Se paga con',
+                  prefixIcon: Icon(Icons.credit_card_rounded, color: AppTheme.primary),
+                  helperText: _tarjetaId != null
+                      ? 'Al marcarla cobrada se carga a la tarjeta (1 cuota).'
+                      : null,
+                ),
+                dropdownColor: AppTheme.bgCard,
+                style: TextStyle(color: AppTheme.textPrimary),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('Débito / efectivo')),
+                  ..._tarjetas.map((t) => DropdownMenuItem<int?>(
+                        value: t['id'] as int,
+                        child: Text('${t['banco']}'),
+                      )),
+                ],
+                onChanged: (v) => setState(() => _tarjetaId = v),
               ),
               const SizedBox(height: 24),
 

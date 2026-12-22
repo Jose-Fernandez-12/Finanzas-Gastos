@@ -22,7 +22,8 @@ class DatabaseService {
   ///      cuotas RappiCard y borrar compras "nubank"/"pago minimo"): ya se
   ///      habían aplicado en todas las bases existentes y podían pisar datos.
   /// - 4: tabla `aportes_ahorro` + triggers (abonar a una meta fallaba: no existía).
-  static const int schemaVersion = 4;
+  /// - 5: `suscripciones.tarjeta_id` (suscripción pagada con tarjeta de crédito).
+  static const int schemaVersion = 5;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -309,6 +310,7 @@ class DatabaseService {
     // Columnas y tablas añadidas después del esquema base.
     await _runSafeMigrations(db);
     await _ensureAhorrosSchema(db);
+    await _addColumnIfMissing(db, 'suscripciones', 'tarjeta_id', 'INTEGER');
     await _ensureCuentasSchema(db);
     await _seedCuentasPorDefecto(db);
   }
@@ -323,7 +325,10 @@ class DatabaseService {
     if (oldVersion < 4) {
       await _ensureAhorrosSchema(db);
     }
-    // Próximas migraciones: if (oldVersion < 5) { ... }
+    if (oldVersion < 5) {
+      await _addColumnIfMissing(db, 'suscripciones', 'tarjeta_id', 'INTEGER');
+    }
+    // Próximas migraciones: if (oldVersion < 6) { ... }
   }
 
   /// Aportes a las metas de ahorro. Los triggers mantienen `monto_actual` del

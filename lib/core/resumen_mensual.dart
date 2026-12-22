@@ -48,10 +48,13 @@ class ResumenMensual {
     );
     final cuotasTarjetasMes = _num(cuotasRow.first['total']);
 
+    // Las suscripciones pagadas con tarjeta ya llegan como cuota de la tarjeta en
+    // el mes del extracto: solo se estiman en meses futuros (cobros aún no hechos).
     final subsRow = await _db.query(
       "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 "
       "WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total "
-      "FROM suscripciones WHERE activa = 1",
+      "FROM suscripciones WHERE activa = 1 AND (tarjeta_id IS NULL OR ? > ?)",
+      [mes, mesActual()],
     );
     final totalSuscripciones = _num(subsRow.first['total']);
 
@@ -147,7 +150,8 @@ class ResumenMensual {
     final subs = await _db.query(
       "SELECT nombre, CASE frecuencia WHEN 'Anual' THEN monto / 12.0 "
       "WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END AS monto, frecuencia AS detalle "
-      "FROM suscripciones WHERE activa = 1 ORDER BY dia_cobro",
+      "FROM suscripciones WHERE activa = 1 AND (tarjeta_id IS NULL OR ? > ?) ORDER BY dia_cobro",
+      [mes, mesActual()],
     );
     return {'Gastos fijos': fijos, 'Cuotas de tarjeta del mes': cuotas, 'Suscripciones': subs};
   }

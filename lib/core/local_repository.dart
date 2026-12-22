@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'database_service.dart';
 import 'amortization_calculator.dart';
 import 'resumen_mensual.dart';
+import 'transaction_classifier.dart';
 
 class LocalRepository {
   static LocalRepository? _instance;
@@ -961,6 +962,7 @@ class LocalRepository {
       'recordatorio_dias': data['recordatorio_dias'] ?? 1,
       'color':             data['color'] ?? '#4F46E5',
       'notas':             data['notas'],
+      'tarjeta_id':        data['tarjeta_id'],
     });
   }
 
@@ -973,6 +975,7 @@ class LocalRepository {
       'recordatorio_dias': data['recordatorio_dias'] ?? 1,
       'color':             data['color'] ?? '#4F46E5',
       'notas':             data['notas'],
+      'tarjeta_id':        data['tarjeta_id'],
       'actualizado_en':    DateTime.now().toIso8601String(),
     }, where: 'id = ?', whereArgs: [id]);
   }
@@ -981,10 +984,38 @@ class LocalRepository {
     await DatabaseService.instance.update('suscripciones', {'activa': 0}, where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Marca la suscripción como cobrada. Si se paga con tarjeta, registra el cobro
+  /// como compra a 1 cuota en esa tarjeta (una sola vez por mes): así sube la deuda
+  /// y la cuota aparece en el mes en que se paga el extracto.
   Future<void> registrarCobroSuscripcion(int id) async {
+    final hoy = DateTime.now();
+    final fecha = hoy.toIso8601String().split('T')[0];
+    final sub = await DatabaseService.instance.getOne('SELECT * FROM suscripciones WHERE id = ?', [id]);
+    final tarjetaId = sub?['tarjeta_id'] as int?;
+    if (sub != null && tarjetaId != null) {
+      final mes = fecha.substring(0, 7);
+      final desc = 'Suscripción ${sub['nombre']} $mes';
+      final ya = await DatabaseService.instance.query(
+        'SELECT id FROM compras_tarjeta WHERE tarjeta_id = ? AND descripcion = ?', [tarjetaId, desc]);
+      if (ya.isEmpty) {
+        final r = await createCompra(tarjetaId, {
+          'descripcion': desc,
+          'comercio': sub['nombre'],
+          'monto_total': (sub['monto'] as num).toDouble(),
+          'num_cuotas': 1,
+          'tasa_ingresada': 0.0,
+          'tipo_tasa': 'MENSUAL',
+          'fecha_compra': fecha,
+          'es_avance': false,
+          'categoria_id': TransactionClassifier.suggestCategoryId(sub['nombre'] as String? ?? ''),
+          'notas': 'Cobro de suscripción',
+        });
+        if (r['ok'] != true) throw Exception(r['error'] ?? 'No se pudo cargar a la tarjeta');
+      }
+    }
     await DatabaseService.instance.update('suscripciones', {
-      'fecha_ultimo_cobro': DateTime.now().toIso8601String().split('T')[0],
-      'actualizado_en':     DateTime.now().toIso8601String(),
+      'fecha_ultimo_cobro': fecha,
+      'actualizado_en':     hoy.toIso8601String(),
     }, where: 'id = ?', whereArgs: [id]);
   }
 
