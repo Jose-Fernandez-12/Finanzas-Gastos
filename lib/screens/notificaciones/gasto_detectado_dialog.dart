@@ -38,6 +38,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
   int? _cuentaId;
   Map<String, dynamic>? _parTransfer; // posible otra mitad de una transferencia propia
   bool _esTransfer = false;
+  Map<String, dynamic>? _duplicado; // mismo monto ya registrado hace poco (otra vía de aviso)
 
   @override
   void initState() {
@@ -98,6 +99,12 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       _parTransfer = par;
       _esTransfer = par != null;
     });
+    if (par == null) {
+      final dup = await CuentasDao.buscarDuplicadoAuto(esIngreso: _tipoSeleccionado == 'ingreso', monto: monto);
+      if (mounted) setState(() => _duplicado = dup);
+    } else if (_duplicado != null) {
+      setState(() => _duplicado = null);
+    }
   }
 
   @override
@@ -422,6 +429,33 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                   setState(() => _tarjetaSeleccionada = TarjetaCredito.fromMap(match.first));
                 }
               },
+            ),
+          ],
+
+          if (_duplicado != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.warnColor.withAlpha(30),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(color: AppTheme.warnColor.withAlpha(110)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('¿Ya lo registraste?', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                const SizedBox(height: 4),
+                Text('Hace poco guardaste «${_duplicado!['nombre']}» por ${formatCOP((_duplicado!['monto'] as num).toDouble())} '
+                    '(${(_duplicado!['notas'] as String? ?? '').replaceFirst('Auto-detectado · ', '')}). '
+                    'Puede ser la misma compra avisada por otra vía.',
+                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _saving ? null : _discard,
+                    child: const Text('Es la misma, descartar'),
+                  ),
+                ),
+              ]),
             ),
           ],
 
