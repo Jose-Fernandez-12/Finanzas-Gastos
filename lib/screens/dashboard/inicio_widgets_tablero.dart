@@ -94,6 +94,7 @@ class LiquidezSeisMeses extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
