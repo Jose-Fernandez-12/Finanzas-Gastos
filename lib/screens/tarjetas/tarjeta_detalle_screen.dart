@@ -107,7 +107,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     final cupoAvances = ((t.cupoAvancesDisponible as num?)?.toDouble() ?? 0.0).clamp(0.0, cupoDispo);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: _loading
           ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : ListView(

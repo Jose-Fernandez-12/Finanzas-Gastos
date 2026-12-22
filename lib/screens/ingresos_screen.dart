@@ -34,7 +34,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
       child: Scaffold(
-        backgroundColor: AppTheme.bgCanvas,
+        backgroundColor: Colors.transparent,
         body: RefreshIndicator(
           color: AppTheme.primary,
           onRefresh: () async => ref.refrescarDatos(),

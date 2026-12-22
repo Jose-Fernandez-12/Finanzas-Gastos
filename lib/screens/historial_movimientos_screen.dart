@@ -63,7 +63,7 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
     final gastosAsync = ref.watch(allGastosProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: ingresosAsync.when(
         loading: () => const EstadoCargando(),
         error: (err, _) => EstadoError(error: err),

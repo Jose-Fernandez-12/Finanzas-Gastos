@@ -32,7 +32,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final dashboardAsync = ref.watch(dashboardProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: dashboardAsync.when(
         loading: () => const EstadoCargando(),
         error: (err, _) => EstadoError(

@@ -35,7 +35,7 @@ class TrofeosScreen extends ConsumerWidget {
     final logrosAsync = ref.watch(logrosProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: logrosAsync.when(
         loading: () => const EstadoCargando(),
         error: (e, _) => EstadoError(error: e),

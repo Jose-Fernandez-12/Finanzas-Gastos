@@ -30,7 +30,7 @@ class TarjetasScreen extends ConsumerWidget {
         if (context.mounted) _onNuevaCompra(context, ref);
       },
       child: Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

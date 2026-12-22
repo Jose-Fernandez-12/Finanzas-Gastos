@@ -31,7 +31,7 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
         future: _future,
         builder: (context, snap) {

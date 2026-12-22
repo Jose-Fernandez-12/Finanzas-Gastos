@@ -91,7 +91,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final isReloading = analyticsAsync.isLoading || advancedAsync.isLoading;
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

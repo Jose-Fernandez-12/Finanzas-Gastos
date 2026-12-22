@@ -100,7 +100,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppTheme.primary,
         onRefresh: () async => alVolver(),

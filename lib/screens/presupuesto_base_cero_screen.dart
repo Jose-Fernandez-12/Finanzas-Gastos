@@ -61,7 +61,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     final presupuestoAsync = ref.watch(presupuestoProvider(_mesActual));
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppTheme.primary,
         onRefresh: () async => ref.refrescarDatos(),

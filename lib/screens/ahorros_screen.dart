@@ -31,7 +31,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
       child: Scaffold(
-        backgroundColor: AppTheme.bgCanvas,
+        backgroundColor: Colors.transparent,
         body: RefreshIndicator(
           color: AppTheme.primary,
           onRefresh: () async => ref.refrescarDatos(),

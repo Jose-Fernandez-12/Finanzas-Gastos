@@ -36,7 +36,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     final dashAsync = ref.watch(dashboardProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: dashAsync.when(
         loading: () => const EstadoCargando(),
         error: (e, _) => EstadoError(error: e),

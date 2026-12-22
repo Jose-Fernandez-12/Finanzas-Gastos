@@ -57,7 +57,7 @@ class _MasScreenState extends ConsumerState<MasScreen> {
     final logros = ref.watch(logrosProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppTheme.primary,
         onRefresh: () async {

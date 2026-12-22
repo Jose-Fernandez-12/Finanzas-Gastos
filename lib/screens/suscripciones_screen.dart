@@ -75,7 +75,7 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(),
       child: Scaffold(
-        backgroundColor: AppTheme.bgCanvas,
+        backgroundColor: Colors.transparent,
         body: RefreshIndicator(
           color: AppTheme.primary,
           onRefresh: () async => ref.refrescarDatos(),

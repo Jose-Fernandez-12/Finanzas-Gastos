@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'forma_g.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MODALES de G (`.sheet`, `.field`, `.money`, `.actions` del tablero).
@@ -18,11 +19,11 @@ class GHoja extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final teclado = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
-      ),
+    return FormaCaja(
+      clave: 'sheet',
+      fondo: AppTheme.bgCard,
+      radio: AppTheme.radiusSheet,
+      superiorSolo: true,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(

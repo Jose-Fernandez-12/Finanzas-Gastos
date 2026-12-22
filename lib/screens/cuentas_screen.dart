@@ -212,7 +212,7 @@ class _CuentasScreenState extends State<CuentasScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppTheme.primary,
         onRefresh: () async => _recargar(),
@@ -461,10 +461,10 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('${widget.cuenta['nombre']}', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-        backgroundColor: AppTheme.bgCanvas,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [IconButton(tooltip: 'Corregir saldo', icon: const Icon(Icons.edit_rounded), onPressed: _corregir)],

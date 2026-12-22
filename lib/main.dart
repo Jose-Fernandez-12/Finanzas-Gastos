@@ -22,6 +22,7 @@ import 'screens/suscripciones_screen.dart';
 import 'screens/cuentas_cobrar_screen.dart';
 import 'screens/notificaciones/gasto_detectado_dialog.dart';
 import 'widgets/custom_bottom_nav.dart';
+import 'widgets/forma_g.dart';
 import 'widgets/quick_add_sheet.dart';
 
 import 'core/notification_service.dart';
@@ -86,7 +87,7 @@ class FinanzasApp extends ConsumerWidget {
         AppTheme.oscuro = oscuro;
         if (_oscuroPintado != null && _oscuroPintado != oscuro) repintarTodo();
         _oscuroPintado = oscuro;
-        return child ?? const SizedBox.shrink();
+        return FondoRaiz(child: child ?? const SizedBox.shrink());
       },
     );
   }
@@ -256,7 +257,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   Widget build(BuildContext context) {
     final importVersion = ref.watch(bdImportadaVersionProvider);
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: KeyedSubtree(
         key: ValueKey(importVersion),
         child: IndexedStack(

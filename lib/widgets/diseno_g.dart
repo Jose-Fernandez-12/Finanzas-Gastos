@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/design_overrides_datos.dart';
+import '../core/forma_sistema.dart';
 import '../core/theme.dart';
+import 'forma_g.dart';
 
 /// Primitivas visuales del sistema G · iOS nativo (tablero de Open Design,
 /// paleta Mandarina y teal). Las pantallas se arman con estas piezas para que
@@ -194,6 +197,7 @@ class GHero extends StatelessWidget {
       return GTarjeta(padding: const EdgeInsets.all(20), onTap: onTap, child: child);
     }
     return _SuperficieTokens(
+      clave: 'hero',
       color: AppTheme.heroBg,
       padding: const EdgeInsets.all(20),
       onTap: onTap,
@@ -203,8 +207,10 @@ class GHero extends StatelessWidget {
   }
 }
 
-/// Caja de tarjeta con los tokens del sistema activo.
+/// Caja de superficie con la forma del sistema activo. [clave] elige el componente
+/// del tablero (`card`, `hero`, `notice`…): sus reglas se aplican por encima de la base.
 class _SuperficieTokens extends StatelessWidget {
+  final String clave;
   final Color color;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
@@ -212,6 +218,7 @@ class _SuperficieTokens extends StatelessWidget {
   final Widget child;
 
   const _SuperficieTokens({
+    this.clave = 'card',
     required this.color,
     required this.padding,
     required this.child,
@@ -221,12 +228,19 @@ class _SuperficieTokens extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // `.card` del tablero: radio --r-lg; M lo pone a 0 (esquinas rectas).
-    final forma = AppTheme.tarjeta;
-    final radio = BorderRadius.circular(forma.radioCero ? 0 : AppTheme.radiusLg);
-    final ancho = AppTheme.bordeTarjeta;
+    // Base: `.card` del tablero (radio --r-lg, borde 1px, sombra --shadow-card).
+    final radioBase = FormaSistema.activa == null
+        ? (AppTheme.tarjeta.radioCero ? 0.0 : AppTheme.radiusLg)
+        : AppTheme.radiusLg;
+    final sombraBase = FormaSistema.activa == null
+        ? AppTheme.sombraTarjeta
+        : FormaSistema.sombras(FormaSistema.sombraCard);
+    final spec = FormaSistema.superficie(clave);
+    final radio = spec?.radio ?? radioBase;
     final contenido = Padding(padding: padding, child: child);
-    Widget interior = onTap == null ? contenido : InkWell(onTap: onTap, borderRadius: radio, child: contenido);
+    Widget interior = onTap == null
+        ? contenido
+        : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(radio), child: contenido);
     if (colorTexto != null) {
       interior = _TintaHero(
         texto: colorTexto!,
@@ -237,21 +251,14 @@ class _SuperficieTokens extends StatelessWidget {
         ),
       );
     }
-    // El héroe (colorTexto != null) no lleva la línea superior de la tarjeta.
-    final Border? borde = forma.soloBordeSuperior && colorTexto == null
-        ? Border(top: BorderSide(color: AppTheme.borderStrong, width: 1))
-        : (ancho > 0 ? Border.all(color: AppTheme.borderLight, width: ancho) : null);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: forma.transparente ? const Color(0x00000000) : color,
-        borderRadius: radio,
-        border: borde,
-        boxShadow: forma.transparente ? const [] : AppTheme.sombraTarjeta,
-      ),
-      child: ClipRRect(
-        borderRadius: radio,
-        child: Material(type: MaterialType.transparency, child: interior),
-      ),
+    return FormaCaja(
+      clave: clave,
+      fondo: color,
+      radio: radio,
+      bordeAncho: AppTheme.bordeTarjeta,
+      bordeColor: AppTheme.borderLight,
+      sombrasBase: sombraBase,
+      child: Material(type: MaterialType.transparency, child: interior),
     );
   }
 }
@@ -339,18 +346,26 @@ class GLista extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // `.list` del tablero: borde 1px, radio --r-lg, sombra --shadow-card.
+    // `.li + .li`: separador sólido, o discontinuo en el sistema O (`separadores`).
+    final sep = FormaSistema.activa?.separadores;
+    final colorSep = sep?.color != null ? FormaSistema.color(sep!.color!) : AppTheme.borderSoft;
     final hijos = <Widget>[];
     for (var i = 0; i < filas.length; i++) {
-      if (i > 0) hijos.add(Divider(height: 1, thickness: 1, color: AppTheme.borderSoft));
+      if (i > 0) {
+        hijos.add(sep?.estilo == EstiloBorde.discontinuo
+            ? SeparadorDiscontinuo(color: colorSep)
+            : Divider(height: 1, thickness: 1, color: colorSep));
+      }
       hijos.add(filas[i]);
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return FormaCaja(
+      clave: 'list',
+      fondo: AppTheme.bgCard,
+      radio: AppTheme.radiusLg,
+      bordeAncho: 1,
+      bordeColor: AppTheme.borderLight,
+      sombrasBase: FormaSistema.sombras(FormaSistema.sombraCard),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: hijos),
     );
   }
@@ -514,14 +529,16 @@ class GBarra extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = valor.clamp(0.0, 1.0);
+    final spec = FormaSistema.superficie('bar');
+    final alto = spec?.altura ?? 6;
     return Semantics(
       label: semantica,
       value: semantica == null ? null : '${(v * 100).round()}%',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(spec?.radio ?? 999),
         child: LinearProgressIndicator(
           value: v,
-          minHeight: 6,
+          minHeight: alto,
           color: color ?? AppTheme.primary,
           backgroundColor: AppTheme.bgCardWarm,
         ),
@@ -577,34 +594,59 @@ class GSegmentado extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: i == seleccionado,
-                child: Material(
-                  color: i == seleccionado ? AppTheme.bgCard : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                  elevation: i == seleccionado && !AppTheme.oscuro ? 1 : 0,
-                  shadowColor: AppTheme.sombra(66),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    onTap: () => onSelect(i),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 40),
-                      alignment: Alignment.center,
-                      child: Text(
-                        opciones[i],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: i == seleccionado ? AppTheme.textPrimary : AppTheme.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
+                child: _OpcionSegmentada(
+                  texto: opciones[i],
+                  seleccionada: i == seleccionado,
+                  onTap: () => onSelect(i),
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Opción de un segmentado. La activa lleva la forma `seg-activo` del sistema.
+class _OpcionSegmentada extends StatelessWidget {
+  final String texto;
+  final bool seleccionada;
+  final VoidCallback onTap;
+
+  const _OpcionSegmentada({required this.texto, required this.seleccionada, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final contenido = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          alignment: Alignment.center,
+          child: Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: seleccionada ? AppTheme.textPrimary : AppTheme.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!seleccionada) return contenido;
+    return FormaCaja(
+      clave: 'seg-activo',
+      fondo: AppTheme.bgCard,
+      radio: AppTheme.radiusSm,
+      sombrasBase: AppTheme.oscuro
+          ? const []
+          : [BoxShadow(color: AppTheme.sombra(30), offset: const Offset(0, 1), blurRadius: 2)],
+      child: contenido,
     );
   }
 }
@@ -622,23 +664,28 @@ class GChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: seleccionado,
-      child: Material(
-        color: seleccionado ? AppTheme.primary : AppTheme.bgCard,
-        shape: StadiumBorder(
-          side: BorderSide(color: seleccionado ? AppTheme.primary : AppTheme.borderStrong),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Text(
-              texto,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: seleccionado ? AppTheme.onPrimary : AppTheme.textSecondary,
+      child: FormaCaja(
+        clave: seleccionado ? 'chip-activo' : 'chip',
+        fondo: seleccionado ? FormaSistema.color(const ColorRef.token('chip-on-bg')) : AppTheme.bgCard,
+        radio: 999,
+        bordeAncho: 1,
+        bordeColor: seleccionado ? FormaSistema.color(const ColorRef.token('chip-on-bg')) : AppTheme.borderStrong,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              alignment: Alignment.center,
+              child: Text(
+                texto,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: seleccionado ? FormaSistema.color(const ColorRef.token('chip-on-fg')) : AppTheme.textSecondary,
+                ),
               ),
             ),
           ),
@@ -667,20 +714,23 @@ class GAviso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        side: BorderSide(color: AppTheme.borderStrong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: GFila(
-          leading: GIcono(icono, tono: tono),
-          titulo: titulo,
-          meta: meta,
-          chevron: true,
+    return FormaCaja(
+      clave: 'notice',
+      fondo: AppTheme.bgCard,
+      radio: AppTheme.radiusMd,
+      bordeAncho: 1,
+      bordeColor: AppTheme.borderStrong,
+      sombrasBase: FormaSistema.sombras(FormaSistema.sombraCard),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: GFila(
+            leading: GIcono(icono, tono: tono),
+            titulo: titulo,
+            meta: meta,
+            chevron: true,
+          ),
         ),
       ),
     );
