@@ -43,10 +43,24 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
   void initState() {
     super.initState();
     final comercio = widget.rawData['comercio'] as String? ?? '';
-    final monto    = (widget.rawData['monto'] as num?)?.toDouble() ?? 0.0;
+    final texto = '${widget.rawData['titulo'] ?? ''} ${widget.rawData['cuerpo'] ?? ''}';
+    var monto = (widget.rawData['monto'] as num?)?.toDouble() ?? 0.0;
+    // Aviso sin parsear (abierto desde el historial): intentar leer el monto del texto
+    if (monto <= 0) {
+      final m = RegExp(r'(?:\$|COP\s*|te\s+envi[oó]\s+|te\s+enviaron\s+)\s*(\d[\d.,]*)', caseSensitive: false).firstMatch(texto);
+      if (m != null) {
+        var raw = m.group(1)!.replaceAll(RegExp(r'[.,]$'), '');
+        final dec = RegExp(r'[.,](\d{1,2})$').firstMatch(raw);
+        raw = dec != null
+            ? '${raw.substring(0, dec.start).replaceAll(RegExp(r'[.,]'), '')}.${dec.group(1)}'
+            : raw.replaceAll(RegExp(r'[.,]'), '');
+        monto = double.tryParse(raw) ?? 0.0;
+      }
+    }
+    final esIngresoPorTexto = RegExp(r'recibiste|te\s+envi[oó]\b|te\s+enviaron|llegó dinero|abono|consignaci', caseSensitive: false).hasMatch(texto);
     _tipoSeleccionado = widget.classification.route == TransactionRoute.creditCard
         ? 'credito'
-        : widget.classification.route == TransactionRoute.income
+        : (widget.classification.route == TransactionRoute.income || esIngresoPorTexto)
             ? 'ingreso'
             : 'simple';
 
@@ -213,7 +227,9 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
     final tsLabel     = widget.rawData['timestamp']     as String? ?? '';
     final tipoTarjeta = widget.rawData['tipo_tarjeta']  as String? ?? '';
 
-    return Container(
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
       padding: EdgeInsets.only(
         left: 24, right: 24, top: 24,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
@@ -448,7 +464,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

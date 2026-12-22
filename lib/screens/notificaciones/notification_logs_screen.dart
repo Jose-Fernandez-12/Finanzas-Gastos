@@ -119,9 +119,11 @@ Fecha: ${log['timestamp'] ?? ''}
     final classification = await TransactionClassifier.classify(rawData);
     if (!mounted) return;
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      barrierDismissible: false,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => GastoDetectadoDialog(
         rawData: rawData,
         classification: classification,
@@ -281,8 +283,10 @@ class _LogCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(appLabel, style: TextStyle(
-                    color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
+                Flexible(
+                  child: Text(appLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(
+                      color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
                 const Spacer(),
                 Text(timestamp.length > 16 ? timestamp.substring(5, 16) : timestamp,
                     style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
@@ -331,7 +335,9 @@ class _LogCard extends StatelessWidget {
               const SizedBox(height: 8),
               Divider(color: AppTheme.borderLight, height: 1),
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   if (monto != null)
                     _Chip(
@@ -340,7 +346,6 @@ class _LogCard extends StatelessWidget {
                       color: tipoTarjeta == 'ingreso' ? AppTheme.colorIngresos : AppTheme.colorGastos,
                     ),
                   if (comercio != null && comercio.isNotEmpty) ...[
-                    const SizedBox(width: 6),
                     _Chip(
                       icon: tipoTarjeta == 'ingreso' ? Icons.person_rounded : Icons.store_rounded,
                       label: comercio,
@@ -348,7 +353,6 @@ class _LogCard extends StatelessWidget {
                     ),
                   ],
                   if (tipoTarjeta != null && tipoTarjeta.isNotEmpty) ...[
-                    const SizedBox(width: 6),
                     _Chip(
                       icon: tipoTarjeta == 'ingreso' ? Icons.savings_rounded : Icons.credit_card_rounded,
                       label: tipoTarjeta,
@@ -384,7 +388,7 @@ class _Chip extends StatelessWidget {
         children: [
           Icon(icon, size: 11, color: color),
           const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
+          Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600))),
         ],
       ),
     );

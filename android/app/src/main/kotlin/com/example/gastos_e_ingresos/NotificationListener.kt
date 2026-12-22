@@ -44,6 +44,26 @@ class NotificationListener : NotificationListenerService() {
             "co.com.davivienda.mobileapp"         to "Davivienda"
         )
 
+        // Apps de SMS: los bancos tambien avisan por mensaje de texto
+        val SMS_PACKAGES = setOf(
+            "com.google.android.apps.messaging",
+            "com.android.mms",
+            "com.samsung.android.messaging",
+            "com.miui.mms"
+        )
+
+        // Banco mencionado en el SMS -> paquete de su app (reusa parser y cuenta)
+        val SMS_BANCOS = listOf(
+            Regex("""bancolombia""", RegexOption.IGNORE_CASE) to "co.com.bancolombia.personas.superapp",
+            Regex("""nequi""", RegexOption.IGNORE_CASE)       to "com.nequi.MobileApp",
+            Regex("""davivienda""", RegexOption.IGNORE_CASE)  to "co.com.davivienda.mobileapp",
+            Regex("""\bnu\b|nubank""", RegexOption.IGNORE_CASE) to "com.nu.production"
+        )
+        // Un SMS solo cuenta si parece una transaccion real (verbo de movimiento)...
+        val SMS_TRANSACCION = Regex("""recibiste|te\s+envi|compraste|compra\s+(?:por|en|aprobada)|pago\s+(?:de|por|recibido|exitoso)|transferiste|transferencia|retiro|retiraste|abono|consignaci|avance|debit""", RegexOption.IGNORE_CASE)
+        // ...y no es publicidad (promos, recargas, enlaces, TyC)
+        val SMS_PROMO = Regex("""aplican|\bTyC\b|t[eé]rminos|gratis|obsequio|promo|oferta|descuento|recarga\s+hoy|desde\s+\$|paquete|bit\.ly|https?://|\bwww\.|\d+\s*%|beneficio|cr[eé]dito\s+preaprobado|aprovecha""", RegexOption.IGNORE_CASE)
+
         // Paquete real -> paquete cuyo parser se reutiliza
         val PACKAGE_ALIASES = mapOf(
             "co.com.bancolombia.personas.superapp" to "com.bancolombia.smv",
@@ -116,6 +136,12 @@ class NotificationListener : NotificationListenerService() {
                 )
             ),
             "com.nequi.mobilebanking" to listOf(
+                // Ingresos: "EDGARDO LLANOS te envió 9000" / "Te enviaron $640.000"
+                Triple(
+                    Regex("""(?:te\s+envi[oó]|te\s+enviaron)\s+(?:[\$]\s*)?([\d.,]+)""", RegexOption.IGNORE_CASE),
+                    Regex("""([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,}?)\s+te\s+envi[oó]\b"""),
+                    "ingreso"
+                ),
                 // "Transferencia de $50.000 a Juan"
                 Triple(
                     Regex("""(?:[\$\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
@@ -203,16 +229,32 @@ class NotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
-        val pkg = sbn.packageName ?: return
-        val appLabel = SUPPORTED_PACKAGES[pkg] ?: return // Solo apps soportadas
+        val rawPkg = sbn.packageName ?: return
+        val esSms = rawPkg in SMS_PACKAGES
+        if (!esSms && SUPPORTED_PACKAGES[rawPkg] == null) return // Solo apps soportadas
 
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
 
         val titulo = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val cuerpo  = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-                    ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-                    ?: ""
+        val textoCorto = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val textoLargo = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        // En SMS el texto corto suele venir cortado: preferir el completo
+        val cuerpo = (if (esSms) (textoLargo ?: textoCorto) else (textoCorto ?: textoLargo)) ?: ""
+
+        // SMS: deducir el banco por el contenido; si no es de un banco conocido, ignorar
+        var pkg = rawPkg
+        if (esSms) {
+            val textoSms = "$titulo $cuerpo"
+            val banco = SMS_BANCOS.firstOrNull { it.first.containsMatchIn(textoSms) }?.second ?: return
+            if (SMS_PROMO.containsMatchIn(textoSms)) return
+            if (!SMS_TRANSACCION.containsMatchIn(textoSms)) return
+            // El banco debe ser el remitente (titulo o inicio del mensaje), no una mencion al paso
+            val inicio = ("$titulo " + cuerpo.take(40))
+            if (SMS_BANCOS.none { it.second == banco && it.first.containsMatchIn(inicio) }) return
+            pkg = banco
+        }
+        val appLabel = SUPPORTED_PACKAGES[pkg] ?: return
         val timestamp = dateFormat.format(Date(sbn.postTime))
 
         // No reprocesar la misma notificacion (fetchActiveNotifications la reenviaba tras confirmar/descartar)
@@ -310,7 +352,9 @@ class NotificationListener : NotificationListenerService() {
         // 3. Si el comercio no se extrajo por regex, deducirlo del título o texto
         if (comercioEncontrado.isBlank()) {
             // Intentar extraer remitente de ingreso ("dinero de JOSE ISMAEL...")
-            val remitenteMatch = Regex("""(?:dinero|transferencia)\s+de\s+(.+?)(?:\s+con|\s*\.|$)""", RegexOption.IGNORE_CASE).find(texto)
+            val pagoMatch = Regex("""pago\s+de\s+n[oó]mina\s+de\s+(.+?)\s+por\s""", RegexOption.IGNORE_CASE).find(texto)
+                ?: Regex("""(?:pago|transferencia)\s+de\s+(.+?)\s+por\s+[\$]""", RegexOption.IGNORE_CASE).find(texto)
+            val remitenteMatch = pagoMatch ?: Regex("""(?:dinero|transferencia)\s+de\s+(.+?)(?:\s+con|\s*\.|$)""", RegexOption.IGNORE_CASE).find(texto)
             if (remitenteMatch != null) {
                 comercioEncontrado = remitenteMatch.groupValues[1].trim()
             } else {
@@ -334,6 +378,9 @@ class NotificationListener : NotificationListenerService() {
             texto.contains("consignacion", ignoreCase = true) ||
             texto.contains("transferencia recibida", ignoreCase = true) ||
             texto.contains("abono", ignoreCase = true) ||
+            texto.contains("te envió", ignoreCase = true) ||
+            texto.contains("te envio ", ignoreCase = true) ||
+            texto.contains("te enviaron", ignoreCase = true) ||
             tipoEncontrado == "ingreso" -> "ingreso"
             texto.contains("avance", ignoreCase = true) -> "credito_avance"
             texto.contains("débito", ignoreCase = true) ||

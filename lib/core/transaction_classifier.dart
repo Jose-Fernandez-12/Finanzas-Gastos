@@ -58,7 +58,7 @@ class TransactionClassifier {
     final pkg = rawData['package_name'] as String? ?? '';
 
     // 0. Si es ingreso (transferencia recibida, abono, consignacion)
-    if (_incomeTypes.contains(tipoTarjeta) || titulo.contains('recibiste') || cuerpo.contains('recibiste') || titulo.contains('llegó dinero') || cuerpo.contains('llegó dinero')) {
+    if (_incomeTypes.contains(tipoTarjeta) || titulo.contains('recibiste') || cuerpo.contains('recibiste') || titulo.contains('llegó dinero') || cuerpo.contains('llegó dinero') || cuerpo.contains('te envió') || cuerpo.contains('te enviaron') || titulo.contains('te enviaron')) {
       return ClassifiedTransaction(route: TransactionRoute.income, rawData: rawData);
     }
 
