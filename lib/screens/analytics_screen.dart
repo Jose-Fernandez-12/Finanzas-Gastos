@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'reporte_detallado_screen.dart';
 import '../widgets/common_widgets.dart';
 import '../providers/proyeccion_capacidad_provider.dart';
+import '../widgets/diseno_g.dart';
 
 part 'analytics/analytics_tarjetas.dart';
 part 'analytics/analytics_categorias_perfiles.dart';
@@ -90,24 +91,31 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final isReloading = analyticsAsync.isLoading || advancedAsync.isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Analíticas Pro', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
-        backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        iconTheme: IconThemeData(color: AppTheme.textPrimary),
-        actions: [
-          // Selector de perfil
-          _buildProfileSelector(profileState),
-          // Botón personalizar
-          IconButton(
-            icon: Icon(Icons.tune_rounded, color: AppTheme.primary),
-            tooltip: 'Personalizar Vista',
-            onPressed: () => _showCustomizeSheet(context, profileState),
-          ),
-        ],
-      ),
       backgroundColor: AppTheme.bgCanvas,
-      body: _loadingGastos
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── Cabecera de G: perfil activo y personalizar ───────
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 0),
+            child: GCabeceraSecundaria(
+              titulo: 'Analíticas Pro',
+              tooltipVolver: 'Volver',
+              onVolver: () => Navigator.maybePop(context),
+              accion: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildProfileSelector(profileState),
+                  GIconoBoton(
+                    icono: Icons.tune_rounded,
+                    tooltip: 'Personalizar vista',
+                    onTap: () => _showCustomizeSheet(context, profileState),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      Expanded(child: _loadingGastos
           ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : providerData == null
               ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
@@ -127,6 +135,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     ),
                   ],
                 ),
+      ),
+        ],
+      ),
     );
   }
 
@@ -190,7 +201,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             const SizedBox(width: 5),
             Text(
               profileState.perfilActivo.nombre,
-              style: TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w700),
+              style: TextStyle(color: AppTheme.primaryTexto, fontSize: 12, fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 3),
             Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.primary, size: 16),

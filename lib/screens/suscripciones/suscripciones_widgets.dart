@@ -54,7 +54,7 @@ class _FilaSuscripcion extends StatelessWidget {
               if (onRegistrarCobro != null)
                 const PopupMenuItem(value: 'cobro', child: Text('Registrar cobro')),
               const PopupMenuItem(value: 'edit', child: Text('Editar')),
-              const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
+              PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor))),
             ],
           ),
         ],
@@ -277,8 +277,8 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                                 child: Center(
                                   child: Text(
                                     '$_diaCobro',
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: AppTheme.onPrimary,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
                                     ),
@@ -319,7 +319,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                   onPressed: _saving ? null : _save,
                   style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
                   child: _saving
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                       : Text(isEdit ? 'Guardar cambios' : 'Crear suscripcion'),
                 ),
               ),

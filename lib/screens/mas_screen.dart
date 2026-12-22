@@ -155,15 +155,7 @@ class _MasScreenState extends ConsumerState<MasScreen> {
                   icono: Icons.description_rounded,
                   titulo: 'Reporte detallado',
                   meta: 'Resumen completo del mes',
-                  onTap: () => _abrir(Scaffold(
-                    appBar: AppBar(
-                      title: Text('Reporte detallado', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppTheme.textPrimary)),
-                      backgroundColor: AppTheme.bgCanvas,
-                      elevation: 0,
-                      iconTheme: IconThemeData(color: AppTheme.textPrimary),
-                    ),
-                    body: const ReporteDetalladoView(),
-                  )),
+                  onTap: () => _abrir(const ReporteDetalladoView()),
                 ),
                 _Fila(
                   icono: Icons.calendar_month_rounded,
