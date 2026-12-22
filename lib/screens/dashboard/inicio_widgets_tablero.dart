@@ -124,7 +124,10 @@ class LiquidezSeisMeses extends ConsumerWidget {
                       bottomTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
+                          // Un título por mes (fl_chart pide posiciones fraccionarias si no se fija).
+                          interval: 1,
                           getTitlesWidget: (v, _) {
+                            if (v != v.roundToDouble()) return const SizedBox.shrink();
                             final i = v.toInt();
                             if (i < 0 || i >= hs.length) return const SizedBox.shrink();
                             return Padding(
