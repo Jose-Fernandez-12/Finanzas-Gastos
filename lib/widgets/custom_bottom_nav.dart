@@ -70,43 +70,43 @@ class CustomBottomNav extends StatelessWidget {
     final superior = barra.bordeSuperior;
     final sombras = FormaSistema.sombras(barra.sombras);
 
-    Widget interior = Container(
-      padding: padding,
-      color: fondo,
-      child: CustomPaint(
-        foregroundPainter: BordePainter(
-          radio: radio,
-          ancho: completo?.ancho ?? 0,
-          color: completo?.color != null ? FormaSistema.color(completo!.color!) : AppTheme.borderLight,
-          discontinuo: completo?.estilo == EstiloBorde.discontinuo,
-          arriba: barra.esCapsula ? null : superior,
-          tarjeta: null,
-        ),
-        child: hijo,
+    // Solo el FONDO (color, borde, desenfoque) se recorta a la forma de la barra.
+    // Las pestañas y el FAB van encima sin recorte: el FAB elevado (fabLift) sobresale
+    // por arriba como en el tablero, en vez de quedar cortado por la cápsula.
+    Widget fondoBarra = CustomPaint(
+      foregroundPainter: BordePainter(
+        radio: radio,
+        ancho: completo?.ancho ?? 0,
+        color: completo?.color != null ? FormaSistema.color(completo!.color!) : AppTheme.borderLight,
+        discontinuo: completo?.estilo == EstiloBorde.discontinuo,
+        arriba: barra.esCapsula ? null : superior,
+        tarjeta: null,
       ),
+      child: ColoredBox(color: fondo),
     );
     if (barra.blurSigma != null && barra.blurSigma! > 0) {
-      interior = BackdropFilter(
+      fondoBarra = BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: barra.blurSigma!, sigmaY: barra.blurSigma!),
-        child: interior,
+        child: fondoBarra,
       );
     }
-    // Sin radio (barra a todo el ancho) no se recorta: el FAB sobresale por encima de la barra.
-    if (radio == 0 && (barra.blurSigma == null || barra.blurSigma! <= 0)) {
-      return DecoratedBox(
-        decoration: BoxDecoration(boxShadow: sombras),
-        child: interior,
-      );
+    if (radio > 0 || (barra.blurSigma ?? 0) > 0) {
+      fondoBarra = ClipRRect(borderRadius: BorderRadius.circular(radio), child: fondoBarra);
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radio),
-        boxShadow: sombras,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radio),
-        child: interior,
-      ),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radio > 0 ? BorderRadius.circular(radio) : null,
+              boxShadow: sombras,
+            ),
+            child: fondoBarra,
+          ),
+        ),
+        Padding(padding: padding, child: hijo),
+      ],
     );
   }
 
