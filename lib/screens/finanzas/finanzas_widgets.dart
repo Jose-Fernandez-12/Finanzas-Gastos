@@ -122,7 +122,17 @@ class _DeudaPorTarjeta extends StatelessWidget {
                           children: [
                             Container(width: 10, height: 10, decoration: BoxDecoration(color: it.color, borderRadius: BorderRadius.circular(3))),
                             const SizedBox(width: 8),
-                            Expanded(child: Text(it.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario)),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(it.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario),
+                                  Text(formatCOP(it.valor),
+                                      style: AppTheme.monoStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
                             Text('${deuda > 0 ? (it.valor / deuda * 100).round() : 0}%',
                                 style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
