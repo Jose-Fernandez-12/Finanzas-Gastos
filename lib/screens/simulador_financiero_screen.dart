@@ -297,7 +297,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   Widget _buildResultCard() {
     final diff = _scoreSimulado!.score - _scoreActual!.score;
     final isGood = diff >= 0;
-    final color = isGood ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+    final color = isGood ? const Color(0xFF00916C) : const Color(0xFFF0325C);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -339,8 +339,8 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     final diff = simulado - actual;
     final isNeg = diff < 0;
     final color = label == 'Endeudamiento'
-        ? (isNeg ? const Color(0xFF10B981) : const Color(0xFFEF4444))
-        : (isNeg ? const Color(0xFFEF4444) : const Color(0xFF10B981));
+        ? (isNeg ? const Color(0xFF00916C) : const Color(0xFFF0325C))
+        : (isNeg ? const Color(0xFFF0325C) : const Color(0xFF00916C));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

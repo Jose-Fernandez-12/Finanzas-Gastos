@@ -38,10 +38,10 @@ class HealthScore {
 
   /// Color según rango del score.
   static Color scoreColor(int score) {
-    if (score >= 80) return const Color(0xFF10B981); // Verde
-    if (score >= 60) return const Color(0xFFF59E0B); // Ámbar
-    if (score >= 40) return const Color(0xFFEF4444); // Rojo
-    return const Color(0xFFDC2626);                  // Rojo crítico
+    if (score >= 80) return const Color(0xFF00916C); // Verde
+    if (score >= 60) return const Color(0xFFE8A100); // Ámbar
+    if (score >= 40) return const Color(0xFFF0325C); // Rojo
+    return const Color(0xFFC2184A);                  // Rojo crítico
   }
 
   /// Color del sub-score individual.

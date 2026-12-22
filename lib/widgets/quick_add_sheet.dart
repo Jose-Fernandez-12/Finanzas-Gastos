@@ -87,7 +87,7 @@ class QuickAddSheet extends StatelessWidget {
   static const _ingreso = _QuickAction(
     label: 'Registrar Ingreso',
     desc: 'Salario, freelance, otro ingreso',
-    iconColor: Color(0xFF10B981),
+    iconColor: Color(0xFF00916C),
     iconBg: Color(0xFFD1FAE5),
     icon: Icons.trending_up_rounded,
     route: '/ingresos/nuevo',
@@ -96,7 +96,7 @@ class QuickAddSheet extends StatelessWidget {
   static const _gasto = _QuickAction(
     label: 'Registrar Gasto',
     desc: 'Transporte, comida, servicios',
-    iconColor: Color(0xFFEF4444),
+    iconColor: Color(0xFFF0325C),
     iconBg: Color(0xFFFEE2E2),
     icon: Icons.trending_down_rounded,
     route: '/gastos/nuevo',
@@ -105,7 +105,7 @@ class QuickAddSheet extends StatelessWidget {
   static const _compraTDC = _QuickAction(
     label: 'Compra con TDC',
     desc: 'Registrar compra en cuotas',
-    iconColor: Color(0xFF7C3AED),
+    iconColor: Color(0xFFF2630C),
     iconBg: Color(0xFFEDE9FE),
     icon: Icons.credit_card_rounded,
     route: '/tarjetas/nueva-compra',
@@ -114,7 +114,7 @@ class QuickAddSheet extends StatelessWidget {
   static const _suscripcion = _QuickAction(
     label: 'Nueva Suscripción',
     desc: 'Spotify, Netflix, otro servicio',
-    iconColor: Color(0xFFF59E0B),
+    iconColor: Color(0xFFE8A100),
     iconBg: Color(0xFFFEF3C7),
     icon: Icons.subscriptions_rounded,
     route: '/suscripciones/nueva',
@@ -132,7 +132,7 @@ class QuickAddSheet extends StatelessWidget {
   static const _deudor = _QuickAction(
     label: 'Nuevo Deudor',
     desc: 'Registrar cuenta por cobrar',
-    iconColor: Color(0xFF10B981),
+    iconColor: Color(0xFF00916C),
     iconBg: Color(0xFFD1FAE5),
     icon: Icons.person_add_rounded,
     route: '/cuentas-cobrar/nuevo',

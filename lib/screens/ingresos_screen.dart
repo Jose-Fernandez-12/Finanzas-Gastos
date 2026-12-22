@@ -60,7 +60,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
                 MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
               );
             },
-            backgroundColor: const Color(0xFF8B5CF6),
+            backgroundColor: const Color(0xFFFF8A3D),
             child: const Icon(Icons.mail_rounded, color: Colors.white, size: 20),
           ),
           const SizedBox(height: 10),

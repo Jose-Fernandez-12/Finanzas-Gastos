@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 /// calculaba su propio nivel con umbrales y textos distintos ('MEDIO',
 /// 'MODERADO', 'Medio'...), y el color caía a verde para el riesgo medio.
 enum NivelRiesgo {
-  bajo('BAJO', 'Bajo', Color(0xFF10B981)),
-  medio('MEDIO', 'Medio', Color(0xFFF59E0B)),
-  alto('ALTO', 'Alto', Color(0xFFEF4444));
+  bajo('BAJO', 'Bajo', Color(0xFF00916C)),
+  medio('MEDIO', 'Medio', Color(0xFFE8A100)),
+  alto('ALTO', 'Alto', Color(0xFFF0325C));
 
   const NivelRiesgo(this.codigo, this.label, this.color);
 

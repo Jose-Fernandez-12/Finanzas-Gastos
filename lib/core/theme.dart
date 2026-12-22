@@ -1,45 +1,49 @@
+import 'dart:ui' show FontFeature;
+
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'nivel_riesgo.dart';
 
-/// Paleta de colores y tema principal de la app (Gradient Design System — Finanzas)
+/// Paleta de colores y tema principal de la app.
+/// Versión de prueba: paleta «Mandarina y teal» + forma «iOS nativo» (tablero de Open Design).
 class AppTheme {
   // ──────────────────────────────────────────────────────────────
-  // ACENTO PRINCIPAL  (purpura #7C3AED — unico acento de la app)
+  // ACENTO PRINCIPAL  (mandarina #F2630C)
   // ──────────────────────────────────────────────────────────────
-  static const Color primary     = Color(0xFF7C3AED); // Purpura principal
-  static const Color primaryDark = Color(0xFF6D28D9); // Purpura profundo
-  static const Color primaryMid  = Color(0xFF990FFA); // Purpura medio (gradiente)
-  static const Color primaryLight= Color(0xFFA855F7); // Purpura claro (gradiente)
+  static const Color primary     = Color(0xFFF2630C); // Mandarina
+  static const Color primaryDark = Color(0xFFD85405); // Mandarina profundo
+  static const Color primaryMid  = Color(0xFFFF7A22); // Mandarina medio (gradiente)
+  static const Color primaryLight= Color(0xFFFF8A3D); // Mandarina claro (gradiente)
 
   /// Alias para compatibilidad con codigo existente que usaba `accent`
   static const Color accent      = primary;
-  static const Color secondary   = Color(0xFF0D9488); // Teal (uso puntual)
+  static const Color secondary   = Color(0xFF00938D); // Teal (acento de la paleta)
 
   // ──────────────────────────────────────────────────────────────
   // COLORES SEMANTICOS FINANCIEROS
   // ──────────────────────────────────────────────────────────────
-  static const Color colorIngresos    = Color(0xFF10B981); // Green
-  static const Color colorGastos      = Color(0xFFEF4444); // Red
-  static const Color colorDeudas      = Color(0xFFF59E0B); // Amber
-  static const Color colorAhorros     = Color(0xFF3B82F6); // Blue
-  static const Color colorMora        = Color(0xFFEF4444);
-  static const Color colorAlDia       = Color(0xFF10B981);
-  static const Color colorCancelado   = Color(0xFF6B7280);
+  // Salen de la misma familia que la marca: verde teal, coral/frambuesa y dorado.
+  static const Color colorIngresos    = Color(0xFF00916C); // Verde teal
+  static const Color colorGastos      = Color(0xFFF0325C); // Frambuesa
+  static const Color colorDeudas      = Color(0xFFE8A100); // Dorado
+  static const Color colorAhorros     = Color(0xFF00938D); // Teal
+  static const Color colorMora        = Color(0xFFF0325C);
+  static const Color colorAlDia       = Color(0xFF00916C);
+  static const Color colorCancelado   = Color(0xFF7A6C64);
 
   // Semaforo rapido
-  static const Color success = Color(0xFF10B981);
-  static const Color warn    = Color(0xFFF59E0B);
-  static const Color danger  = Color(0xFFEF4444);
+  static const Color success = Color(0xFF00916C);
+  static const Color warn    = Color(0xFFE8A100);
+  static const Color danger  = Color(0xFFF0325C);
 
   // ──────────────────────────────────────────────────────────────
   // ESCALA DE RIESGO CREDITICIO
   // ──────────────────────────────────────────────────────────────
-  static const Color riesgoBajo     = Color(0xFF10B981);
-  static const Color riesgoModerado = Color(0xFFF59E0B);
-  static const Color riesgoAlto     = Color(0xFFEF4444);
-  static const Color riesgoCritico  = Color(0xFFDC2626);
+  static const Color riesgoBajo     = Color(0xFF00916C);
+  static const Color riesgoModerado = Color(0xFFE8A100);
+  static const Color riesgoAlto     = Color(0xFFF0325C);
+  static const Color riesgoCritico  = Color(0xFFC2184A);
 
   // ──────────────────────────────────────────────────────────────
   // FONDOS Y SUPERFICIES  (tinte lila suave)
@@ -49,9 +53,10 @@ class AppTheme {
   // activo, y el árbol completo se reconstruye al cambiar.
   static bool oscuro = false;
 
-  static Color get bgCanvas    => oscuro ? const Color(0xFF120E19) : const Color(0xFFF7F3FF); // Fondo general
-  static Color get bgCard      => oscuro ? const Color(0xFF1C1727) : const Color(0xFFFFFFFF); // Superficie
-  static Color get bgCardWarm  => oscuro ? const Color(0xFF261F35) : const Color(0xFFEFE7FF); // Superficie lila
+  // iOS: gris agrupado de fondo y tarjetas blancas encima
+  static Color get bgCanvas    => oscuro ? const Color(0xFF140E0A) : const Color(0xFFF1EDEA); // Fondo agrupado
+  static Color get bgCard      => oscuro ? const Color(0xFF1F1712) : const Color(0xFFFFFFFF); // Superficie
+  static Color get bgCardWarm  => oscuro ? const Color(0xFF2B211A) : const Color(0xFFEFEBE8); // Superficie 2
   static Color get bgCardLight => bgCardWarm; // Alias de bgCardWarm
   static Color get surfaceColor=> bgCardWarm; // Inputs y hover
 
@@ -61,18 +66,19 @@ class AppTheme {
   // ──────────────────────────────────────────────────────────────
   // BORDES
   // ──────────────────────────────────────────────────────────────
-  static Color get borderLight => oscuro ? const Color(0xFF3A3049) : const Color(0xFFDDD2F2); // Borde general
-  static Color get borderSoft  => oscuro ? const Color(0xFF2C2439) : const Color(0xFFEEE6FB); // Borde suave (cards)
+  static Color get borderLight => oscuro ? const Color(0xFF3A2C23) : const Color(0xFFE0D8D2); // Borde general
+  static Color get borderSoft  => oscuro ? const Color(0xFF2B211A) : const Color(0xFFEAE4DF); // Borde suave (cards)
 
   // ──────────────────────────────────────────────────────────────
   // TEXTO  (contraste ≥ 4.5:1 sobre todos los fondos, en ambos modos)
   // ──────────────────────────────────────────────────────────────
-  static Color get textPrimary   => oscuro ? const Color(0xFFF3EEFB) : const Color(0xFF191225);
-  static Color get textSecondary => oscuro ? const Color(0xFFC9BEDB) : const Color(0xFF443856);
-  static Color get textMuted     => oscuro ? const Color(0xFFA398B6) : const Color(0xFF6B5E7E);
+  static Color get textPrimary   => oscuro ? const Color(0xFFFBF1EA) : const Color(0xFF1F1611);
+  static Color get textSecondary => oscuro ? const Color(0xFFE0CFC3) : const Color(0xFF4A3A32);
+  static Color get textMuted     => oscuro ? const Color(0xFFB09C8F) : const Color(0xFF6B5A50);
 
-  /// Acento para texto/enlaces: el púrpura base tiene poco contraste en oscuro.
-  static Color get primaryTexto  => oscuro ? const Color(0xFFA78BFA) : primary;
+  /// Acento para texto/enlaces: la mandarina base necesita un tono más profundo
+  /// sobre blanco y uno más claro sobre oscuro para pasar contraste 4,5:1.
+  static Color get primaryTexto  => oscuro ? const Color(0xFFFFB183) : const Color(0xFFB44200);
 
   // Color de marca especial
   static const Color brandWhatsapp = Color(0xFF25D366);
@@ -86,9 +92,9 @@ class AppTheme {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color(0xFF7C3AED),
-      Color(0xFF990FFA),
-      Color(0xFFA855F7),
+      Color(0xFFD85405),
+      Color(0xFFF2630C),
+      Color(0xFFFF8A3D),
     ],
     stops: [0.0, 0.5, 1.0],
   );
@@ -98,9 +104,9 @@ class AppTheme {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color(0xFF7C3AED),
-      Color(0xFF990FFA),
-      Color(0xFFC084FC),
+      Color(0xFFD85405),
+      Color(0xFFF2630C),
+      Color(0xFFFFA367),
     ],
     stops: [0.0, 0.6, 1.0],
   );
@@ -143,6 +149,14 @@ class AppTheme {
     return base.copyWith(
       brightness: modoOscuro ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: bgCanvas,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        // iOS: deslizamiento lateral nativo en todas las plataformas
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS:     CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS:   CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux:   CupertinoPageTransitionsBuilder(),
+      }),
       colorScheme: (modoOscuro ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
         primary:   primary,
         secondary: secondary,
@@ -150,7 +164,8 @@ class AppTheme {
         onSurface: textPrimary,
         error:     colorGastos,
       ),
-      textTheme: GoogleFonts.interTextTheme(base.textTheme).apply(
+      // Tipografía del sistema (como iOS): sin fuentes descargadas
+      textTheme: base.textTheme.apply(
         bodyColor:    textPrimary,
         displayColor: textPrimary,
       ),
@@ -159,18 +174,18 @@ class AppTheme {
         elevation:       0,
         centerTitle:     false,
         iconTheme:       IconThemeData(color: textPrimary),
-        titleTextStyle:  GoogleFonts.inter(
+        titleTextStyle:  TextStyle(
           color:      textPrimary,
           fontSize:   20,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          letterSpacing: -0.4,
         ),
       ),
       cardTheme: CardThemeData(
         color:        bgCard,
         elevation:    0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: borderSoft, width: 1),
         ),
       ),
@@ -178,15 +193,15 @@ class AppTheme {
         filled:          true,
         fillColor:       bgCardWarm,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           borderSide:   BorderSide(color: borderLight),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           borderSide:   BorderSide(color: borderSoft),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           borderSide:   const BorderSide(color: primary, width: 2),
         ),
         labelStyle:   TextStyle(color: textSecondary),
@@ -196,21 +211,22 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: Colors.white,
+          foregroundColor: const Color(0xFF2B1000),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
           elevation: 0,
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: Colors.white,
+        foregroundColor: Color(0xFF2B1000),
+        shape: CircleBorder(),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 64,
         backgroundColor: bgCard,
-        indicatorColor: Color(0x197C3AED), // ~10% opacidad del primary
+        indicatorColor: const Color(0x1FF2630C), // ~12% opacidad del primary
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: -0.2),
         ),
@@ -240,11 +256,13 @@ class AppTheme {
     FontWeight? fontWeight,
     double? letterSpacing,
   }) {
-    return GoogleFonts.jetBrainsMono(
+    // iOS: la misma fuente del sistema, con cifras de ancho fijo para alinear montos
+    return TextStyle(
       color:         color ?? textPrimary,
       fontSize:      fontSize ?? 16,
       fontWeight:    fontWeight ?? FontWeight.w600,
-      letterSpacing: letterSpacing ?? -0.5,
+      letterSpacing: letterSpacing ?? -0.4,
+      fontFeatures:  const [FontFeature.tabularFigures()],
     );
   }
 
@@ -309,7 +327,7 @@ class AppTheme {
   /// Etiqueta en mayúsculas sobre una cifra (12). Tamaño mínimo para texto
   /// informativo; evitar 10–11 salvo en la barra de navegación.
   static TextStyle get etiqueta => TextStyle(
-      fontSize: 12, fontWeight: FontWeight.w700, color: textSecondary, letterSpacing: 0.4);
+      fontSize: 12, fontWeight: FontWeight.w600, color: textSecondary, letterSpacing: 0.4);
 
   // ──────────────────────────────────────────────────────────────
   // ESPACIADO
@@ -326,8 +344,8 @@ class AppTheme {
   // ──────────────────────────────────────────────────────────────
   // RADIOS DE BORDE ESTANDAR
   // ──────────────────────────────────────────────────────────────
-  static const double radiusSm  = 12.0;
-  static const double radiusMd  = 20.0;
-  static const double radiusLg  = 32.0;
+  static const double radiusSm  = 10.0;
+  static const double radiusMd  = 14.0;
+  static const double radiusLg  = 22.0;
   static const double radiusPill = 999.0;
 }

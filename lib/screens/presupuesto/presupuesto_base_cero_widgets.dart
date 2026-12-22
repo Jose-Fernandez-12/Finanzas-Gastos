@@ -126,7 +126,7 @@ class _SobreCard extends StatelessWidget {
                     value: sobre.porcentajeUsado,
                     backgroundColor: AppTheme.bgCardWarm,
                     valueColor: AlwaysStoppedAnimation(
-                      sobre.porcentajeUsado > 0.9 ? const Color(0xFFEF4444) : color,
+                      sobre.porcentajeUsado > 0.9 ? const Color(0xFFF0325C) : color,
                     ),
                     minHeight: 6,
                   ),
@@ -144,7 +144,7 @@ class _SobreCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: sobre.disponible < 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                        color: sobre.disponible < 0 ? const Color(0xFFF0325C) : const Color(0xFF00916C),
                       ),
                     ),
                   ],

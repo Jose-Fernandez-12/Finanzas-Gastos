@@ -454,7 +454,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                 ),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: interesAhorrado > 0 ? const Color(0xFF10B981).withAlpha(100) : AppTheme.borderLight,
+                  color: interesAhorrado > 0 ? const Color(0xFF00916C).withAlpha(100) : AppTheme.borderLight,
                 ),
               ),
               child: Column(

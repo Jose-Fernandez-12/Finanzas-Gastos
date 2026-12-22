@@ -57,14 +57,14 @@ class _HealthScoreCardState extends State<HealthScoreCard> with SingleTickerProv
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+          colors: [Color(0xFFFF8A3D), Color(0xFFD85405)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6D28D9).withAlpha(60),
+            color: const Color(0xFFD85405).withAlpha(60),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -204,7 +204,7 @@ class _HealthScoreCardState extends State<HealthScoreCard> with SingleTickerProv
                     Expanded(
                       child: Column(
                         children: [
-                          _buildGridItem('Equilibrio', hs.equilibrioScore, const Color(0xFF10B981), () => widget.onFactorTap?.call('Equilibrio', hs.equilibrioScore)),
+                          _buildGridItem('Equilibrio', hs.equilibrioScore, const Color(0xFF00916C), () => widget.onFactorTap?.call('Equilibrio', hs.equilibrioScore)),
                           const SizedBox(height: 12),
                           _buildGridItem('Liquidez', hs.liquidezScore, const Color(0xFF3B82F6), () => widget.onFactorTap?.call('Liquidez', hs.liquidezScore)),
                         ],

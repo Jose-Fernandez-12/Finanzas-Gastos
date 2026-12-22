@@ -130,18 +130,18 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     final isNeg = sinAsignar < -1;
     final isPerfect = sinAsignar.abs() < 1;
     final headerColor = isPerfect
-        ? const Color(0xFF10B981)
-        : (isNeg ? const Color(0xFFEF4444) : const Color(0xFFF59E0B));
+        ? const Color(0xFF00916C)
+        : (isNeg ? const Color(0xFFF0325C) : const Color(0xFFE8A100));
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isPerfect
-              ? [const Color(0xFF10B981), const Color(0xFF059669)]
+              ? [const Color(0xFF00916C), const Color(0xFF007A5A)]
               : (isNeg
-                  ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
-                  : [const Color(0xFFF59E0B), const Color(0xFFD97706)]),
+                  ? [const Color(0xFFF0325C), const Color(0xFFC2184A)]
+                  : [const Color(0xFFE8A100), const Color(0xFFD97706)]),
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -347,7 +347,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF0325C)),
             onPressed: () async {
               await SobresRepository.eliminar(sobre.id!);
               ref.refrescarDatos();
