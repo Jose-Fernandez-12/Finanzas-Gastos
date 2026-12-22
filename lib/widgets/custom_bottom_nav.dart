@@ -183,7 +183,11 @@ class CustomBottomNav extends StatelessWidget {
               Transform.translate(
                 offset: Offset(0, AppTheme.fabLift),
                 child: DecoratedBox(
+                  // La sombra (y su spread, p. ej. el anillo de `b`) sigue la forma del FAB;
+                  // sin forma se pintaría como rectángulo.
                   decoration: BoxDecoration(
+                    shape: AppTheme.fabRadius == null ? BoxShape.circle : BoxShape.rectangle,
+                    borderRadius: AppTheme.fabRadius == null ? null : BorderRadius.circular(AppTheme.fabRadius!),
                     boxShadow: FormaSistema.sombras(FormaSistema.sombraFab),
                   ),
                   child: Container(
