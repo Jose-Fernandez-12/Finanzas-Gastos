@@ -1,9 +1,9 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'design_tokens_datos.dart' as datos;
 import 'design_tokens_modelo.dart';
+import '../widgets/transicion_pagina.dart';
 import 'nivel_riesgo.dart';
 
 /// Paleta de colores y tema principal de la app.
@@ -315,12 +315,13 @@ class AppTheme {
       brightness: modoOscuro ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: bgCanvas,
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        // iOS: deslizamiento lateral nativo en todas las plataformas
-        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.iOS:     CupertinoPageTransitionsBuilder(),
-        TargetPlatform.macOS:   CupertinoPageTransitionsBuilder(),
-        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-        TargetPlatform.linux:   CupertinoPageTransitionsBuilder(),
+        // iOS: deslizamiento lateral nativo en todas las plataformas, con la
+        // página nueva opaca (si no, se cruzaba con la de atrás).
+        TargetPlatform.android: TransicionPaginaOpaca(),
+        TargetPlatform.iOS:     TransicionPaginaOpaca(),
+        TargetPlatform.macOS:   TransicionPaginaOpaca(),
+        TargetPlatform.windows: TransicionPaginaOpaca(),
+        TargetPlatform.linux:   TransicionPaginaOpaca(),
       }),
       colorScheme: (modoOscuro ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
         primary:   primary,
