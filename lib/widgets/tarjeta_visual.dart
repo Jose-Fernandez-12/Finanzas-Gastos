@@ -78,9 +78,10 @@ class TarjetaVisual extends StatelessWidget {
         radio: AppTheme.radiusCc,
         bordeAncho: 1,
         bordeColor: _blanco.withAlpha(38),
-        // Sombra del sistema (`--cc-shadow`, p. ej. la sombra dura de `e`); sin ella, la de la app.
-        sombrasBase: FormaSistema.sombraCc.isNotEmpty
-            ? FormaSistema.sombras(FormaSistema.sombraCc, tarjeta: color)
+        // Sombra del sistema (`--cc-shadow`): sombra dura en `e`, ninguna (`[]`) en `f`/`a`/`b`/`d`…;
+        // si el sistema no la define (`null`), la sombra de la app.
+        sombrasBase: FormaSistema.sombraCc != null
+            ? FormaSistema.sombras(FormaSistema.sombraCc!, tarjeta: color)
             : [
                 BoxShadow(color: sombra.withAlpha(110), blurRadius: 18, offset: const Offset(0, 10)),
                 BoxShadow(color: sombra.withAlpha(50), blurRadius: 4, offset: const Offset(0, 2)),

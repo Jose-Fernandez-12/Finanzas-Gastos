@@ -97,7 +97,8 @@ class FormaSistema {
   static List<SombraSpec> get sombraCard => activa?.sombraCard ?? const [];
 
   /// Sombra de tarjeta de crédito (`--cc-shadow`).
-  static List<SombraSpec> get sombraCc => activa?.sombraCc ?? const [];
+  /// `null` si el sistema activo no define `--cc-shadow` (la tarjeta usa la sombra de la app).
+  static List<SombraSpec>? get sombraCc => activa?.sombraCc;
 
   /// Sombra del FAB (`--fab-shadow`).
   static List<SombraSpec> get sombraFab => activa?.sombraFab ?? const [];
