@@ -92,6 +92,9 @@ class AppTheme {
   static Color get warnSoft   => oscuro ? const Color(0x2EFFC24D) : const Color(0xFFFDEED4);
   static Color get borderStrong => oscuro ? const Color(0xFF554134) : const Color(0xFFCBC0B8);
 
+  /// Texto e icono sobre el acento mandarina (contraste ≥ 4,5:1; el blanco no pasa).
+  static const Color onPrimary = Color(0xFF2B1000);
+
   /// Segmentos del reparto del ingreso (hero de Inicio).
   static Color get segGastos => oscuro ? const Color(0xFFFF7A96) : const Color(0xFFFF7A5C);
   static Color get segCuotas => oscuro ? const Color(0xFFFFC24D) : const Color(0xFFFFC24D);

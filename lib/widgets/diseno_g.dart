@@ -17,12 +17,22 @@ class GCabecera extends StatelessWidget {
   final String titulo;
   final Widget? accion;
 
-  const GCabecera({super.key, this.eyebrow, required this.titulo, this.accion});
+  /// Por defecto aporta 16 de margen lateral. Dentro de un ListView que ya
+  /// tiene padding lateral, pásale `EdgeInsets.only(top: 8, bottom: 12)`.
+  final EdgeInsetsGeometry padding;
+
+  const GCabecera({
+    super.key,
+    this.eyebrow,
+    required this.titulo,
+    this.accion,
+    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 12),
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: padding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -72,8 +82,9 @@ class GCabeceraSecundaria extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sin margen lateral propio: las pantallas la aportan con su ListView (16).
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
       child: Row(
         children: [
           GIconoBoton(icono: Icons.arrow_back_ios_new_rounded, onTap: onVolver, tooltip: tooltipVolver),

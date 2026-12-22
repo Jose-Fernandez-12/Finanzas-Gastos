@@ -335,6 +335,12 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
     );
   }
 
+  /// Últimos cuatro dígitos del nombre de la tarjeta, si los trae (p. ej. «RappiCard Visa 9207»).
+  static String? _ultimosCuatro(String nombre) {
+    final m = RegExp(r'(\d{4})\s*$').firstMatch(nombre.trim());
+    return m?.group(1);
+  }
+
   /// Tarjeta de crédito del carrusel: color de marca de la tarjeta.
   Widget _tarjetaCredito(BuildContext context, TarjetaCredito t, VoidCallback alVolver) {
     return TarjetaVisual(
@@ -344,7 +350,9 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
       icono: Icons.credit_card_rounded,
       cifraEtiqueta: 'Disponible',
       cifra: formatCOP(t.cupoDisponible),
-      pie: 'Corte día ${t.fechaCorte}',
+      pie: _ultimosCuatro(t.nombreTarjeta) != null
+          ? '•••• ${_ultimosCuatro(t.nombreTarjeta)}'
+          : 'Corte día ${t.fechaCorte}',
       pieDerecha: 'Pago día ${t.fechaPago}',
       onTap: () => Navigator.push(
         context,
@@ -355,17 +363,8 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
 
   /// Cuenta de débito, billetera o efectivo del carrusel.
   Widget _cuenta(BuildContext context, Map<String, dynamic> c, VoidCallback alVolver) {
-    final tipo = (c['tipo'] as String?) ?? 'debito';
-    final saldo = (c['saldo'] as num).toDouble();
-    return TarjetaVisual(
-      color: hexToColor((c['color'] as String?) ?? '#1D4ED8'),
-      nombre: '${c['nombre']}',
-      etiqueta: tiposCuenta[tipo] ?? 'Débito',
-      icono: iconoCuenta(tipo),
-      cifraEtiqueta: 'Saldo disponible',
-      cifra: formatCOP(saldo),
-      negativa: saldo < 0,
-      pie: 'Cuenta propia',
+    return CuentaCard(
+      cuenta: c,
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: c)),

@@ -84,7 +84,8 @@ class CustomBottomNav extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
-                  color: isActive ? AppTheme.primary : AppTheme.textMuted,
+                  // Texto: mandarina profunda para pasar 4,5:1 sobre blanco.
+                  color: isActive ? AppTheme.primaryTexto : AppTheme.textMuted,
                 ),
               ),
             ],
@@ -118,7 +119,7 @@ class CustomBottomNav extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: AppTheme.fabShadow,
                 ),
-                child: const Icon(Icons.add_rounded, color: Colors.white, size: 26),
+                child: const Icon(Icons.add_rounded, color: Color(0xFF2B1000), size: 26),
               ),
             ),
             Transform.translate(
@@ -129,7 +130,7 @@ class CustomBottomNav extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
-                  color: AppTheme.primary,
+                  color: AppTheme.primaryTexto,
                 ),
               ),
             ),

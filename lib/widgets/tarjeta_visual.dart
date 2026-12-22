@@ -20,6 +20,10 @@ class TarjetaVisual extends StatelessWidget {
   final double? ancho;
   final VoidCallback? onTap;
 
+  /// Degradado propio de la marca (de claro a oscuro). Si se omite, se deriva
+  /// de [color]. Con degradado propio el texto es blanco y hay un velo inferior.
+  final List<Color>? gradiente;
+
   const TarjetaVisual({
     super.key,
     required this.color,
@@ -33,6 +37,7 @@ class TarjetaVisual extends StatelessWidget {
     this.pieDerecha,
     this.ancho,
     this.onTap,
+    this.gradiente,
   });
 
   static const _blanco = Colors.white;
@@ -45,10 +50,14 @@ class TarjetaVisual extends StatelessWidget {
     final sombra = Color.lerp(color, Colors.black, 0.45)!;
 
     // Texto oscuro sobre marcas claras; blanco sobre las demás.
-    // Punto de cruce: por encima de ~0.2 el texto oscuro tiene más contraste que el blanco.
-    final fondoClaro = color.computeLuminance() > 0.2;
+    // Con degradado de marca (oscuro) el texto es blanco. Sin él, punto de
+    // cruce: por encima de ~0.2 el texto oscuro tiene más contraste.
+    final conMarca = gradiente != null;
+    final fondoClaro = !conMarca && color.computeLuminance() > 0.2;
     final fg = fondoClaro ? _tinta : _blanco;
     final tono = fondoClaro ? _tinta : _blanco;
+    final colores = conMarca ? gradiente! : [claro, color, oscuro];
+    final paradas = conMarca ? const [0.0, 1.0] : const [0.0, 0.55, 1.0];
 
     final contenido = AspectRatio(
       aspectRatio: 1.586,
@@ -58,8 +67,8 @@ class TarjetaVisual extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [claro, color, oscuro],
-            stops: const [0.0, 0.55, 1.0],
+            colors: colores,
+            stops: paradas,
           ),
           border: Border.all(color: _blanco.withAlpha(38)),
           boxShadow: [
@@ -112,9 +121,10 @@ class TarjetaVisual extends StatelessWidget {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        (fondoClaro ? Colors.white : Colors.black).withAlpha(fondoClaro ? 40 : 56),
+                        (fondoClaro ? Colors.white : Colors.black).withAlpha(
+                          conMarca ? 107 : (fondoClaro ? 40 : 56)),
                       ],
-                      stops: const [0.5, 1.0],
+                      stops: [conMarca ? 0.3 : 0.5, 1.0],
                     ),
                   ),
                 ),
@@ -208,7 +218,8 @@ class TarjetaVisual extends StatelessWidget {
                               color: fg.withAlpha(235),
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              letterSpacing: 1.2,
+                              // Solo el número enmascarado va espaciado; el texto normal no.
+                              letterSpacing: pie.startsWith('•') ? 1.2 : 0,
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),

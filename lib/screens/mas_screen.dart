@@ -15,6 +15,7 @@ import '../providers/suscripciones_provider.dart';
 import '../widgets/diseno_g.dart';
 import 'ahorros_screen.dart';
 import 'analytics_screen.dart';
+import 'cuentas_screen.dart';
 import 'cuentas_cobrar_screen.dart';
 import 'gastos_mes_screen.dart';
 import 'gastos_screen.dart';
@@ -31,9 +32,7 @@ import 'trofeos_screen.dart';
 /// Más · sistema G (tablero Open Design): cuatro secciones de filas que llevan
 /// a cada herramienta de la app.
 class MasScreen extends ConsumerStatefulWidget {
-  /// Cambia de pestaña en la barra inferior (0 Inicio, 2 Finanzas, …).
-  final Function(int)? onNavigate;
-  const MasScreen({super.key, this.onNavigate});
+  const MasScreen({super.key});
 
   @override
   ConsumerState<MasScreen> createState() => _MasScreenState();
@@ -68,7 +67,7 @@ class _MasScreenState extends ConsumerState<MasScreen> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 32),
           children: [
-            GCabecera(titulo: 'Más'),
+            GCabecera(titulo: 'Más', padding: EdgeInsets.only(top: 8, bottom: 12)),
 
             // ── Dinero ──────────────────────────────────────────
             FutureBuilder<List<Map<String, dynamic>>>(
@@ -83,7 +82,7 @@ class _MasScreenState extends ConsumerState<MasScreen> {
                       icono: Icons.account_balance_wallet_rounded,
                       titulo: 'Cuentas',
                       meta: '${formatCOP(total)} en ${lista.length} ${lista.length == 1 ? 'cuenta' : 'cuentas'}',
-                      onTap: () => widget.onNavigate?.call(2),
+                      onTap: () => _abrir(const CuentasScreen()),
                     ),
                     _Fila(
                       icono: Icons.trending_up_rounded,

@@ -247,6 +247,7 @@ class _Cabecera extends StatelessWidget {
     final fecha = '${_dias[ahora.weekday - 1]}, ${ahora.day} de ${_meses[ahora.month - 1]}';
 
     return GCabecera(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
       eyebrow: fecha[0].toUpperCase() + fecha.substring(1),
       titulo: saludo,
       accion: GIconoBoton(icono: Icons.refresh_rounded, onTap: onRefresh, tooltip: 'Actualizar datos'),
