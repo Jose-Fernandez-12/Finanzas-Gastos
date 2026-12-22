@@ -293,7 +293,7 @@ class _Hero extends StatelessWidget {
           child: Text(
             '${negativo ? '−' : ''}${formatCOP(liquidez.abs())}',
             style: AppTheme.monoStyle(
-              color: negativo ? AppTheme.negColor : AppTheme.heroFg,
+              color: negativo ? AppTheme.negColor : AppTheme.heroNum,
               fontSize: 36,
               fontWeight: FontWeight.w700,
             ),
