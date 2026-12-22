@@ -68,7 +68,7 @@ class ReporteDetalladoView extends ConsumerWidget {
                           child: Text(
                             formatCOP(liquidez),
                             style: AppTheme.monoStyle(
-                              color: liquidez < 0 ? AppTheme.negColor : AppTheme.textPrimary,
+                              color: liquidez < 0 ? AppTheme.negColor : AppTheme.heroFg,
                               fontSize: 34,
                               fontWeight: FontWeight.w700,
                             ),

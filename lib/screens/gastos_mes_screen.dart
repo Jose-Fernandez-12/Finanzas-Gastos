@@ -69,13 +69,13 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         '−${formatCOP(total)}',
-                        style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
+                        style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 34, fontWeight: FontWeight.w700),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${data.values.fold(0, (a, l) => a + l.length)} movimientos en ${data.length} grupos',
-                      style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                      style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
                     ),
                   ],
                 ),

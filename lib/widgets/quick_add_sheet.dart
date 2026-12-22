@@ -31,7 +31,7 @@ class QuickAddSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       padding: EdgeInsets.only(
         left: 20,
@@ -150,9 +150,9 @@ class _ActionTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           onTap: () {
             Navigator.pop(context);
             Navigator.pushNamed(context, action.route);
@@ -161,7 +161,7 @@ class _ActionTile extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               border: Border.all(color: AppTheme.borderSoft),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Row(
               children: [
@@ -170,7 +170,7 @@ class _ActionTile extends StatelessWidget {
                   height: 40,
                   decoration: BoxDecoration(
                     color: action.iconBg,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
                   child: Icon(action.icon, color: action.iconColor, size: 20),
                 ),

@@ -33,8 +33,8 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       builder: (_) => _FormSuscripcion(
         existente: suscripcion,
@@ -111,13 +111,13 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             formatCOP(totalMes),
-                            style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
+                            style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 34, fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '${formatCOP(totalAnual)} al año · ${activas.length} ${activas.length == 1 ? 'activa' : 'activas'}',
-                          style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                          style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
                         ),
                       ],
                     ),

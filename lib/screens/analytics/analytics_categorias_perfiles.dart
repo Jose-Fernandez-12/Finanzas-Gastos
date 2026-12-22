@@ -8,7 +8,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     if (_gastosDelMes.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.borderLight)),
+        decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(AppTheme.radiusCc), border: Border.all(color: AppTheme.borderLight)),
         child: Center(child: Text('Sin gastos registrados para analizar este mes.', style: TextStyle(color: AppTheme.textSecondary))),
       );
     }
@@ -39,7 +39,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
@@ -92,7 +92,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
   Widget _buildBadge(String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
       child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
     );
   }
@@ -107,7 +107,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModal) {
@@ -155,7 +155,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                             margin: const EdgeInsets.only(bottom: 8),
                             decoration: BoxDecoration(
                               color: isActive ? AppTheme.primary.withAlpha(10) : AppTheme.bgCanvas,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                               border: Border.all(color: isActive ? AppTheme.primary.withAlpha(80) : AppTheme.borderLight, width: isActive ? 1.5 : 1),
                             ),
                             child: ListTile(
@@ -200,7 +200,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (context) {
         return Consumer(
           builder: (context, ref, _) {
@@ -245,7 +245,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                           return Container(
                             decoration: BoxDecoration(
                               color: isActivo ? AppTheme.primary.withAlpha(12) : AppTheme.bgCanvas,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                               border: Border.all(color: isActivo ? AppTheme.primary : AppTheme.borderLight, width: isActivo ? 1.5 : 1),
                             ),
                             child: ListTile(
@@ -259,7 +259,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                                   style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
                               trailing: PopupMenuButton<String>(
                                 icon: Icon(Icons.more_vert_rounded, color: AppTheme.textMuted, size: 20),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
                                 color: AppTheme.bgCard,
                                 onSelected: (action) async {
                                   final notifier = ref.read(analyticsProfileProvider.notifier);
@@ -312,7 +312,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
         title: Text('Nuevo Perfil', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
         content: TextField(
           controller: controller,
@@ -342,7 +342,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
         title: Text('Renombrar Perfil', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
         content: TextField(
           controller: controller,

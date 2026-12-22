@@ -83,7 +83,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             '−${formatCOP(total)}',
-                            style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
+                            style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 34, fontWeight: FontWeight.w700),
                           ),
                         ),
                         if (total > 0) ...[
@@ -180,7 +180,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
       context:            context,
       isScrollControlled: true,
       backgroundColor:    AppTheme.bgCard,
-      shape:              const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder:            (_) => FormGasto(
         gastoExistente: gasto,
         onSave: (monto) {

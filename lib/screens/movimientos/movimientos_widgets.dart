@@ -95,7 +95,7 @@ class _TransactionRow extends ConsumerWidget {
             context: context,
             isScrollControlled: true,
             backgroundColor: AppTheme.bgCard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
             builder: (_) => FormIngreso(
               ingreso: tx.ingreso,
               onSave: (_) => ref.refrescarDatos(),
@@ -106,7 +106,7 @@ class _TransactionRow extends ConsumerWidget {
             context: context,
             isScrollControlled: true,
             backgroundColor: AppTheme.bgCard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
             builder: (_) => FormGasto(
               gastoExistente: tx.gasto,
               onSave: (_) => ref.refrescarDatos(),

@@ -141,7 +141,7 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight, width: 1),
         boxShadow: [
           BoxShadow(
@@ -270,7 +270,7 @@ class _RiesgoBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color:        color.withAlpha(25),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -307,7 +307,7 @@ class CuotaRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color:        AppTheme.surfaceColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border:       Border.all(
             color: estado == 'MORA' ? AppTheme.colorMora.withAlpha(80) : AppTheme.borderLight,
           ),
@@ -318,7 +318,7 @@ class CuotaRow extends StatelessWidget {
             width: 32, height: 32,
             decoration: BoxDecoration(
               color:        color.withAlpha(20),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             ),
             child: Center(
               child: Text(
@@ -359,7 +359,7 @@ class CuotaRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: AppTheme.primary,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     child: Text('Pagar', style: TextStyle(color: AppTheme.onPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
                   ),
@@ -391,7 +391,7 @@ class ProgresoAhorroBar extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [
           BoxShadow(
@@ -410,7 +410,7 @@ class ProgresoAhorroBar extends StatelessWidget {
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: Icon(Icons.savings_rounded, color: color, size: 18),
               ),

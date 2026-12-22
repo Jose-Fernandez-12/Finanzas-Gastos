@@ -77,7 +77,7 @@ class TrofeosScreen extends ConsumerWidget {
                             alignment: Alignment.centerLeft,
                             child: Text(
                               '${completados.length} de ${logros.length}',
-                              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 30, fontWeight: FontWeight.w700),
+                              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 30, fontWeight: FontWeight.w700),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -85,7 +85,7 @@ class TrofeosScreen extends ConsumerWidget {
                             completados.length == logros.length && logros.isNotEmpty
                                 ? '¡Has completado todas las misiones!'
                                 : 'Sigue avanzando para desbloquear más logros.',
-                            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                            style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
                           ),
                         ],
                       ),

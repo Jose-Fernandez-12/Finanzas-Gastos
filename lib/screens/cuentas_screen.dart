@@ -197,14 +197,14 @@ class _CuentasScreenState extends State<CuentasScreen> {
                         child: Text(
                           formatCOP(total),
                           style: AppTheme.monoStyle(
-                            color: total < 0 ? AppTheme.negColor : AppTheme.textPrimary,
+                            color: total < 0 ? AppTheme.negColor : AppTheme.heroFg,
                             fontSize: 34,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text('Débito, billetera y efectivo', style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
+                      Text('Débito, billetera y efectivo', style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
                     ],
                   ),
                 ),

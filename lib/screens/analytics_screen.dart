@@ -146,7 +146,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       onSelected: (id) {
         ref.read(analyticsProfileProvider.notifier).seleccionarPerfil(id);
       },
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
       color: AppTheme.bgCard,
       itemBuilder: (context) => [
         ...profileState.perfiles.map((p) => PopupMenuItem<String>(
@@ -167,7 +167,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               if (p.esPorDefecto)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: AppTheme.secondary.withAlpha(30), borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(color: AppTheme.secondary.withAlpha(30), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                   child: Text('default', style: TextStyle(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
             ],
@@ -191,7 +191,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: AppTheme.primary.withAlpha(15),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(color: AppTheme.primary.withAlpha(60)),
         ),
         child: Row(
@@ -406,7 +406,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
@@ -475,7 +475,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (context) {
         return Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
@@ -521,12 +521,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       alignment: Alignment.centerLeft,
       child: InkWell(
         onTap: _showMonthPicker,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Row(
@@ -553,7 +553,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: alerta ? AppTheme.colorDeudas.withAlpha(20) : AppTheme.secondary.withAlpha(20),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: alerta ? AppTheme.colorDeudas : AppTheme.secondary, width: 1.2),
       ),
       child: Row(
@@ -580,7 +580,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
@@ -641,7 +641,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget _buildEmptySimulador() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.borderLight)),
+      decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(AppTheme.radiusCc), border: Border.all(color: AppTheme.borderLight)),
       child: Row(
         children: [
           Icon(Icons.check_circle_outline_rounded, color: AppTheme.secondary, size: 24),
@@ -656,14 +656,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget _buildSimuladorTab(String label, bool active, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? AppTheme.primary.withAlpha(25) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(color: active ? AppTheme.primary : AppTheme.borderLight, width: active ? 1.5 : 1),
         ),
         child: Text(label, textAlign: TextAlign.center,
@@ -676,13 +676,13 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final active = _abonoSimulador == val;
     return InkWell(
       onTap: () => setState(() => _abonoSimulador = val),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: active ? AppTheme.primary : AppTheme.bgCanvas,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(color: active ? AppTheme.primary : AppTheme.borderLight),
         ),
         child: Text(label, style: TextStyle(color: active ? AppTheme.onPrimary : AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
@@ -693,7 +693,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget _buildSimuladorResultado({required String titulo, required String subtitulo, required String destacado, required String razon, required Color color}) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withAlpha(60))),
+      decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(AppTheme.radiusCc), border: Border.all(color: color.withAlpha(60))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -703,7 +703,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: color.withAlpha(25), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: color.withAlpha(25), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
             child: Text(destacado, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
           ),
           const SizedBox(height: 8),
@@ -722,7 +722,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radiusCc),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Column(
@@ -781,7 +781,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),

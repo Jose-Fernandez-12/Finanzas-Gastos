@@ -98,7 +98,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -145,7 +145,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
       padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).viewInsets.bottom + 24),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -172,7 +172,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: AppTheme.colorIngresos.withAlpha(25),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
                   child: Icon(Icons.flash_on_rounded, color: AppTheme.colorIngresos, size: 24),
                 ),
@@ -205,7 +205,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceColor,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Row(
@@ -241,7 +241,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: AppTheme.primary.withAlpha(25),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     child: Text(
                       '$maxCuotas pendientes',
@@ -258,7 +258,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceColor,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Row(
@@ -266,12 +266,12 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   Expanded(
                     child: InkWell(
                       onTap: () => setState(() => _modoMontoLibre = false),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: !_modoMontoLibre ? AppTheme.primary : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         ),
                         child: Center(
                           child: Text(
@@ -289,12 +289,12 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   Expanded(
                     child: InkWell(
                       onTap: () => setState(() => _modoMontoLibre = true),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: _modoMontoLibre ? AppTheme.primary : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         ),
                         child: Center(
                           child: Text(
@@ -336,7 +336,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceColor,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                   border: Border.all(color: AppTheme.borderLight),
                 ),
                 child: Row(
@@ -419,9 +419,9 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   filled: true,
                   fillColor: AppTheme.surfaceColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppTheme.borderLight)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppTheme.borderLight)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc), borderSide: BorderSide(color: AppTheme.borderLight)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc), borderSide: BorderSide(color: AppTheme.borderLight)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
                 ),
               ),
               const SizedBox(height: 10),
@@ -452,7 +452,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                 border: Border.all(
                   color: interesAhorrado > 0 ? AppTheme.posColor.withAlpha(100) : AppTheme.borderLight,
                 ),
@@ -527,7 +527,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceColor.withAlpha(120),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               ),
               child: Row(
                 children: [
@@ -560,8 +560,8 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       fillColor: AppTheme.surfaceColor,
                       filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.borderLight)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.borderLight)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.borderLight)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.borderLight)),
                     ),
                     items: [
                       const DropdownMenuItem<int?>(
@@ -584,7 +584,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
                   elevation: 0,
                 ),
                 onPressed: _processing ? null : () => _confirmarAnticipo(capitalPagar, interesAhorrado),
@@ -615,12 +615,12 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: isSelected ? AppTheme.primary : AppTheme.surfaceColor,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: Border.all(color: isSelected ? AppTheme.primary : AppTheme.borderLight),
           ),
           child: Center(

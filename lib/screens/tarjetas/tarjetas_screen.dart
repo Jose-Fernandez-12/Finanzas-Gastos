@@ -58,7 +58,7 @@ class TarjetasScreen extends ConsumerWidget {
                           foregroundColor: Colors.white,
                           elevation: 2,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -193,7 +193,7 @@ class TarjetasScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Center(
@@ -242,7 +242,7 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -274,7 +274,7 @@ class TarjetasScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (_) => FormTarjeta(onSave: () {
         ref.refrescarDatos();
       }),
@@ -286,7 +286,7 @@ class TarjetasScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (_) => FormCompra(
         tarjetaId: tarjeta.id,
         compra: compra,
@@ -329,7 +329,7 @@ class _TarjetaCarouselCard extends StatelessWidget {
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [color, color.withAlpha(210)],
           ),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSheet),
           boxShadow: [
             BoxShadow(color: color.withAlpha(70), blurRadius: 20, offset: const Offset(0, 10)),
           ],
@@ -388,12 +388,12 @@ class _TarjetaCarouselCard extends StatelessWidget {
                     ),
                     InkWell(
                       onTap: onAdelantarPago,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: Colors.white.withAlpha(40),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           border: Border.all(color: Colors.white.withAlpha(80)),
                         ),
                         child: const Row(
@@ -472,7 +472,7 @@ class _CuotaActivaCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCc),
           border: Border.all(color: AppTheme.borderLight),
           boxShadow: [
             BoxShadow(color: AppTheme.sombra(6), blurRadius: 6, offset: const Offset(0, 2)),

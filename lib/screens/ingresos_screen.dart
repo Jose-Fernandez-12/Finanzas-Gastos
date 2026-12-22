@@ -143,7 +143,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
       context:            context,
       isScrollControlled: true,
       backgroundColor:    AppTheme.bgCard,
-      shape:              const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder:            (_) => FormIngreso(
         ingreso: ingreso,
         onSave: (monto) {
@@ -309,7 +309,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                           foregroundColor: AppTheme.negColor,
                           side: BorderSide(color: AppTheme.negColor),
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                         ),
                         child: const Text('Eliminar'),
                       ),
@@ -323,7 +323,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.colorIngresos,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                       ),
                       child: _saving
                           ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))

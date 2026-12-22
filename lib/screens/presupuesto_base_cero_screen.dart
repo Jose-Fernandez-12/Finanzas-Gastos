@@ -170,14 +170,14 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
             child: Text(
               '${sinAsignar < 0 ? '−' : ''}${formatCOP(sinAsignar.abs())}',
               style: AppTheme.monoStyle(
-                color: sinAsignar < 0 ? AppTheme.negColor : AppTheme.textPrimary,
+                color: sinAsignar < 0 ? AppTheme.negColor : AppTheme.heroFg,
                 fontSize: 34,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
           const SizedBox(height: 4),
-          Text(sub, style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
+          Text(sub, style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
           const SizedBox(height: 14),
           GBarra(
             valor: ingresos > 0 ? (asignado / ingresos).clamp(0.0, 1.0) : 0.0,
@@ -349,8 +349,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
           borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
+            topLeft: Radius.circular(AppTheme.radiusSheet),
+            topRight: Radius.circular(AppTheme.radiusSheet),
           ),
         ),
         child: Column(
@@ -374,7 +374,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: _parseColor(sobre.color).withAlpha(30),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   ),
                   child: Icon(Icons.add_shopping_cart_rounded, color: _parseColor(sobre.color), size: 20),
                 ),
@@ -398,8 +398,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                 prefixText: '\$ ',
                 filled: true,
                 fillColor: AppTheme.bgCanvas,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
               ),
             ),
             const SizedBox(height: 12),
@@ -410,8 +410,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                 labelText: 'Concepto (Ej: Mercado, Gasolina)',
                 filled: true,
                 fillColor: AppTheme.bgCanvas,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
               ),
             ),
             const SizedBox(height: 24),
@@ -422,7 +422,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _parseColor(sobre.color),
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                 ),
                 onPressed: () async {
                   final monto = double.tryParse(montoCtrl.text) ?? 0;
@@ -446,7 +446,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg))),
       builder: (ctx) => _HistorialSobreSheet(
         sobre: sobre,
         onUpdate: () => ref.refrescarDatos(),

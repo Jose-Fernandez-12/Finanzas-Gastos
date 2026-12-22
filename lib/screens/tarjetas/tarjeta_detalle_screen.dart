@@ -85,7 +85,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (_) => FormTarjeta(
         tarjeta: t.toMap(),
         onSave: () {
@@ -222,7 +222,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder: (_) => FormCompra(
         tarjetaId: _tarjeta.id,
         compra: compra,
@@ -479,7 +479,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                               backgroundColor: AppTheme.primary,
                               foregroundColor: AppTheme.onPrimary,
                               minimumSize: const Size(44, 44),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                             ),
                             onPressed: () => _abrirModalAnticipar(context),
                             child: const Text('Anticipar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),

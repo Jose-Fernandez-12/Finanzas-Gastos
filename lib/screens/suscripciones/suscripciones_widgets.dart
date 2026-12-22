@@ -192,7 +192,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                         height: 40,
                         decoration: BoxDecoration(
                           color: _hexToColor(Suscripcion.colorParaServicio(_nombreCtrl.text)),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         ),
                         child: Center(
                           child: Text(
@@ -251,7 +251,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: AppTheme.surfaceColor,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                             border: Border.all(color: AppTheme.borderLight),
                           ),
                           child: Row(
@@ -272,7 +272,7 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                                 height: 32,
                                 decoration: BoxDecoration(
                                   color: AppTheme.primary,
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                                 ),
                                 child: Center(
                                   child: Text(

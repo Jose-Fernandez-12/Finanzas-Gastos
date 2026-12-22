@@ -236,7 +236,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       ),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -249,7 +249,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: AppTheme.primary.withAlpha(20),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
                 child: Icon(Icons.notifications_active_rounded, color: AppTheme.primary, size: 20),
               ),
@@ -282,7 +282,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                     : tipoTarjeta.contains('credito')
                         ? AppTheme.primary.withAlpha(20)
                         : AppTheme.colorAlDia.withAlpha(20),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               ),
               child: Text(
                 tipoTarjeta == 'ingreso' ? 'Ingreso 💰'
@@ -342,7 +342,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: AppTheme.surfaceColor,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,7 +485,7 @@ class _TipoChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppTheme.primary.withAlpha(20) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(
             color: selected ? AppTheme.primary : AppTheme.borderLight,
             width: selected ? 1.5 : 1,

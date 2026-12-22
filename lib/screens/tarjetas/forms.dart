@@ -257,7 +257,7 @@ class _FormCompraState extends State<FormCompra> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceColor,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: Text(
                   'El sistema calculara automaticamente la tabla de amortizacion con el sistema de cuota fija (Frances) y la proyectara mes a mes.',

@@ -127,7 +127,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       padding: EdgeInsets.only(
         top: 20,
@@ -231,7 +231,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
               style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.borderLight)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
               ),
               items: [
                 const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),

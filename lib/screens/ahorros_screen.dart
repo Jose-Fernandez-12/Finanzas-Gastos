@@ -92,7 +92,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
       context:            context,
       isScrollControlled: true,
       backgroundColor:    AppTheme.bgCard,
-      shape:              const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder:            (_) => _FormAhorro(
         existente: bolsillo,
         onSave: () {
@@ -188,13 +188,13 @@ class _BannerAhorros extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               formatCOP(total),
-              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
+              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 34, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             meta > 0 ? '${(pct * 100).round()}% de tus metas (${formatCOP(meta)})' : 'Crea tu primera meta',
-            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+            style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
           ),
           if (meta > 0) ...[
             const SizedBox(height: 14),
@@ -289,7 +289,7 @@ class _BolsilloCard extends StatelessWidget {
                   foregroundColor: AppTheme.textPrimary,
                   minimumSize: const Size(44, 44),
                   side: BorderSide(color: AppTheme.borderStrong),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 ),
                 child: const Text('Aportar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ),
@@ -458,7 +458,7 @@ class _FormAhorroState extends State<_FormAhorro> {
               Container(
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceColor,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   border: Border.all(color: AppTheme.borderLight),
                 ),
                 child: Row(
@@ -496,7 +496,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppTheme.posSoft,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   ),
                   child: Row(
                     children: [
@@ -548,7 +548,7 @@ class _TabOption extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: selected ? AppTheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: Center(
             child: Text(

@@ -97,13 +97,13 @@ class _CuotasResumenCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               '${formatCOP(totalCuotas)} / mes',
-              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 30, fontWeight: FontWeight.w700),
+              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 30, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '$count ${count == 1 ? 'compra activa' : 'compras activas'}',
-            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+            style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
           ),
           if (count > 0 && onPagarCuotas != null) ...[
             const SizedBox(height: 16),
@@ -216,7 +216,7 @@ class _ComprasList extends ConsumerWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: color.withAlpha(36),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
               child: Icon(Icons.credit_card_rounded, color: color, size: 20),
             ),
@@ -257,7 +257,7 @@ class _ComprasList extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       minimumSize: const Size(44, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                     ),
                     onPressed: () => _promptPagoCuotaDirecta(context, ref, c, onRefresh),
                     child: const Text('Pagar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -316,14 +316,14 @@ Future<void> _promptPagoCuotaDirecta(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialogState) => AlertDialog(
         backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: AppTheme.primary.withAlpha(25),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
               child: Icon(Icons.payment_rounded, color: AppTheme.primary, size: 20),
             ),
@@ -349,7 +349,7 @@ Future<void> _promptPagoCuotaDirecta(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.bgCanvas,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Row(
@@ -373,7 +373,7 @@ Future<void> _promptPagoCuotaDirecta(
                 style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
                 decoration: InputDecoration(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.borderLight)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
                 ),
                 items: [
                   const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
@@ -393,7 +393,7 @@ Future<void> _promptPagoCuotaDirecta(
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.colorIngresos,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
             ),
             onPressed: () async {
               Navigator.pop(ctx);

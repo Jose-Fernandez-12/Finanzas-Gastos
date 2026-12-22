@@ -275,7 +275,7 @@ class _LogCard extends StatelessWidget {
                     foregroundColor: AppTheme.textPrimary,
                     minimumSize: const Size(0, 44),
                     side: BorderSide(color: AppTheme.borderStrong),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                   ),
                 ),
               ),
@@ -287,7 +287,7 @@ class _LogCard extends StatelessWidget {
                 style: IconButton.styleFrom(
                   backgroundColor: AppTheme.bgCardWarm,
                   minimumSize: const Size(44, 44),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 ),
               ),
             ],

@@ -26,7 +26,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.primary.withAlpha(80), width: 1.5),
         boxShadow: [BoxShadow(color: AppTheme.primary.withAlpha(18), blurRadius: 12, offset: const Offset(0, 4))],
       ),
@@ -47,7 +47,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               ]),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: cEstado.withAlpha(30), borderRadius: BorderRadius.circular(12), border: Border.all(color: cEstado)),
+                decoration: BoxDecoration(color: cEstado.withAlpha(30), borderRadius: BorderRadius.circular(AppTheme.radiusMd), border: Border.all(color: cEstado)),
                 child: Text(estado.toUpperCase(), style: TextStyle(color: cEstado, fontWeight: FontWeight.bold, fontSize: 11)),
               ),
             ],
@@ -110,7 +110,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -147,7 +147,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.colorDeudas.withAlpha(18),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
               child: Row(
                 children: [
@@ -199,7 +199,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           height: 32,
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: isPico ? Border.all(color: AppTheme.colorGastos, width: 2) : null,
           ),
           child: Center(
@@ -229,7 +229,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.colorGastos.withAlpha(60)),
         boxShadow: [BoxShadow(color: AppTheme.colorGastos.withAlpha(15), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -323,7 +323,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -401,7 +401,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
     final double pCuotas = diasCuotas / total;
     final double pLibres = diasLibres / total;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: SizedBox(
         height: 12,
         child: Row(
@@ -433,7 +433,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -543,7 +543,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: tasaColor.withAlpha(60)),
         boxShadow: [BoxShadow(color: tasaColor.withAlpha(15), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -564,7 +564,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           ),
           const SizedBox(height: 14),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             child: LinearProgressIndicator(
               value: (tasa / 100).clamp(0.0, 1.0),
               minHeight: 10,
@@ -583,7 +583,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: tasaColor.withAlpha(15), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: tasaColor.withAlpha(15), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
             child: Row(
               children: [
                 Icon(Icons.lightbulb_rounded, color: tasaColor, size: 14),
@@ -606,7 +606,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
@@ -619,7 +619,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               Text('Deuda vs Activos', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 child: Text(nivel == 'Bajo' ? 'Saludable' : 'Riesgo $nivel',
                     style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
               ),
@@ -629,7 +629,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           Text('${pct.toStringAsFixed(1)}%', style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             child: LinearProgressIndicator(
               value: (pct / 100).clamp(0.0, 1.0),
               minHeight: 8,
@@ -698,7 +698,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(4), blurRadius: 4, offset: const Offset(0, 1))],
       ),
@@ -735,7 +735,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
@@ -802,7 +802,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(16).copyWith(bottom: 8),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),

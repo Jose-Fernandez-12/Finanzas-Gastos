@@ -293,7 +293,7 @@ class _Hero extends StatelessWidget {
           child: Text(
             '${negativo ? '−' : ''}${formatCOP(liquidez.abs())}',
             style: AppTheme.monoStyle(
-              color: negativo ? AppTheme.negColor : AppTheme.textPrimary,
+              color: negativo ? AppTheme.negColor : AppTheme.heroFg,
               fontSize: 36,
               fontWeight: FontWeight.w700,
             ),
@@ -304,7 +304,7 @@ class _Hero extends StatelessWidget {
           negativo
               ? 'Este mes sale más de lo que entra'
               : 'de ${formatCOP(ingresos)} que entraron este mes',
-          style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+          style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
         ),
         const SizedBox(height: 16),
         GReparto(partes: [
@@ -325,7 +325,7 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           'Libre por día: ${formatCOP(plataDiaria < 0 ? 0 : plataDiaria)} hasta fin de mes',
-          style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 13, color: AppTheme.heroMuted),
         ),
       ],
     );
@@ -354,7 +354,7 @@ class _Leyenda extends StatelessWidget {
                 child: Text('$etiqueta · $pct%',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
+                    style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
               ),
             ],
           ),
@@ -486,7 +486,7 @@ class _FilaCuota extends ConsumerWidget {
         width: 48,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(color: AppTheme.bgCardWarm, borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(color: AppTheme.bgCardWarm, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

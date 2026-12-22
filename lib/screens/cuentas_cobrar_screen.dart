@@ -71,13 +71,13 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             formatCOP(totalPendiente),
-                            style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
+                            style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 34, fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '$deudoresConSaldo ${deudoresConSaldo == 1 ? 'deudor activo' : 'deudores activos'}',
-                          style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                          style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
                         ),
                       ],
                     ),
@@ -131,7 +131,7 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
       context:            context,
       isScrollControlled: true,
       backgroundColor:    AppTheme.bgCard,
-      shape:              const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
       builder:            (_) => _FormCuenta(
         cuenta: cuenta,
         onSave: () {
@@ -220,7 +220,7 @@ class _CuentaItem extends StatelessWidget {
                     backgroundColor: AppTheme.primary,
                     foregroundColor: AppTheme.onPrimary,
                     minimumSize: const Size(44, 44),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                   ),
                   onPressed: () => _showPagoDialog(context, cuenta, onPago),
                   child: const Text('Registrar pago', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),

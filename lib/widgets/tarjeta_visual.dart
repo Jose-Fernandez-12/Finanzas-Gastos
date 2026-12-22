@@ -166,7 +166,7 @@ class TarjetaVisual extends StatelessWidget {
                       width: 36,
                       height: 27,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,

@@ -44,7 +44,7 @@ class _SobreCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: color.withAlpha(36), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: color.withAlpha(36), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 child: Icon(icon, color: color, size: 20),
               ),
               const SizedBox(width: 12),
@@ -109,7 +109,7 @@ class _SobreCard extends StatelessWidget {
                     foregroundColor: AppTheme.textPrimary,
                     minimumSize: const Size(0, 44),
                     side: BorderSide(color: AppTheme.borderStrong),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                   ),
                 ),
               ),
@@ -121,7 +121,7 @@ class _SobreCard extends StatelessWidget {
                 style: IconButton.styleFrom(
                   backgroundColor: AppTheme.bgCardWarm,
                   minimumSize: const Size(44, 44),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 ),
               ),
             ],
@@ -296,8 +296,8 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
+          topLeft: Radius.circular(AppTheme.radiusSheet),
+          topRight: Radius.circular(AppTheme.radiusSheet),
         ),
       ),
       child: Column(
@@ -346,7 +346,7 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: selected ? color.withAlpha(20) : AppTheme.bgCardWarm,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       border: Border.all(
                         color: selected ? color : AppTheme.borderLight,
                         width: selected ? 2 : 1,
@@ -386,9 +386,9 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
               prefixText: '\$ ',
               filled: true,
               fillColor: AppTheme.bgCardWarm,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.borderLight)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.borderLight)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
             ),
           ),
           const SizedBox(height: 16),
@@ -416,7 +416,7 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
               ),
               child: const Text('CREAR SOBRE', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
             ),

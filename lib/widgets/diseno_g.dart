@@ -374,7 +374,7 @@ class GIcono extends StatelessWidget {
       width: tamano,
       height: tamano,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
       child: Icon(icono, size: tamano * 0.5, color: color),
     );
   }
