@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/modal_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -344,35 +345,37 @@ class _FormGastoState extends ConsumerState<FormGasto> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.gastoExistente != null ? 'Editar gasto' : 'Nuevo gasto', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
-              const SizedBox(height: 20),
-              if (_categorias.isNotEmpty)
-                DropdownButtonFormField<int>(
+    return GHoja(
+      titulo: widget.gastoExistente != null ? 'Editar gasto' : 'Nuevo gasto',
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_categorias.isNotEmpty)
+              GCampo(
+                etiqueta: 'Categoría',
+                obligatorio: true,
+                child: DropdownButtonFormField<int>(
                   initialValue: _categoriaId,
-                  decoration:   const InputDecoration(labelText: 'Categoria'),
-                  dropdownColor: AppTheme.surfaceColor,
-                  style:        TextStyle(color: AppTheme.textPrimary),
+                  decoration: GEntrada.texto(),
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary),
                   items: _categorias.map<DropdownMenuItem<int>>((c) => DropdownMenuItem(
                     value: c['id'] as int, child: Text(c['nombre'] as String),
                   )).toList(),
                   onChanged: (v) => setState(() => _categoriaId = v),
                 ),
-              if (_sobres.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int?>(
+              ),
+            if (_sobres.isNotEmpty) ...[
+              const SizedBox(height: AppTheme.espacioLg),
+              GCampo(
+                etiqueta: 'Sobre virtual',
+                child: DropdownButtonFormField<int?>(
                   initialValue: _sobreId,
-                  decoration: const InputDecoration(labelText: 'Asignar a sobre virtual (Opcional)'),
-                  dropdownColor: AppTheme.surfaceColor,
+                  decoration: GEntrada.texto(),
+                  dropdownColor: AppTheme.bgCard,
                   style: TextStyle(color: AppTheme.textPrimary),
                   items: [
                     const DropdownMenuItem<int?>(value: null, child: Text('Ningún sobre')),
@@ -383,56 +386,71 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                   ],
                   onChanged: (v) => setState(() => _sobreId = v),
                 ),
-              ],
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nombre, style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Ej: Arriendo o Cena'),
+              ),
+            ],
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Nombre',
+              obligatorio: true,
+              child: TextFormField(
+                controller: _nombre,
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.texto(hint: 'Ej: Arriendo o Cena'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  flex: 2,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            Row(children: [
+              Expanded(
+                flex: 2,
+                child: GCampo(
+                  etiqueta: 'Monto',
+                  obligatorio: true,
                   child: TextFormField(
-                    controller: _monto, keyboardType: TextInputType.number,
+                    controller: _monto,
+                    keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(labelText: 'Monto', hintText: '1200000'),
+                    style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                    decoration: GEntrada.importe(hint: '1200000'),
                     validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
+              ),
+              const SizedBox(width: AppTheme.espacioMd),
+              Expanded(
+                child: GCampo(
+                  etiqueta: 'Día de pago',
                   child: TextFormField(
-                    controller: _dia, keyboardType: TextInputType.number,
+                    controller: _dia,
+                    keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     style: TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(labelText: 'Dia pago', hintText: '5'),
+                    decoration: GEntrada.texto(hint: '5'),
                   ),
                 ),
-              ]),
-              const SizedBox(height: 14),
-              SwitchListTile(
-                value:          _esFijo,
-                onChanged:      (v) => setState(() => _esFijo = v),
-                title:          Text('¿Es gasto fijo mensual?', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
-                subtitle:       Text('Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual y luego se limpiará automáticamente.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-                activeThumbColor:    AppTheme.colorGastos,
-                contentPadding: EdgeInsets.zero,
               ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.colorGastos),
-                  child: _saving ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
-                                 : const Text('Guardar gasto'),
-                ),
+            ]),
+            const SizedBox(height: AppTheme.espacioLg),
+            SwitchListTile(
+              value: _esFijo,
+              onChanged: (v) => setState(() => _esFijo = v),
+              title: Text('¿Es gasto fijo mensual?', style: AppTheme.cuerpo),
+              subtitle: Text(
+                'Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual.',
+                style: AppTheme.cuerpoSecundario,
               ),
-            ],
-          ),
+              activeThumbColor: AppTheme.colorGastos,
+              contentPadding: EdgeInsets.zero,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.of(context).maybePop(),
+              textoPrincipal: 'Guardar gasto',
+              onPrincipal: _save,
+              cargando: _saving,
+            ),
+          ],
         ),
       ),
     );

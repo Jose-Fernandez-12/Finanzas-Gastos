@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
+import '../../widgets/diseno_g.dart';
+import '../../widgets/modal_g.dart';
 
 class FormTarjeta extends StatefulWidget {
   final Map<String, dynamic>? tarjeta;
@@ -63,19 +65,14 @@ class _FormTarjetaState extends State<FormTarjeta> {
   }
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize:       MainAxisSize.min,
-            children: [
-              Text(widget.tarjeta == null ? 'Nueva tarjeta de credito' : 'Editar tarjeta',
-                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
-              const SizedBox(height: 20),
+    return GHoja(
+      titulo: widget.tarjeta == null ? 'Nueva tarjeta' : 'Editar tarjeta',
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize:       MainAxisSize.min,
+          children: [
               _Field(ctrl: _banco,  label: 'Banco',        hint: 'Ej: Bancolombia'),
               _Field(ctrl: _nombre, label: 'Nombre',       hint: 'Ej: Visa Oro'),
               _Field(ctrl: _cupo,   label: 'Cupo total',   hint: '5000000', keyboardType: TextInputType.number),
@@ -90,17 +87,14 @@ class _FormTarjetaState extends State<FormTarjeta> {
                 const SizedBox(width: 12),
                 Expanded(child: _Field(ctrl: _cuotaManejo, label: 'Cuota de manejo (\$)', hint: '0', keyboardType: TextInputType.number)),
               ]),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
-                                 : const Text('Guardar tarjeta'),
-                ),
+              GAcciones(
+                textoSecundario: 'Cancelar',
+                onSecundario: () => Navigator.of(context).maybePop(),
+                textoPrincipal: 'Guardar tarjeta',
+                onPrincipal: _save,
+                cargando: _saving,
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -207,19 +201,14 @@ class _FormCompraState extends State<FormCompra> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize:       MainAxisSize.min,
-            children: [
-              Text('Registrar compra',
-                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
-              const SizedBox(height: 20),
+    return GHoja(
+      titulo: 'Registrar compra',
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize:       MainAxisSize.min,
+          children: [
               SwitchListTile(
                 title: Text('Es un avance de efectivo', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
                 value: _esAvance,
@@ -239,8 +228,8 @@ class _FormCompraState extends State<FormCompra> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue:       _tipoTasa,
-                    decoration:  const InputDecoration(labelText: 'Tipo de tasa'),
-                    dropdownColor: AppTheme.surfaceColor,
+                    decoration:  GEntrada.texto(),
+                    dropdownColor: AppTheme.bgCard,
                     style:       TextStyle(color: AppTheme.textPrimary),
                     items: const [
                       DropdownMenuItem(value: 'MENSUAL', child: Text('Mensual')),
@@ -252,30 +241,24 @@ class _FormCompraState extends State<FormCompra> {
               ]),
               _Field(ctrl: _fecha, label: 'Fecha de compra', hint: 'YYYY-MM-DD'),
 
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceColor,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                ),
+              const SizedBox(height: AppTheme.espacioSm),
+              GTarjeta(
+                padding: const EdgeInsets.all(AppTheme.espacioMd),
                 child: Text(
-                  'El sistema calculara automaticamente la tabla de amortizacion con el sistema de cuota fija (Frances) y la proyectara mes a mes.',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                  'El sistema calculará automáticamente la tabla de amortización con cuota fija (francés) y la proyectará mes a mes.',
+                  style: AppTheme.cuerpoSecundario,
                 ),
               ),
 
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
-                                 : const Text('Generar amortizacion y guardar'),
-                ),
+              const SizedBox(height: AppTheme.espacioLg),
+              GAcciones(
+                textoSecundario: 'Cancelar',
+                onSecundario: () => Navigator.of(context).maybePop(),
+                textoPrincipal: 'Guardar compra',
+                onPrincipal: _save,
+                cargando: _saving,
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -386,13 +369,17 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
-      controller:  ctrl,
-      keyboardType: keyboardType,
-      style:       TextStyle(color: AppTheme.textPrimary),
-      decoration:  InputDecoration(labelText: label, hintText: hint),
-      validator:   (v) => isRequired && (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+    padding: const EdgeInsets.only(bottom: AppTheme.espacioLg),
+    child: GCampo(
+      etiqueta: label,
+      obligatorio: isRequired,
+      child: TextFormField(
+        controller: ctrl,
+        keyboardType: keyboardType,
+        style: TextStyle(color: AppTheme.textPrimary),
+        decoration: GEntrada.texto(hint: hint),
+        validator: (v) => isRequired && (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+      ),
     ),
   );
 }

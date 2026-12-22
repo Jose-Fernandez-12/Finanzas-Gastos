@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../core/nivel_riesgo.dart';
 import '../core/formatters.dart';
 import '../models/bolsillo_ahorro.dart';
+import 'diseno_g.dart';
 
 /// Tarjeta resumen reutilizable para el dashboard (estilo Finanzas Light Impeccable)
 class SummaryCard extends StatelessWidget {
@@ -300,77 +301,49 @@ class CuotaRow extends StatelessWidget {
                  : estado == 'MORA'     ? AppTheme.colorMora
                  : AppTheme.textPrimary;
 
-    return GestureDetector(
+    final numero = '${cuota['numero_cuota']}';
+    final valor = formatCOP((cuota['valor_cuota'] as num).toDouble());
+    return GFila(
       onTap: onTapCuota,
-      child: Container(
-        margin:  const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      leading: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color:        AppTheme.surfaceColor,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border:       Border.all(
-            color: estado == 'MORA' ? AppTheme.colorMora.withAlpha(80) : AppTheme.borderLight,
-          ),
+          color: color == AppTheme.textPrimary ? AppTheme.bgCardWarm : color.withAlpha(36),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         ),
-        child: Row(
+        child: Text(numero, style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14)),
+      ),
+      titulo: 'Cuota $numero · ${formatFecha(cuota['fecha_vencimiento'].toString())}',
+      meta: 'Capital ${formatCOP((cuota['valor_capital'] as num).toDouble())} · '
+          'Interés ${formatCOP((cuota['valor_interes'] as num).toDouble())}',
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Container(
-            width: 32, height: 32,
-            decoration: BoxDecoration(
-              color:        color.withAlpha(20),
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            ),
-            child: Center(
-              child: Text(
-                '${cuota['numero_cuota']}',
-                style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
+          Text(valor, style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 14)),
+          if (estado == 'PENDIENTE' && onPagar != null)
+            GestureDetector(
+              onTap: onPagar,
+              child: Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioSm + 2, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primary,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                ),
+                child: Text('Pagar', style: TextStyle(color: AppTheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(formatFecha(cuota['fecha_vencimiento'].toString()), style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Text('Cap: ${formatCOP((cuota['valor_capital'] as num).toDouble())}',
-                        style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w500)),
-                    const SizedBox(width: 8),
-                    Text('Int: ${formatCOP((cuota['valor_interes'] as num).toDouble())}',
-                        style: AppTheme.monoStyle(color: AppTheme.colorDeudas, fontSize: 11, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ],
+          if (estado == 'PAGADA')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Icon(Icons.check_circle_rounded, color: AppTheme.posColor, size: 18),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(formatCOP((cuota['valor_cuota'] as num).toDouble()),
-                  style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 13)),
-              if (estado == 'PENDIENTE' && onPagar != null)
-                GestureDetector(
-                  onTap: onPagar,
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    ),
-                    child: Text('Pagar', style: TextStyle(color: AppTheme.onPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              if (estado == 'PAGADA')
-                Icon(Icons.check_circle_rounded, color: AppTheme.colorAlDia, size: 18),
-            ],
-          ),
         ],
       ),
-    ));
+    );
   }
 }
 

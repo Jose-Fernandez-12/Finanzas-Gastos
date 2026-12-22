@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/modal_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -242,98 +243,93 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Nuevo ingreso', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18)),
-              const SizedBox(height: 20),
-
-              if (_categorias.isNotEmpty)
-                DropdownButtonFormField<int>(
+    return GHoja(
+      titulo: widget.ingreso != null ? 'Editar ingreso' : 'Nuevo ingreso',
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_categorias.isNotEmpty)
+              GCampo(
+                etiqueta: 'Categoría',
+                obligatorio: true,
+                child: DropdownButtonFormField<int>(
                   initialValue: _categoriaId,
-                  decoration:   const InputDecoration(labelText: 'Categoria'),
-                  dropdownColor: AppTheme.surfaceColor,
-                  style:        TextStyle(color: AppTheme.textPrimary),
+                  decoration: GEntrada.texto(),
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary),
                   items: _categorias.map<DropdownMenuItem<int>>((c) => DropdownMenuItem(
                     value: c['id'] as int,
                     child: Text(c['nombre'] as String),
                   )).toList(),
                   onChanged: (v) => setState(() => _categoriaId = v),
                 ),
-
-              const SizedBox(height: 12),
-              TextFormField(
-                controller:  _desc,
-                style:       TextStyle(color: AppTheme.textPrimary),
-                decoration:  const InputDecoration(labelText: 'Descripcion', hintText: 'Ej: Salario julio'),
-                validator:   (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller:   _monto,
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Descripción',
+              obligatorio: true,
+              child: TextFormField(
+                controller: _desc,
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.texto(hint: 'Ej: Salario julio'),
+                validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Monto',
+              obligatorio: true,
+              child: TextFormField(
+                controller: _monto,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style:        TextStyle(color: AppTheme.textPrimary),
-                decoration:   const InputDecoration(labelText: 'Monto', hintText: '3500000'),
-                validator:    (v) => v!.trim().isEmpty ? 'Requerido' : null,
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                decoration: GEntrada.importe(hint: '3500000'),
+                validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller:  _fecha,
-                style:       TextStyle(color: AppTheme.textPrimary),
-                decoration:  const InputDecoration(labelText: 'Fecha', hintText: 'YYYY-MM-DD'),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Fecha',
+              child: TextFormField(
+                controller: _fecha,
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.texto(hint: 'AAAA-MM-DD'),
               ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                value:          _esFijo,
-                onChanged:      (v) => setState(() => _esFijo = v),
-                title:          Text('Ingreso fijo mensual', style: TextStyle(color: AppTheme.textPrimary)),
-                activeThumbColor:    AppTheme.primary,
-                contentPadding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  if (widget.ingreso != null) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _saving ? null : _confirmDelete,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.negColor,
-                          side: BorderSide(color: AppTheme.negColor),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-                        ),
-                        child: const Text('Eliminar'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    flex: widget.ingreso != null ? 2 : 1,
-                    child: ElevatedButton(
-                      onPressed: _saving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.colorIngresos,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-                      ),
-                      child: _saving
-                          ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
-                          : const Text('Guardar ingreso'),
-                    ),
-                  ),
-                ],
+            ),
+            const SizedBox(height: AppTheme.espacioSm),
+            SwitchListTile(
+              value: _esFijo,
+              onChanged: (v) => setState(() => _esFijo = v),
+              title: Text('Ingreso fijo mensual', style: AppTheme.cuerpo),
+              activeThumbColor: AppTheme.primary,
+              contentPadding: EdgeInsets.zero,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.of(context).maybePop(),
+              textoPrincipal: 'Guardar ingreso',
+              onPrincipal: _save,
+              cargando: _saving,
+            ),
+            if (widget.ingreso != null) ...[
+              const SizedBox(height: AppTheme.espacioSm),
+              OutlinedButton(
+                onPressed: _saving ? null : _confirmDelete,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: AppTheme.negColor,
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusBtn)),
+                ),
+                child: const Text('Eliminar ingreso', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );

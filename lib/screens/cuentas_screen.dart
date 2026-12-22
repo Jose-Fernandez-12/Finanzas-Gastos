@@ -3,6 +3,7 @@ import '../core/dao/cuentas_dao.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/modal_g.dart';
 import '../widgets/tarjeta_visual.dart';
 
 double _num(String t) => double.tryParse(t.replaceAll('.', '').replaceAll(',', '.').replaceAll(r'$', '').trim()) ?? 0;
@@ -70,24 +71,52 @@ Future<bool> mostrarNuevaCuenta(BuildContext context) async {
   final saldo = TextEditingController();
   String tipo = 'debito';
   final colores = {'debito': '#1D4ED8', 'billetera': '#DA0081', 'efectivo': '#16A34A'};
-  final ok = await showDialog<bool>(
+  final ok = await showModalBottomSheet<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
-      title: const Text('Nueva cuenta'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: nombre, decoration: const InputDecoration(labelText: 'Nombre (ej. Nu, Davivienda)')),
-        DropdownButtonFormField<String>(
-          initialValue: tipo,
-          decoration: const InputDecoration(labelText: 'Tipo'),
-          items: [for (final e in tiposCuenta.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-          onChanged: (v) => set(() => tipo = v!),
-        ),
-        TextField(controller: saldo, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Saldo actual')),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
-      ],
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    useRootNavigator: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => GHoja(
+      titulo: 'Nueva cuenta',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GCampo(
+            etiqueta: 'Nombre',
+            obligatorio: true,
+            child: TextField(controller: nombre, decoration: GEntrada.texto(hint: 'Ej. Nu, Davivienda')),
+          ),
+          const SizedBox(height: AppTheme.espacioLg),
+          GCampo(
+            etiqueta: 'Tipo',
+            child: DropdownButtonFormField<String>(
+              initialValue: tipo,
+              decoration: GEntrada.texto(),
+              dropdownColor: AppTheme.bgCard,
+              items: [for (final e in tiposCuenta.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+              onChanged: (v) => set(() => tipo = v!),
+            ),
+          ),
+          const SizedBox(height: AppTheme.espacioLg),
+          GCampo(
+            etiqueta: 'Saldo actual',
+            child: TextField(
+              controller: saldo,
+              keyboardType: TextInputType.number,
+              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+              decoration: GEntrada.importe(),
+            ),
+          ),
+          const SizedBox(height: AppTheme.espacioLg),
+          GAcciones(
+            textoSecundario: 'Cancelar',
+            onSecundario: () => Navigator.pop(ctx, false),
+            textoPrincipal: 'Crear cuenta',
+            onPrincipal: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
     )),
   );
   if (ok == true && nombre.text.trim().isNotEmpty) {
@@ -102,26 +131,52 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
   if (cuentas.length < 2) return false;
   int origen = cuentas[0]['id'] as int, destino = cuentas[1]['id'] as int;
   final monto = TextEditingController();
-  final ok = await showDialog<bool>(
+  final ok = await showModalBottomSheet<bool>(
     context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    useRootNavigator: true,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      DropdownButtonFormField<int> dd(String label, int v, void Function(int) on) => DropdownButtonFormField<int>(
-            initialValue: v,
-            decoration: InputDecoration(labelText: label),
-            items: [for (final c in cuentas) DropdownMenuItem(value: c['id'] as int, child: Text('${c['nombre']}'))],
-            onChanged: (x) => set(() => on(x!)),
+      Widget dd(String label, int v, void Function(int) on) => GCampo(
+            etiqueta: label,
+            obligatorio: true,
+            child: DropdownButtonFormField<int>(
+              initialValue: v,
+              decoration: GEntrada.texto(),
+              dropdownColor: AppTheme.bgCard,
+              items: [for (final c in cuentas) DropdownMenuItem(value: c['id'] as int, child: Text('${c['nombre']}'))],
+              onChanged: (x) => set(() => on(x!)),
+            ),
           );
-      return AlertDialog(
-        title: const Text('Transferir entre mis cuentas'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          dd('Desde', origen, (x) => origen = x),
-          dd('Hacia', destino, (x) => destino = x),
-          TextField(controller: monto, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monto')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, origen != destino && _num(monto.text) > 0), child: const Text('Transferir')),
-        ],
+      return GHoja(
+        titulo: 'Transferir',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            dd('Desde', origen, (x) => origen = x),
+            const SizedBox(height: AppTheme.espacioLg),
+            dd('Hacia', destino, (x) => destino = x),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Monto',
+              obligatorio: true,
+              child: TextField(
+                controller: monto,
+                keyboardType: TextInputType.number,
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                decoration: GEntrada.importe(),
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.pop(ctx, false),
+              textoPrincipal: 'Transferir',
+              onPrincipal: origen != destino && _num(monto.text) > 0 ? () => Navigator.pop(ctx, true) : null,
+            ),
+          ],
+        ),
       );
     }),
   );
@@ -348,15 +403,41 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
 
   Future<void> _corregir() async {
     final ctrl = TextEditingController(text: _saldo.toStringAsFixed(0));
-    final ok = await showDialog<bool>(
+    final ok = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Corregir saldo'),
-        content: TextField(controller: ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Saldo real ahora')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Guardar')),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      builder: (ctx) => GHoja(
+        titulo: 'Corregir saldo',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${widget.cuenta['nombre']} · saldo registrado ${formatCOP(_saldo)}',
+              style: AppTheme.cuerpoSecundario,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Saldo real hoy',
+              obligatorio: true,
+              child: TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                decoration: GEntrada.importe(),
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.pop(ctx, false),
+              textoPrincipal: 'Guardar saldo',
+              onPrincipal: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        ),
       ),
     );
     if (ok == true) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/modal_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -334,78 +335,95 @@ class _FormCuentaState extends State<_FormCuenta> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _isEditing ? 'Editar deudor' : 'Nuevo deudor',
-                style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 18),
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _nombre, style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(labelText: 'Nombre del deudor', hintText: 'Nombre completo'),
+    return GHoja(
+      titulo: _isEditing ? 'Editar deudor' : 'Nuevo deudor',
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GCampo(
+              etiqueta: 'Nombre del deudor',
+              obligatorio: true,
+              child: TextFormField(
+                controller: _nombre,
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.texto(hint: 'Nombre completo'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _telefono, keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Teléfono',
+              child: TextFormField(
+                controller: _telefono,
+                keyboardType: TextInputType.phone,
                 style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(labelText: 'Telefono (opcional)', hintText: '310...'),
+                decoration: GEntrada.texto(hint: '310...'),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _monto, keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Monto total prestado',
+              obligatorio: true,
+              child: TextFormField(
+                controller: _monto,
+                keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(labelText: 'Monto total prestado', hintText: '500000'),
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                decoration: GEntrada.importe(hint: '500000'),
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Modalidad de pago',
+              child: DropdownButtonFormField<String>(
                 initialValue: _modalidad,
-                decoration:   const InputDecoration(labelText: 'Modalidad de pago'),
-                dropdownColor: AppTheme.surfaceColor,
-                style:        TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.texto(),
+                dropdownColor: AppTheme.bgCard,
+                style: TextStyle(color: AppTheme.textPrimary),
                 items: const [
                   DropdownMenuItem(value: 'CONTADO', child: Text('Contado (un pago)')),
-                  DropdownMenuItem(value: 'CUOTAS',  child: Text('En cuotas')),
+                  DropdownMenuItem(value: 'CUOTAS', child: Text('En cuotas')),
                 ],
                 onChanged: (v) => setState(() => _modalidad = v!),
               ),
-              if (_modalidad == 'CUOTAS') ...[
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _cuotas, keyboardType: TextInputType.number,
+            ),
+            if (_modalidad == 'CUOTAS') ...[
+              const SizedBox(height: AppTheme.espacioLg),
+              GCampo(
+                etiqueta: 'Número de cuotas',
+                child: TextFormField(
+                  controller: _cuotas,
+                  keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   style: TextStyle(color: AppTheme.textPrimary),
-                  decoration: const InputDecoration(labelText: 'Numero de cuotas', hintText: '4'),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _vencimiento, style: TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(labelText: 'Fecha primer vencimiento', hintText: 'YYYY-MM-DD'),
-                validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
-                                 : Text(_isEditing ? 'Guardar cambios' : 'Registrar deudor'),
+                  decoration: GEntrada.texto(hint: '4'),
                 ),
               ),
             ],
-          ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Fecha del primer vencimiento',
+              obligatorio: true,
+              child: TextFormField(
+                controller: _vencimiento,
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.texto(hint: 'AAAA-MM-DD'),
+                validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.of(context).maybePop(),
+              textoPrincipal: _isEditing ? 'Guardar cambios' : 'Registrar deudor',
+              onPrincipal: _save,
+              cargando: _saving,
+            ),
+          ],
         ),
       ),
     );
