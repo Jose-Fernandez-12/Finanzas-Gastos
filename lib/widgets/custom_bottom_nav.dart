@@ -91,6 +91,13 @@ class CustomBottomNav extends StatelessWidget {
         child: interior,
       );
     }
+    // Sin radio (barra a todo el ancho) no se recorta: el FAB sobresale por encima de la barra.
+    if (radio == 0 && (barra.blurSigma == null || barra.blurSigma! <= 0)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(boxShadow: sombras),
+        child: interior,
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radio),

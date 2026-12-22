@@ -162,6 +162,8 @@ class FondoRaiz extends StatelessWidget {
     final base = fondo == null
         ? AppTheme.bgCanvas
         : FormaSistema.color(ColorRef.token(fondo.baseToken));
+    // Franja de la barra de estado: el contenido que hace scroll no se ve por debajo de la hora y los iconos.
+    final arriba = MediaQuery.paddingOf(context).top;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -169,6 +171,14 @@ class FondoRaiz extends StatelessWidget {
         if (fondo != null && fondo.capas.isNotEmpty)
           CustomPaint(painter: CapasPainter(capas: fondo.capas)),
         child,
+        if (arriba > 0)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: arriba,
+            child: IgnorePointer(child: ColoredBox(color: base)),
+          ),
       ],
     );
   }

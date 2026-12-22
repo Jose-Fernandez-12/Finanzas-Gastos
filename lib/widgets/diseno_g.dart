@@ -678,7 +678,6 @@ class GChip extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              alignment: Alignment.center,
               child: Text(
                 texto,
                 style: TextStyle(
