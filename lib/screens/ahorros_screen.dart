@@ -3,7 +3,9 @@ import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../widgets/modal_g.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
@@ -53,6 +55,11 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
                   const SizedBox(height: 8),
 
                   _BannerAhorros(total: totalAcumulado, meta: totalMeta),
+
+                  if (totalAcumulado > 0) ...[
+                    const SizedBox(height: 16),
+                    _ReparteAhorro(bolsillos: ahorrosList),
+                  ],
 
                   const SizedBox(height: 20),
                   GSeccion(
@@ -104,40 +111,53 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
 
   void _showAporteDialog(BuildContext context, WidgetRef ref, BolsilloAhorro bolsillo) {
     final montoCtrl = TextEditingController();
-    showDialog(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Aporte a: ${bolsillo.nombre}',
-            style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
-        content: TextField(
-          controller: montoCtrl,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: TextStyle(color: AppTheme.textPrimary),
-          decoration: const InputDecoration(labelText: 'Monto del aporte', hintText: '100000'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              if (montoCtrl.text.isEmpty) return;
-              await LocalRepository.instance.createAporte(bolsillo.id, {
-                'monto':       double.parse(montoCtrl.text),
-                'fecha':       DateTime.now().toIso8601String().split('T')[0],
-                'descripcion': 'Aporte manual',
-              });
-              if (context.mounted) {
-                Navigator.pop(context);
-                ref.refrescarDatos();
-
-              }
-            },
-            child: const Text('Abonar'),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => GHoja(
+          titulo: 'Aportar a ${bolsillo.nombre}',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GCampo(
+                etiqueta: 'Monto del aporte',
+                obligatorio: true,
+                child: TextField(
+                  controller: montoCtrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: AppTheme.monoStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  decoration: GEntrada.importe(hint: '100000'),
+                  onChanged: (_) => set(() {}),
+                ),
+              ),
+              const SizedBox(height: AppTheme.espacioLg),
+              GAcciones(
+                textoSecundario: 'Cancelar',
+                onSecundario: () => Navigator.pop(ctx),
+                textoPrincipal: 'Abonar',
+                onPrincipal: (double.tryParse(montoCtrl.text) ?? 0) > 0
+                    ? () async {
+                        await LocalRepository.instance.createAporte(bolsillo.id, {
+                          'monto':       double.parse(montoCtrl.text),
+                          'fecha':       DateTime.now().toIso8601String().split('T')[0],
+                          'descripcion': 'Aporte manual',
+                        });
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) ref.refrescarDatos();
+                      }
+                    : null,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-    );
+    ).whenComplete(montoCtrl.dispose);
   }
 
   void _confirmDelete(BuildContext context, WidgetRef ref, BolsilloAhorro b) {
@@ -200,6 +220,93 @@ class _BannerAhorros extends StatelessWidget {
             const SizedBox(height: 14),
             GBarra(valor: pct, color: AppTheme.posColor, semantica: 'Avance del total de metas'),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Reparto del ahorro por meta (donut, como `donutBlock()` del tablero) ──────
+
+class _ReparteAhorro extends StatelessWidget {
+  final List<BolsilloAhorro> bolsillos;
+  const _ReparteAhorro({required this.bolsillos});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [for (final b in bolsillos) if (b.montoActual > 0) b];
+    final total = items.fold<double>(0, (s, b) => s + b.montoActual);
+    return GTarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const GEtiqueta('Reparto del ahorro'),
+          const SizedBox(height: AppTheme.espacioMd),
+          Row(
+            children: [
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(PieChartData(
+                      sectionsSpace: 2,
+                      centerSpaceRadius: 40,
+                      startDegreeOffset: -90,
+                      sections: [
+                        for (var i = 0; i < items.length; i++)
+                          PieChartSectionData(
+                            color: AppTheme.chart(i + 1),
+                            value: items[i].montoActual,
+                            radius: 14,
+                            showTitle: false,
+                          ),
+                      ],
+                    )),
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(formatCOP(total), style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                      Text('ahorrado', style: AppTheme.etiqueta),
+                    ]),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppTheme.espacioLg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(color: AppTheme.chart(i + 1), borderRadius: BorderRadius.circular(3)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(items[i].nombre,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.cuerpoSecundario),
+                            ),
+                            Text('${total > 0 ? (items[i].montoActual / total * 100).round() : 0}%',
+                                style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
