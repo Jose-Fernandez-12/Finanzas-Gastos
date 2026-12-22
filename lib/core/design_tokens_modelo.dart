@@ -35,6 +35,47 @@ class PaletaTokens {
 
 enum FondoPaso { flat, paper, grouped }
 
+/// Forma de la barra inferior según el `.tabbar` del tablero (por sistema).
+class NavEstilo {
+  /// `true` = cápsula flotante con margen (I, L, N); `false` = barra a todo el ancho.
+  final bool pildora;
+  /// Radio de la cápsula (999 = píldora; L usa 26).
+  final double radioPildora;
+  /// Grosor del borde (superior en la barra, contorno en la cápsula).
+  final double borde;
+  /// Borde en tinta fuerte (K, O) en vez de borde suave.
+  final bool bordeFuerte;
+  /// Fondo tinta (N): la barra usa el color del héroe.
+  final bool fondoTinta;
+  /// Superficie translúcida (L).
+  final bool translucido;
+  /// Borde discontinuo en el tablero (O). Flutter no lo dibuja; se pinta sólido.
+  final bool discontinuo;
+  const NavEstilo({
+    this.pildora = false,
+    this.radioPildora = 999,
+    this.borde = 1,
+    this.bordeFuerte = false,
+    this.fondoTinta = false,
+    this.translucido = false,
+    this.discontinuo = false,
+  });
+
+  /// Barra por defecto (borde superior de 1 px).
+  static const NavEstilo barra = NavEstilo();
+}
+
+/// Variantes de `.tabbar` que define el tablero. Los sistemas que no aparecen usan [NavEstilo.barra].
+const Map<String, NavEstilo> navPorSistema = {
+  'e': NavEstilo(borde: 2),
+  'i': NavEstilo(pildora: true, borde: 1.5, bordeFuerte: true),
+  'k': NavEstilo(borde: 2, bordeFuerte: true),
+  'l': NavEstilo(pildora: true, radioPildora: 26, translucido: true),
+  'n': NavEstilo(pildora: true, fondoTinta: true),
+  'o': NavEstilo(borde: 2, bordeFuerte: true, discontinuo: true),
+  'q': NavEstilo(borde: 1.5),
+};
+
 /// Un sistema de diseño (la FORMA: tipografía, radios, sombras, héroe...).
 class SistemaTokens {
   final String id; // 'actual','a','b',...
@@ -65,6 +106,10 @@ class SistemaTokens {
   /// Cualquier otra variable CSS del bloque `[data-ds="x"]` que el motor pueda necesitar,
   /// tal cual (clave sin `--`, valor como texto). Para no perder información.
   final Map<String, String> extra;
+
+  /// Forma de la barra inferior de este sistema.
+  NavEstilo get nav => navPorSistema[id] ?? NavEstilo.barra;
+
   const SistemaTokens({
     required this.id,
     required this.nombre,

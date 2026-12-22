@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import '../core/design_tokens_modelo.dart';
 import '../core/theme.dart';
 
 /// Navbar personalizado con 4 tabs + FAB central elevado.
 /// El índice 2 es el FAB; al tocarlo dispara [onFabTap] en lugar de navegar.
+///
+/// La forma sigue al sistema activo (`.tabbar` del tablero): barra a todo el
+/// ancho con borde superior, o cápsula flotante con margen (I, L, N).
 class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
@@ -28,33 +32,60 @@ class CustomBottomNav extends StatelessWidget {
     // La barra tiene altura fija (64): con texto de sistema muy grande los
     // rótulos se desbordan. Limitamos la escala solo dentro de la barra.
     final mq = MediaQuery.of(context);
+    final nav = AppTheme.nav;
+    final contenido = SizedBox(
+      height: 64,
+      child: Row(
+        children: List.generate(_items.length, (i) {
+          if (i == 2) return _buildFab();
+          return _buildTab(i);
+        }),
+      ),
+    );
     return MediaQuery(
       data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.0)),
-      child: Container(
+      child: nav.pildora
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                child: _superficie(nav, contenido, radio: nav.radioPildora, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
+              ),
+            )
+          : _superficie(
+              nav,
+              SafeArea(top: false, child: contenido),
+              radio: 0,
+              padding: EdgeInsets.zero,
+            ),
+    );
+  }
+
+  /// Fondo, borde y sombra de la barra según [nav].
+  Widget _superficie(NavEstilo nav, Widget hijo, {required double radio, required EdgeInsetsGeometry padding}) {
+    final Color fondo;
+    if (nav.fondoTinta) {
+      fondo = AppTheme.heroBg;
+    } else if (nav.translucido) {
+      fondo = AppTheme.bgCard.withAlpha(214);
+    } else {
+      fondo = AppTheme.bgCard;
+    }
+    final colorBorde = nav.bordeFuerte ? AppTheme.borderStrong : AppTheme.borderSoft;
+    final BoxBorder borde = nav.pildora
+        ? Border.all(color: nav.bordeFuerte ? AppTheme.borderStrong : AppTheme.borderLight, width: nav.borde)
+        : Border(top: BorderSide(color: colorBorde, width: nav.borde));
+    return Container(
+      padding: padding,
       decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        border: Border(top: BorderSide(color: AppTheme.borderSoft)),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.sombra(10),
-            blurRadius: 16,
-            offset: Offset(0, -4),
-          ),
-        ],
+        color: fondo,
+        border: borde,
+        borderRadius: nav.pildora ? BorderRadius.circular(radio) : null,
+        boxShadow: nav.pildora
+            ? [BoxShadow(color: AppTheme.sombra(40), blurRadius: 24, offset: const Offset(0, 10))]
+            : [BoxShadow(color: AppTheme.sombra(10), blurRadius: 16, offset: const Offset(0, -4))],
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: List.generate(_items.length, (i) {
-              if (i == 2) return _buildFab();
-              return _buildTab(i);
-            }),
-          ),
-        ),
-      ),
-      ),
+      child: hijo,
     );
   }
 
@@ -63,6 +94,11 @@ class CustomBottomNav extends StatelessWidget {
     final screenIndex = index < 2 ? index : index - 1;
     final isActive = currentIndex == screenIndex;
     final item = _items[index];
+    final nav = AppTheme.nav;
+    // En la barra de tinta (N) el activo va en el color del héroe.
+    final colorActivo = nav.fondoTinta ? AppTheme.heroFg : AppTheme.primary;
+    final colorActivoTexto = nav.fondoTinta ? AppTheme.heroFg : AppTheme.primaryTexto;
+    final colorInactivo = nav.fondoTinta ? AppTheme.heroMuted : AppTheme.textMuted;
 
     return Expanded(
       child: Semantics(
@@ -81,7 +117,7 @@ class CustomBottomNav extends StatelessWidget {
               Icon(
                 item.icon,
                 size: 22,
-                color: isActive ? AppTheme.primary : AppTheme.textMuted,
+                color: isActive ? colorActivo : colorInactivo,
               ),
               const SizedBox(height: 3),
               Text(
@@ -91,7 +127,7 @@ class CustomBottomNav extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
                   // Texto: mandarina profunda para pasar 4,5:1 sobre blanco.
-                  color: isActive ? AppTheme.primaryTexto : AppTheme.textMuted,
+                  color: isActive ? colorActivoTexto : colorInactivo,
                 ),
               ),
             ],

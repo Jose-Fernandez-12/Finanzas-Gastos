@@ -810,7 +810,10 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         BarChartData(
           alignment: BarChartAlignment.spaceAround,
           maxY: maxY * 1.2,
-          barTouchData: BarTouchData(enabled: true),
+          barTouchData: BarTouchData(
+            enabled: true,
+            touchTooltipData: BarTouchTooltipData(getTooltipColor: (_) => AppTheme.textPrimary),
+          ),
           titlesData: FlTitlesData(
             show: true,
             bottomTitles: AxisTitles(sideTitles: SideTitles(
@@ -836,7 +839,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
             rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
           ),
           gridData: FlGridData(show: true, drawVerticalLine: false,
-              getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.borderLight, strokeWidth: 1)),
+              getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.grid, strokeWidth: 1)),
           borderData: FlBorderData(show: false),
           barGroups: List.generate(data.length, (i) {
             final double ingresos = (data[i]['ingresos'] as num).toDouble();

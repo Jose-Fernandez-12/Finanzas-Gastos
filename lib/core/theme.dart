@@ -251,6 +251,9 @@ class AppTheme {
   /// Desplazamiento vertical del FAB (negativo = sube por encima de la barra).
   static double get fabLift => _sistema.fabLift;
 
+  /// Forma de la barra inferior (barra, cápsula, borde y fondo) del sistema activo.
+  static NavEstilo get nav => _sistema.nav;
+
   /// Sombra de tarjeta: 0 ninguna, 1 suave, 2 dura desplazada (brutalista).
   static List<BoxShadow> get sombraTarjeta {
     switch (_sistema.sombraTarjeta) {

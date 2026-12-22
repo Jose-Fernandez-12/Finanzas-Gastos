@@ -805,8 +805,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 lineTouchData: LineTouchData(
                   enabled: true,
                   touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => AppTheme.textPrimary,
                     getTooltipItems: (touchedSpots) => touchedSpots.map((spot) =>
-                        LineTooltipItem(formatCOP(spot.y), const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))).toList(),
+                        LineTooltipItem(formatCOP(spot.y), TextStyle(color: AppTheme.bgCard, fontWeight: FontWeight.bold))).toList(),
                   ),
                 ),
                 titlesData: FlTitlesData(
@@ -832,7 +833,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                 ),
                 gridData: FlGridData(show: true, drawVerticalLine: false,
-                    getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.borderLight, strokeWidth: 1)),
+                    getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.grid, strokeWidth: 1)),
                 borderData: FlBorderData(show: false),
                 lineBarsData: [
                   LineChartBarData(

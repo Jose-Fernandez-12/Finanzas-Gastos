@@ -32,12 +32,13 @@ void main() {
         'accent', 'accent-hover', 'accent-text', 'on-accent', 'bg', 'surface', 'surface-2', 'border',
         'text', 'text-2', 'muted', 'pos', 'neg', 'warn', 'neg-strong', 'accent-soft', 'pos-soft',
         'neg-soft', 'warn-soft', 'hero-bg', 'hero-fg', 'hero-muted', 'hero-num', 'seg-1', 'seg-2', 'seg-3',
+        'ch-1', 'ch-2', 'ch-3', 'ch-4', 'ch-5', 'ch-6', 'ch-bar', 'ch-hi', 'grid',
       ];
       for (final p in AppTheme.todasLasPaletas) {
         for (final k in claro) {
           expect(p.claro.containsKey(k), isTrue, reason: 'paleta ${p.id} claro sin "$k"');
         }
-        for (final k in const ['bg', 'surface', 'text', 'accent', 'pos', 'neg']) {
+        for (final k in const ['bg', 'surface', 'text', 'accent', 'pos', 'neg', 'ch-1', 'ch-2', 'ch-3', 'ch-4', 'ch-5', 'ch-6', 'ch-bar', 'ch-hi', 'grid']) {
           expect(p.oscuro.containsKey(k), isTrue, reason: 'paleta ${p.id} oscuro sin "$k"');
         }
         for (final k in const ['p-bg-flat', 'p-bg-paper', 'p-bg-grouped']) {
