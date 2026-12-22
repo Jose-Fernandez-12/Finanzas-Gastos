@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -12,6 +13,8 @@ import '../providers/gastos_provider.dart';
 import '../providers/presupuesto_provider.dart';
 import '../models/gasto_fijo.dart';
 
+/// Gastos · sistema G (tablero Open Design): total del mes con reparto
+/// fijos/variables, pendientes por pagar e historial.
 class GastosScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
@@ -21,13 +24,15 @@ class GastosScreen extends ConsumerStatefulWidget {
   ConsumerState<GastosScreen> createState() => _GastosScreenState();
 }
 
+/// ¿El gasto ya se pagó en el mes actual? (misma regla que la fila).
+bool _pagadoEsteMes(GastoFijo g) {
+  final ultimo = g.fechaUltimoPago;
+  final mesActualStr = DateTime.now().toString().substring(0, 7);
+  return ultimo != null && ultimo.startsWith(mesActualStr);
+}
+
 class _GastosScreenState extends ConsumerState<GastosScreen> {
   final String _mes = mesActual();
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,81 +41,137 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
       child: Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: Text('Gastos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            onPressed: () => ref.refrescarDatos(),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'fab_gastos',
-        onPressed: () => _showForm(context, ref),
-        backgroundColor: AppTheme.colorGastos,
-        child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
-      ),
-      body: gastosAsync.when(
-        loading: () => const EstadoCargando(),
-        error: (err, _) => EstadoError(error: err),
-        data: (gastosList) {
-          final mesStr = _mes;
-          double total = 0.0;
-          for(var g in gastosList) {
-            total += g.monto;
-          }
+        body: RefreshIndicator(
+          color: AppTheme.primary,
+          onRefresh: () async => ref.refrescarDatos(),
+          child: gastosAsync.when(
+            loading: () => const EstadoCargando(),
+            error: (err, _) => EstadoError(error: err),
+            data: (gastosList) {
+              final total = gastosList.fold<double>(0, (s, g) => s + g.monto);
+              final fijos = gastosList.where((g) => g.esFijo == 1).fold<double>(0, (s, g) => s + g.monto);
+              final variables = total - fijos;
+              final pendientes = gastosList.where((g) => g.esFijo == 1 && !_pagadoEsteMes(g)).toList();
+              final ordenados = [...gastosList]..sort((a, b) => b.mesReferencia.compareTo(a.mesReferencia));
 
-          return Column(
-            children: [
-              // Header total del mes estilo summary-card del HTML
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: _TotalBanner(
-                  label: 'Total Gastos (${formatMes(mesStr)})',
-                  monto: total,
-                  color: AppTheme.colorGastos,
-                ),
-              ),
+              return ListView(
+                padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
+                children: [
+                  GCabeceraSecundaria(
+                    titulo: 'Gastos',
+                    tooltipVolver: 'Volver',
+                    onVolver: () => Navigator.maybePop(context),
+                    accion: GIconoBoton(
+                      icono: Icons.refresh_rounded,
+                      tooltip: 'Actualizar',
+                      onTap: () => ref.refrescarDatos(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
 
-              // Historial header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Historial de Gastos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                    Text(formatMes(mesStr), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.colorGastos)),
-                  ],
-                ),
-              ),
-
-              // Lista
-              Expanded(
-                child: gastosList.isEmpty
-                    ? Center(child: Text('Sin gastos registrados en ${formatMes(mesStr)}', style: TextStyle(color: AppTheme.textSecondary)))
-                    : RefreshIndicator(
-                        color: AppTheme.primary,
-                        onRefresh: () async => ref.refrescarDatos(),
-                        child: ListView.builder(
-                          padding:     const EdgeInsets.all(16).copyWith(top: 4),
-                          itemCount:   gastosList.length,
-                          itemBuilder: (ctx, i) => _GastoItem(
-                            gasto: gastosList[i],
-                            onEdit: () => _showForm(context, ref, gasto: gastosList[i]),
-                            onDelete: () => _confirmDelete(context, ref, gastosList[i]),
+                  // ── Total del mes ──────────────────────────────────
+                  GHero(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GEtiqueta('Gastos de ${formatMes(_mes)}'),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '−${formatCOP(total)}',
+                            style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
                           ),
                         ),
+                        if (total > 0) ...[
+                          const SizedBox(height: 14),
+                          GReparto(partes: [
+                            (fijos, AppTheme.primary),
+                            (variables, AppTheme.segGastos),
+                          ]),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              _Clave(color: AppTheme.primary, texto: 'Fijos ${formatCOP(fijos)}'),
+                              const SizedBox(width: 16),
+                              _Clave(color: AppTheme.segGastos, texto: 'Variables ${formatCOP(variables)}'),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: AppTheme.onPrimary,
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
                       ),
-              ),
-            ],
-          );
-        },
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Nuevo gasto', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      onPressed: () => _showForm(context, ref),
+                    ),
+                  ),
+
+                  // ── Pendientes de pago ─────────────────────────────
+                  if (pendientes.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    GSeccion(titulo: 'Por pagar este mes'),
+                    const SizedBox(height: 8),
+                    GLista(filas: [
+                      for (final g in pendientes)
+                        GFila(
+                          leading: GIcono(getCategoryIcon(g.categoriaIcono ?? 'shopping_cart'), tono: GTono.alerta),
+                          titulo: g.nombre,
+                          meta: 'Día ${g.diaPago} · ${formatCOP(g.monto)}',
+                          trailing: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                              foregroundColor: AppTheme.posColor,
+                            ),
+                            onPressed: () async {
+                              await LocalRepository.instance.pagarGastoFijo(g.id);
+                              if (context.mounted) ref.refrescarDatos();
+                            },
+                            child: const Text('Marcar pagado', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                    ]),
+                  ],
+
+                  // ── Historial ──────────────────────────────────────
+                  const SizedBox(height: 20),
+                  GSeccion(titulo: 'Historial de gastos'),
+                  const SizedBox(height: 8),
+                  if (gastosList.isEmpty)
+                    GTarjeta(
+                      child: Text(
+                        'Sin gastos registrados en ${formatMes(_mes)}.',
+                        style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                      ),
+                    )
+                  else
+                    GLista(filas: [
+                      for (final g in ordenados)
+                        _FilaGasto(
+                          gasto: g,
+                          onEdit: () => _showForm(context, ref, gasto: g),
+                          onDelete: () => _confirmDelete(context, ref, g),
+                        ),
+                    ]),
+                ],
+              );
+            },
+          ),
+        ),
       ),
-    ),
     );
   }
 
@@ -154,187 +215,84 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
   }
 }
 
-class _TotalBanner extends StatelessWidget {
-  final String label;
-  final double monto;
-  final Color  color;
-  const _TotalBanner({required this.label, required this.monto, required this.color});
+/// Clave de color del reparto (punto + texto).
+class _Clave extends StatelessWidget {
+  final Color color;
+  final String texto;
+  const _Clave({required this.color, required this.texto});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width:   double.infinity,
-    decoration: BoxDecoration(
-      color: AppTheme.bgCard,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppTheme.borderLight),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withAlpha(5),
-          blurRadius: 6,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        // Línea decorativa superior en degradado
-        Positioned(
-          top: 0, left: 0, right: 0,
-          child: Container(
-            height: 4,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              gradient: LinearGradient(
-                colors: [color, color.withAlpha(120)],
-              ),
-            ),
+  Widget build(BuildContext context) {
+    return Flexible(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 4),
-              Text(label.toUpperCase(), style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-              const SizedBox(height: 6),
-              Text(
-                '-${formatCOP(monto)}', 
-                style: AppTheme.monoStyle(color: AppTheme.colorGastos, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.5)
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.trending_down_rounded, color: color, size: 14),
-                    const SizedBox(width: 4),
-                    const Text(
-                      'Avance presupuesto', 
-                      style: TextStyle(color: AppTheme.colorGastos, fontSize: 12, fontWeight: FontWeight.w600)
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
-class _GastoItem extends ConsumerWidget {
+/// Fila del historial: monto, marcar pagado si aplica, editar o eliminar.
+class _FilaGasto extends ConsumerWidget {
   final GastoFijo gasto;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  const _GastoItem({required this.gasto, required this.onEdit, required this.onDelete});
+  const _FilaGasto({required this.gasto, required this.onEdit, required this.onDelete});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = hexToColor(gasto.categoriaColor ?? '#EF4444');
-    final String? ultimoPago = gasto.fechaUltimoPago;
-    final String currentMonth = DateTime.now().toString().substring(0, 7);
-    final bool isPaidThisMonth = ultimoPago != null && ultimoPago.startsWith(currentMonth);
-    final bool esFijo = gasto.esFijo == 1;
-    final String mesRef = gasto.mesReferencia.isNotEmpty ? gasto.mesReferencia : currentMonth;
-    final String catIconName = gasto.categoriaIcono ?? 'shopping_cart';
-    final IconData icon = isPaidThisMonth ? Icons.check_circle_rounded : getCategoryIcon(catIconName);
-    final Color itemColor = isPaidThisMonth ? Colors.green : color;
+    final pagado = _pagadoEsteMes(gasto);
+    final esFijo = gasto.esFijo == 1;
+    final mesRef = gasto.mesReferencia.isNotEmpty ? gasto.mesReferencia : DateTime.now().toString().substring(0, 7);
 
-    return GestureDetector(
-      onTap: () {},
-      child: Container(
-        margin:  const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isPaidThisMonth ? Colors.green.withAlpha(12) : AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: isPaidThisMonth ? Colors.green.withAlpha(50) : AppTheme.borderLight),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(4),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: itemColor.withAlpha(20), 
-              borderRadius: BorderRadius.circular(12)
-            ),
-            child: Icon(icon, color: itemColor, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  gasto.nombre, 
-                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14)
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  esFijo
-                      ? '${gasto.categoriaNombre ?? 'Fijo'} • Fijo mensual • Día ${gasto.diaPago}'
-                      : '${gasto.categoriaNombre ?? 'Variable'} • Gasto del mes (${formatMes(mesRef)})',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '-${formatCOP(gasto.monto)}',
-                style: AppTheme.monoStyle(color: AppTheme.colorGastos, fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-              const SizedBox(height: 2),
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_horiz_rounded, color: AppTheme.textMuted, size: 18),
-                color: AppTheme.bgCard,
-                onSelected: (val) async {
-                  if (val == 'pay') {
-                    try {
-                      await LocalRepository.instance.pagarGastoFijo(gasto.id);
-
-                      if (context.mounted) {
-                        ref.refrescarDatos();
-                      }
-                    } catch (e) {
-                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al pagar: $e')));
-                    }
-                  }
-                  if (val == 'edit') onEdit();
-                  if (val == 'delete') onDelete();
-                },
-                itemBuilder: (ctx) => [
-                  if (!isPaidThisMonth)
-                    const PopupMenuItem(value: 'pay', child: Text('Marcar Pagado', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold))),
-                  const PopupMenuItem(value: 'edit', child: Text('Editar')),
-                  const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
-                ],
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
+    return GFila(
+      leading: GIcono(
+        pagado ? Icons.check_circle_rounded : getCategoryIcon(gasto.categoriaIcono ?? 'shopping_cart'),
+        tono: pagado ? GTono.entrada : GTono.neutral,
+      ),
+      titulo: gasto.nombre,
+      meta: esFijo
+          ? '${gasto.categoriaNombre ?? 'Fijo'} · Fijo mensual · Día ${gasto.diaPago}'
+          : '${gasto.categoriaNombre ?? 'Variable'} · ${formatMes(mesRef)}',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GCifra('−${formatCOP(gasto.monto)}', tamano: 15, peso: FontWeight.w700),
+          PopupMenuButton<String>(
+            tooltip: 'Opciones',
+            icon: Icon(Icons.more_vert_rounded, color: AppTheme.textMuted, size: 20),
+            color: AppTheme.bgCard,
+            onSelected: (val) async {
+              if (val == 'pay') {
+                try {
+                  await LocalRepository.instance.pagarGastoFijo(gasto.id);
+                  if (context.mounted) ref.refrescarDatos();
+                } catch (e) {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al pagar: $e')));
+                }
+              }
+              if (val == 'edit') onEdit();
+              if (val == 'delete') onDelete();
+            },
+            itemBuilder: (ctx) => [
+              if (!pagado)
+                const PopupMenuItem(value: 'pay', child: Text('Marcar pagado', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold))),
+              const PopupMenuItem(value: 'edit', child: Text('Editar')),
+              const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
             ],
           ),
         ],
       ),
-      ),
+      onTap: onEdit,
     );
   }
 }
@@ -493,7 +451,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
         'es_fijo':      _esFijo ? 1 : 0,
         'mes_referencia': mesActual(),
       };
-      
+
       if (widget.gastoExistente != null) {
         await LocalRepository.instance.updateGastoFijo(widget.gastoExistente!.id, data);
       } else {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -10,8 +11,9 @@ import '../core/local_repository.dart';
 import '../providers/ingresos_provider.dart';
 
 import '../models/ingreso.dart';
-import 'presupuesto_base_cero_screen.dart';
 
+/// Ingresos · sistema G (tablero Open Design): total del mes con reparto
+/// fijos/variables, alta y lista del historial.
 class IngresosScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
@@ -25,113 +27,114 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
   final String _mes = mesActual();
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ingresosAsync = ref.watch(ingresosProvider(_mes));
     return AbrirAlIniciar(
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
       child: Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: Text('Ingresos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        iconTheme: IconThemeData(color: AppTheme.textPrimary),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            onPressed: () => ref.refrescarDatos(),
-          ),
-        ],
-      ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton.small(
-            heroTag: 'fab_presupuesto',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-              );
-            },
-            backgroundColor: const Color(0xFFFF8A3D),
-            child: const Icon(Icons.mail_rounded, color: Colors.white, size: 20),
-          ),
-          const SizedBox(height: 10),
-          FloatingActionButton(
-            heroTag: 'fab_ingresos',
-            onPressed: () => _showForm(context, ref),
-            backgroundColor: AppTheme.colorIngresos,
-            child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
-          ),
-        ],
-      ),
-      body: ingresosAsync.when(
-        loading: () => const EstadoCargando(),
-        error: (err, _) => EstadoError(error: err),
-        data: (ingresosList) {
-          double total = 0.0;
-          for(var i in ingresosList) {
-            total += i.monto;
-          }
+        body: RefreshIndicator(
+          color: AppTheme.primary,
+          onRefresh: () async => ref.refrescarDatos(),
+          child: ingresosAsync.when(
+            loading: () => const EstadoCargando(),
+            error: (err, _) => EstadoError(error: err),
+            data: (ingresosList) {
+              final total = ingresosList.fold<double>(0, (s, i) => s + i.monto);
+              final fijos = ingresosList.where((i) => i.esFijo == 1).fold<double>(0, (s, i) => s + i.monto);
+              final variables = total - fijos;
 
-          return Column(
-            children: [
-              // Header total del mes estilo summary-card del HTML
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: _TotalBanner(
-                  label: 'Total Mes Actual',
-                  monto: total,
-                  color: AppTheme.colorIngresos,
-                ),
-              ),
-              
-              // Historial header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Historial Reciente', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                    Text(formatMes(_mes), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.primary)),
-                  ],
-                ),
-              ),
+              return ListView(
+                padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
+                children: [
+                  GCabeceraSecundaria(
+                    titulo: 'Ingresos',
+                    tooltipVolver: 'Volver',
+                    onVolver: () => Navigator.maybePop(context),
+                    accion: GIconoBoton(
+                      icono: Icons.refresh_rounded,
+                      tooltip: 'Actualizar',
+                      onTap: () => ref.refrescarDatos(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
 
-              // Lista
-              Expanded(
-                child: ingresosList.isEmpty
-                    ? EstadoVacio(
-                        icono: Icons.trending_up_rounded,
-                        mensaje: 'Sin ingresos registrados este mes',
-                        accionLabel: 'Registrar ingreso',
-                        onAccion: () => _showForm(context, ref),
-                      )
-                    : RefreshIndicator(
-                        color: AppTheme.primary,
-                        onRefresh: () async => ref.refrescarDatos(),
-                        child: ListView.builder(
-                          padding:     const EdgeInsets.all(16).copyWith(top: 4),
-                          itemCount:   ingresosList.length,
-                          itemBuilder: (ctx, i) => _IngresoItem(
-                            ingreso: ingresosList[i],
-                            onEdit: (ingresoToEdit) => _showForm(context, ref, ingreso: ingresoToEdit),
+                  // ── Total del mes ──────────────────────────────────
+                  GHero(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GEtiqueta('Ingresos de ${formatMes(_mes)}'),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '+${formatCOP(total)}',
+                            style: AppTheme.monoStyle(color: AppTheme.posColor, fontSize: 34, fontWeight: FontWeight.w700),
                           ),
                         ),
+                        if (total > 0) ...[
+                          const SizedBox(height: 14),
+                          GReparto(partes: [
+                            (fijos, AppTheme.primary),
+                            (variables, AppTheme.posColor),
+                          ]),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              _Clave(color: AppTheme.primary, texto: 'Fijos ${formatCOP(fijos)}'),
+                              const SizedBox(width: 16),
+                              _Clave(color: AppTheme.posColor, texto: 'Variables ${formatCOP(variables)}'),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: AppTheme.onPrimary,
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
                       ),
-              ),
-            ],
-          );
-        },
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Nuevo ingreso', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      onPressed: () => _showForm(context, ref),
+                    ),
+                  ),
+
+                  // ── Historial ──────────────────────────────────────
+                  const SizedBox(height: 20),
+                  GSeccion(titulo: 'Historial reciente'),
+                  const SizedBox(height: 8),
+                  if (ingresosList.isEmpty)
+                    EstadoVacio(
+                      icono: Icons.trending_up_rounded,
+                      mensaje: 'Sin ingresos registrados este mes. Registra tu salario u otros ingresos.',
+                      accionLabel: 'Registrar ingreso',
+                      onAccion: () => _showForm(context, ref),
+                    )
+                  else
+                    GLista(filas: [
+                      for (final i in ([...ingresosList]..sort((a, b) => b.fecha.compareTo(a.fecha))))
+                        _FilaIngreso(
+                          ingreso: i,
+                          onTap: () => _showForm(context, ref, ingreso: i),
+                        ),
+                    ]),
+                ],
+              );
+            },
+          ),
+        ),
       ),
-    ),
     );
   }
 
@@ -151,157 +154,48 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
   }
 }
 
-class _TotalBanner extends StatelessWidget {
-  final String label;
-  final double monto;
-  final Color  color;
-  const _TotalBanner({required this.label, required this.monto, required this.color});
+/// Clave de color del reparto (punto + texto).
+class _Clave extends StatelessWidget {
+  final Color color;
+  final String texto;
+  const _Clave({required this.color, required this.texto});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width:   double.infinity,
-    decoration: BoxDecoration(
-      color: AppTheme.bgCard,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppTheme.borderLight),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withAlpha(5),
-          blurRadius: 6,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        // Línea decorativa superior en degradado
-        Positioned(
-          top: 0, left: 0, right: 0,
-          child: Container(
-            height: 4,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              gradient: LinearGradient(
-                colors: [color, color.withAlpha(120)],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 4),
-              Text(label.toUpperCase(), style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-              const SizedBox(height: 6),
-              Text(
-                formatCOP(monto), 
-                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.5)
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.trending_up_rounded, color: color, size: 14),
-                    const SizedBox(width: 4),
-                    const Text(
-                      '+12.5% vs. anterior', 
-                      style: TextStyle(color: AppTheme.colorIngresos, fontSize: 12, fontWeight: FontWeight.w600)
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _IngresoItem extends ConsumerWidget {
-  final Ingreso ingreso;
-  final Function(Ingreso) onEdit;
-  const _IngresoItem({required this.ingreso, required this.onEdit});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final color = hexToColor(ingreso.categoriaColor ?? '#10B981');
-    final String catIconName = ingreso.categoriaIcono ?? 'trending_up';
-    final IconData icon = getCategoryIcon(catIconName);
-
-    return GestureDetector(
-      onTap: () {},
-      child: Container(
-        margin:  const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.borderLight),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(4),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color.withAlpha(20), 
-              borderRadius: BorderRadius.circular(12)
-            ),
-            child: Icon(icon, color: color, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  ingreso.descripcion ?? '', 
-                  style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14)
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${ingreso.categoriaNombre ?? 'General'} • ${formatFecha(ingreso.fecha)}',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)
-                ),
-              ],
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '+${formatCOP(ingreso.monto)}',
-                style: AppTheme.monoStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-              const SizedBox(width: 12),
-              IconButton(
-                icon: Icon(Icons.edit_rounded, color: AppTheme.textMuted, size: 18),
-                onPressed: () => onEdit(ingreso),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    return Flexible(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
           ),
         ],
       ),
-      ),
+    );
+  }
+}
+
+/// Fila del historial de ingresos: icono de la categoría, descripción y monto.
+class _FilaIngreso extends StatelessWidget {
+  final Ingreso ingreso;
+  final VoidCallback onTap;
+  const _FilaIngreso({required this.ingreso, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fijo = ingreso.esFijo == 1 ? ' · Fijo mensual' : '';
+    return GFila(
+      leading: GIcono(getCategoryIcon(ingreso.categoriaIcono ?? 'trending_up'), tono: GTono.entrada),
+      titulo: ingreso.descripcion ?? '',
+      meta: '${ingreso.categoriaNombre ?? 'General'}$fijo · ${formatFecha(ingreso.fecha)}',
+      trailing: GCifra('+${formatCOP(ingreso.monto)}', color: AppTheme.posColor, tamano: 15, peso: FontWeight.w700),
+      chevron: true,
+      onTap: onTap,
     );
   }
 }

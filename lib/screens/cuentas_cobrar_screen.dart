@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -11,6 +12,8 @@ import '../providers/cuentas_cobrar_provider.dart';
 
 import '../models/cuenta_cobrar.dart';
 
+/// Cuentas por cobrar · sistema G (tablero Open Design): total pendiente y una
+/// tarjeta por deudor con estado, avance y registro de pagos.
 class CuentasCobrarScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
@@ -22,90 +25,104 @@ class CuentasCobrarScreen extends ConsumerStatefulWidget {
 
 class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
   @override
-  // initState not needed since watch handles initial load
-
-  @override
   Widget build(BuildContext context) {
     final cuentasAsync = ref.watch(cuentasCobrarProvider);
     return AbrirAlIniciar(
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
       child: Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: Text('Cuentas por Cobrar', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
         backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        iconTheme: IconThemeData(color: AppTheme.textPrimary),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            onPressed: () => ref.refrescarDatos(),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'fab_cuentas_cobrar',
-        onPressed: () => _showForm(context, ref),
-        backgroundColor: AppTheme.primary,
-        child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 28),
-      ),
-      body: cuentasAsync.when(
-        loading: () => const EstadoCargando(),
-        error: (err, _) => EstadoError(error: err),
-        data: (cuentasList) {
-          // Calcular el total pendiente de cobro
-          double totalPendiente = 0.0;
-          for (var c in cuentasList) {
-            if (c.estado != 'CANCELADO') {
-              totalPendiente += c.saldoPendiente;
-            }
-          }
+        body: RefreshIndicator(
+          color: AppTheme.primary,
+          onRefresh: () async => ref.refrescarDatos(),
+          child: cuentasAsync.when(
+            loading: () => const EstadoCargando(),
+            error: (err, _) => EstadoError(error: err),
+            data: (cuentasList) {
+              // Total pendiente de cobro (sin las canceladas).
+              final activas = cuentasList.where((c) => c.estado != 'CANCELADO').toList();
+              final totalPendiente = activas.fold<double>(0, (s, c) => s + c.saldoPendiente);
+              final deudoresConSaldo = activas.where((c) => c.saldoPendiente > 0).length;
 
-          return Column(
-            children: [
-              // Summary card at the top
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: _SummaryCard(monto: totalPendiente),
-              ),
+              return ListView(
+                padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
+                children: [
+                  GCabeceraSecundaria(
+                    titulo: 'Cuentas por cobrar',
+                    tooltipVolver: 'Volver',
+                    onVolver: () => Navigator.maybePop(context),
+                    accion: GIconoBoton(
+                      icono: Icons.refresh_rounded,
+                      tooltip: 'Actualizar',
+                      onTap: () => ref.refrescarDatos(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
 
-              // Title Section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Deudores activos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                  ],
-                ),
-              ),
-
-              Expanded(
-                child: cuentasList.isEmpty
-                    ? Center(child: Text('Sin cuentas por cobrar', style: TextStyle(color: AppTheme.textSecondary)))
-                    : RefreshIndicator(
-                        color: AppTheme.primary,
-                        onRefresh: () async => ref.refrescarDatos(),
-                        child: ListView.builder(
-                          padding: const EdgeInsets.all(16).copyWith(top: 4),
-                          itemCount: cuentasList.length,
-                          itemBuilder: (ctx, i) => _CuentaItem(
-                            cuenta: cuentasList[i],
-                            onPago: (monto) {
-                              ref.refrescarDatos();
-
-                            },
-                            onEdit: () => _showForm(context, ref, cuenta: cuentasList[i]),
+                  GHero(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const GEtiqueta('Total pendiente'),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            formatCOP(totalPendiente),
+                            style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700),
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$deudoresConSaldo ${deudoresConSaldo == 1 ? 'deudor activo' : 'deudores activos'}',
+                          style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: AppTheme.onPrimary,
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
                       ),
-              ),
-            ],
-          );
-        },
+                      icon: const Icon(Icons.person_add_rounded, size: 20),
+                      label: const Text('Nuevo deudor', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      onPressed: () => _showForm(context, ref),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+                  GSeccion(titulo: 'Deudores'),
+                  const SizedBox(height: 8),
+                  if (cuentasList.isEmpty)
+                    GTarjeta(
+                      child: Text(
+                        'Sin cuentas por cobrar. Cuando prestes dinero, regístralo aquí para no olvidarlo.',
+                        style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                      ),
+                    )
+                  else
+                    for (final c in cuentasList) ...[
+                      _CuentaItem(
+                        cuenta: c,
+                        onPago: (monto) => ref.refrescarDatos(),
+                        onEdit: () => _showForm(context, ref, cuenta: c),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                ],
+              );
+            },
+          ),
+        ),
       ),
-    ),
     );
   }
 
@@ -125,220 +142,108 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  final double monto;
-  const _SummaryCard({required this.monto});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0, left: 0, right: 0,
-            child: Container(
-              height: 4,
-              decoration: const BoxDecoration(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                gradient: LinearGradient(
-                  colors: [AppTheme.secondary, AppTheme.primary],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Text('TOTAL PENDIENTE', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-                const SizedBox(height: 6),
-                Text(
-                  formatCOP(monto),
-                  style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.5),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// Tarjeta de un deudor: estado, avance del pago y acciones.
 class _CuentaItem extends StatelessWidget {
   final CuentaCobrar cuenta;
   final Function(double) onPago;
   final VoidCallback onEdit;
   const _CuentaItem({required this.cuenta, required this.onPago, required this.onEdit});
 
-  String getInitials(String name) {
-    if (name.isEmpty) return '??';
-    final parts = name.trim().split(' ');
-    if (parts.length > 1) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final estado = cuenta.estado;
-    final color  = estado == 'MORA'      ? AppTheme.colorMora
-                 : estado == 'CANCELADO' ? AppTheme.colorCancelado
-                 : AppTheme.colorAlDia;
     final saldo  = cuenta.saldoPendiente;
     final total  = cuenta.montoTotal;
-    final pct    = ((total - saldo) / total * 100).clamp(0.0, 100.0);
-    final String deudorNombre = cuenta.nombreDeudor;
+    final pagado = total > 0 ? ((total - saldo) / total).clamp(0.0, 1.0) : 0.0;
+    final cancelado = estado == 'CANCELADO';
+    final saldada = saldo <= 0;
 
-    return Container(
-      margin:  const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color:        AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border:       Border.all(color: AppTheme.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(4),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
+    final (String etiqueta, GTono tono) = cancelado
+        ? ('Cancelado', GTono.neutral)
+        : saldada
+            ? ('Pagado', GTono.entrada)
+            : estado == 'MORA'
+                ? ('En mora', GTono.salida)
+                : ('Al día', GTono.entrada);
+
+    final meta = cuenta.notas ?? 'Préstamo personal';
+    final limite = cuenta.fechaPrimerVencimiento != null ? formatFecha(cuenta.fechaPrimerVencimiento!) : 'Por definir';
+
+    return GTarjeta(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Header: Avatar, Info, Status & Amount
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withAlpha(20),
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  getInitials(deudorNombre),
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      deudorNombre,
-                      style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 15),
+                      cuenta.nombreDeudor,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 16),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      cuenta.notas ?? 'Préstamo personal',
-                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
-                    ),
+                    Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    formatCOP(saldo),
-                    style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: color.withAlpha(20),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      estado == 'AL_DIA' ? 'AL DÍA' : estado.replaceAll('_', ' '),
-                      style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
+              const SizedBox(width: 8),
+              GPildora(etiqueta, tono: tono),
             ],
           ),
           const SizedBox(height: 12),
-          // Progress bar (percentage returned)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value:           pct / 100,
-              minHeight:       5,
-              backgroundColor: AppTheme.borderLight,
-              valueColor:      AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-          if (cuenta.telefono != null && cuenta.telefono!.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Tel: ${cuenta.telefono}', style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
-          ],
-          
-          // Footer: Límite & Registrar Pago (WhatsApp button omitted as requested)
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.only(top: 12),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppTheme.borderLight, style: BorderStyle.solid, width: 0.5)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Límite: ${cuenta.fechaPrimerVencimiento != null ? formatFecha(cuenta.fechaPrimerVencimiento!) : 'Por definir'}',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-                Row(
+          GBarra(valor: pagado, color: AppTheme.posColor, semantica: 'Te ha pagado ${(pagado * 100).round()}%'),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      icon: Icon(Icons.edit_rounded, size: 18, color: AppTheme.textMuted),
-                      onPressed: onEdit,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      tooltip: 'Editar',
-                    ),
-                    const SizedBox(width: 10),
-                    if (estado != 'CANCELADO')
-                      OutlinedButton(
-                        onPressed: () => _showPagoDialog(context, cuenta, onPago),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.primary,
-                          side: const BorderSide(color: AppTheme.primary),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text('Registrar pago', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      ),
+                    GCifra(formatCOP(saldo), tamano: 18, peso: FontWeight.w700),
+                    Text('pendiente de ${formatCOP(total)}',
+                        style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
                   ],
                 ),
-              ],
-            ),
+              ),
+              if (!cancelado && !saldada)
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: AppTheme.onPrimary,
+                    minimumSize: const Size(44, 44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _showPagoDialog(context, cuenta, onPago),
+                  child: const Text('Registrar pago', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Límite: $limite', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+              ),
+              if (cuenta.telefono != null && cuenta.telefono!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text('Tel: ${cuenta.telefono}', style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                ),
+              IconButton(
+                tooltip: 'Editar',
+                icon: Icon(Icons.edit_rounded, size: 18, color: AppTheme.textMuted),
+                onPressed: onEdit,
+              ),
+            ],
           ),
         ],
       ),
