@@ -226,9 +226,13 @@ class _SuperficieTokens extends StatelessWidget {
     final contenido = Padding(padding: padding, child: child);
     Widget interior = onTap == null ? contenido : InkWell(onTap: onTap, borderRadius: radio, child: contenido);
     if (colorTexto != null) {
-      interior = DefaultTextStyle.merge(
-        style: TextStyle(color: colorTexto),
-        child: IconTheme.merge(data: IconThemeData(color: colorTexto), child: interior),
+      interior = _TintaHero(
+        texto: colorTexto!,
+        muted: AppTheme.heroMuted,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: colorTexto),
+          child: IconTheme.merge(data: IconThemeData(color: colorTexto), child: interior),
+        ),
       );
     }
     return DecoratedBox(
@@ -246,6 +250,20 @@ class _SuperficieTokens extends StatelessWidget {
   }
 }
 
+/// Tinta del héroe de color: [GEtiqueta] y [GCifra] la usan si no reciben color.
+class _TintaHero extends InheritedWidget {
+  final Color texto;
+  final Color muted;
+
+  const _TintaHero({required this.texto, required this.muted, required super.child});
+
+  static _TintaHero? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_TintaHero>();
+
+  @override
+  bool updateShouldNotify(_TintaHero oldWidget) => oldWidget.texto != texto || oldWidget.muted != muted;
+}
+
 /// Etiqueta sobre una cifra. Mayúsculas y tipografía según el sistema activo.
 class GEtiqueta extends StatelessWidget {
   final String texto;
@@ -255,9 +273,10 @@ class GEtiqueta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tinta = _TintaHero.maybeOf(context);
     return Text(
       AppTheme.sistema.labelMayusculas ? texto.toUpperCase() : texto,
-      style: AppTheme.etiqueta.copyWith(color: color ?? AppTheme.textMuted),
+      style: AppTheme.etiqueta.copyWith(color: color ?? tinta?.muted ?? AppTheme.textMuted),
     );
   }
 }
@@ -438,7 +457,11 @@ class GCifra extends StatelessWidget {
       texto,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: AppTheme.monoStyle(color: color ?? AppTheme.textPrimary, fontSize: tamano, fontWeight: peso),
+      style: AppTheme.monoStyle(
+        color: color ?? _TintaHero.maybeOf(context)?.texto ?? AppTheme.textPrimary,
+        fontSize: tamano,
+        fontWeight: peso,
+      ),
     );
   }
 }

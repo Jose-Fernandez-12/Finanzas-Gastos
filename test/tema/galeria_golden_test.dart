@@ -23,7 +23,8 @@ class _Galeria extends StatelessWidget {
                 children: [
                   const GEtiqueta('Disponible'),
                   const SizedBox(height: 4),
-                  Text('\$ 1.250.000', style: AppTheme.display),
+                  Text('\$ 1.250.000',
+                      style: AppTheme.display.copyWith(color: AppTheme.heroBlanco ? AppTheme.textPrimary : AppTheme.heroNum)),
                 ],
               ),
             ),

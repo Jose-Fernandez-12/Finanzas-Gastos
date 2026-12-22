@@ -57,20 +57,45 @@ class AppTheme {
   /// Modo oscuro efectivo. Lo fija el `builder` de MaterialApp según el tema activo.
   static bool oscuro = false;
 
-  /// Valor de un token de la paleta en el modo activo (cae al claro si falta en oscuro).
+  /// Valor de un token en el modo activo. Si el sistema lo redefine en `extra`
+  /// (como hace el tablero: E pone `accent: var(--p-ink)`), gana el del sistema;
+  /// si no, el de la paleta (cae al claro si falta en oscuro).
   static Color _c(String clave) {
+    final delSistema = _colorExtra(clave);
+    if (delSistema != null) return delSistema;
     final mapa = oscuro ? _paleta.oscuro : _paleta.claro;
     return mapa[clave] ?? _paleta.claro[clave] ?? const Color(0xFFFF00FF);
   }
 
-  /// Valor literal (`#RRGGBB`) de la variable extra del sistema, si lo es.
-  /// Ej. OLED (Q) fija el fondo en #000000; los que apuntan a `var(...)` usan la paleta.
+  static final RegExp _reVarCss = RegExp(r'^var\(--(p-d-|p-)?([a-z0-9-]+)\)$');
+
+  /// `extra[clave]` del sistema traducido a color, o null si no aplica.
   static Color? _colorExtra(String clave) {
-    final v = _sistema.extra[clave];
-    if (v == null || !v.startsWith('#')) return null;
-    final hex = v.substring(1);
-    final n = int.tryParse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
-    return n == null ? null : Color(n);
+    final v = _sistema.extra[clave]?.trim();
+    if (v == null) return null;
+    return _valorCss(v);
+  }
+
+  /// Valor CSS del tablero → color. Formas que entiende:
+  /// - `#RRGGBB` → literal; `transparent` → transparente.
+  /// - `var(--p-d-X)` → paleta oscura (solo en modo oscuro).
+  /// - `var(--p-X)` → paso de la paleta (`pasos`; solo en modo claro: los pasos son de claro).
+  /// - `var(--X)` → token de la paleta en el modo activo.
+  /// Cualquier otra cosa (sombras, `none`, `color-mix`...) → null.
+  static Color? _valorCss(String v) {
+    if (v == 'transparent') return const Color(0x00000000);
+    if (v.startsWith('#')) {
+      final hex = v.substring(1);
+      final n = int.tryParse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
+      return n == null ? null : Color(n);
+    }
+    final m = _reVarCss.firstMatch(v);
+    if (m == null) return null;
+    final prefijo = m.group(1);
+    final nombre = m.group(2)!;
+    if (prefijo == 'p-d-') return oscuro ? _paleta.oscuro[nombre] : null;
+    if (prefijo == 'p-') return oscuro ? null : _paleta.pasos['p-$nombre'];
+    return (oscuro ? _paleta.oscuro : _paleta.claro)[nombre];
   }
 
   /// Paso de fondo que elige el sistema (flat / paper / grouped).
@@ -116,7 +141,7 @@ class AppTheme {
   // FONDOS Y SUPERFICIES
   // ──────────────────────────────────────────────────────────────
   /// Fondo: en claro, el paso que indica el sistema; en oscuro, el fondo oscuro de la paleta.
-  static Color get bgCanvas     => oscuro ? (_colorExtra('bg') ?? _c('bg')) : _paso('p-bg-${_sistema.fondo.name}');
+  static Color get bgCanvas     => oscuro ? _c('bg') : (_colorExtra('bg') ?? _paso('p-bg-${_sistema.fondo.name}'));
   static Color get bgCard       => _c('surface');
   static Color get bgCardWarm   => _c('surface-2');
   static Color get bgCardLight  => bgCardWarm; // Alias de bgCardWarm
@@ -171,8 +196,7 @@ class AppTheme {
   // HÉROE  (blanco en G/iOS; bloque de color en el resto)
   // ──────────────────────────────────────────────────────────────
   static bool get heroBlanco => _sistema.heroBlanco;
-  /// Editorial (M) deja el héroe abierto: `extra['hero-bg']` = transparent.
-  static Color get heroBg    => _sistema.extra['hero-bg'] == 'transparent' ? const Color(0x00000000) : _c('hero-bg');
+  static Color get heroBg    => _c('hero-bg');
   static Color get heroFg    => _c('hero-fg');
   static Color get heroMuted => _c('hero-muted');
   static Color get heroNum   => _c('hero-num');
@@ -211,6 +235,9 @@ class AppTheme {
 
   /// Radio del botón central (FAB); `null` = círculo.
   static double? get fabRadius => _sistema.fabRadius;
+
+  /// Desplazamiento vertical del FAB (negativo = sube por encima de la barra).
+  static double get fabLift => _sistema.fabLift;
 
   /// Sombra de tarjeta: 0 ninguna, 1 suave, 2 dura desplazada (brutalista).
   static List<BoxShadow> get sombraTarjeta {

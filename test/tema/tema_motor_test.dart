@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gastos_e_ingresos/core/theme.dart';
 import 'package:gastos_e_ingresos/providers/tema_provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:gastos_e_ingresos/screens/apariencia_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,6 +113,78 @@ void main() {
     test('id desconocido cae al valor por defecto', () {
       expect(AppTheme.sistemaPorId('zz').id, 'g');
       expect(AppTheme.paletaPorId('99').id, '2');
+    });
+  });
+
+  group('overrides del sistema (extra)', () {
+    test('E (brutalista) pone el acento en tinta: accent = var(--p-ink) → paso p-ink', () {
+      AppTheme.activar('2', 'e');
+      AppTheme.oscuro = false;
+      expect(AppTheme.primary, AppTheme.paleta.pasos['p-ink']);
+      expect(AppTheme.primary, isNot(AppTheme.paleta.claro['accent']));
+      AppTheme.activar('2', 'g');
+    });
+
+    test('G en oscuro NO usa el fondo claro de la paleta (var(--p-bg-grouped) solo vale en claro)', () {
+      AppTheme.activar('2', 'g');
+      AppTheme.oscuro = true;
+      expect(AppTheme.bgCanvas, AppTheme.paleta.oscuro['bg']);
+      expect(AppTheme.bgCanvas, isNot(AppTheme.paleta.pasos['p-bg-grouped']));
+      AppTheme.oscuro = false;
+    });
+
+    test('G en claro usa el fondo agrupado del sistema', () {
+      AppTheme.activar('2', 'g');
+      AppTheme.oscuro = false;
+      expect(AppTheme.bgCanvas, AppTheme.paleta.pasos['p-bg-grouped']);
+    });
+
+    test('M (editorial) deja el héroe transparente (hero-bg: transparent)', () {
+      AppTheme.activar('2', 'm');
+      AppTheme.oscuro = false;
+      expect(AppTheme.heroBg, const Color(0x00000000));
+      AppTheme.activar('2', 'g');
+    });
+
+    test('un héroe de color usa hero-bg de la paleta, no el blanco de G', () {
+      AppTheme.activar('2', 'e');
+      AppTheme.oscuro = false;
+      expect(AppTheme.heroBlanco, isFalse);
+      // E define hero-bg: var(--p-ink), que gana sobre el hero-bg de la paleta.
+      expect(AppTheme.heroBg, AppTheme.paleta.pasos['p-ink']);
+      expect(AppTheme.heroBg, isNot(AppTheme.paleta.claro['hero-bg']));
+      AppTheme.activar('2', 'g');
+    });
+  });
+
+  group('familias de fuente', () {
+    test('las familias (no system) las acepta google_fonts, salvo las conocidas', () {
+      // google_fonts 6.2.1 no trae Geist ni Geist Mono: esas caen a la fuente del sistema.
+      // Si aparece otra familia rechazada, esta prueba falla y hay que decidir.
+      const conocidasAusentes = {'Geist', 'Geist Mono'};
+      final catalogo = GoogleFonts.asMap().keys.toSet();
+      final faltan = <String>{};
+      for (final s in AppTheme.todosLosSistemas) {
+        for (final f in [s.fontDisplay, s.fontBody, s.fontNum]) {
+          if (f != 'system' && !catalogo.contains(f)) faltan.add(f);
+        }
+      }
+      expect(faltan, conocidasAusentes);
+    });
+  });
+
+  group('modo efectivo', () {
+    testWidgets('B (siempre oscuro) fuerza oscuro aunque la preferencia sea claro', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await TemaVisualNotifier.cargar();
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      await c.read(temaVisualProvider.notifier).elegirSistema('b');
+      await c.read(temaProvider.notifier).cambiar(ThemeMode.light);
+      expect(c.read(temaModoEfectivoProvider), ThemeMode.dark);
+
+      await c.read(temaVisualProvider.notifier).elegirSistema('g');
+      expect(c.read(temaModoEfectivoProvider), ThemeMode.light);
     });
   });
 

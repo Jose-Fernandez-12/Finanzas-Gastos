@@ -109,21 +109,24 @@ class CustomBottomNav extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // FAB elevado — se sale 18px hacia arriba
+            // Forma y elevación del sistema activo (fabRadius null = círculo; fabLift negativo = subida).
             Transform.translate(
-              offset: const Offset(0, -10),
+              offset: Offset(0, AppTheme.fabLift),
               child: Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
                   gradient: AppTheme.heroGradient,
-                  borderRadius: BorderRadius.circular(14),
+                  shape: AppTheme.fabRadius == null ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: AppTheme.fabRadius == null ? null : BorderRadius.circular(AppTheme.fabRadius!),
                   boxShadow: AppTheme.fabShadow,
                 ),
-                child: const Icon(Icons.add_rounded, color: Color(0xFF2B1000), size: 26),
+                child: Icon(Icons.add_rounded, color: AppTheme.onPrimary, size: 26),
               ),
             ),
+            // La etiqueta conserva la distancia al icono (en G: -10 y -8).
             Transform.translate(
-              offset: const Offset(0, -8),
+              offset: Offset(0, AppTheme.fabLift + 2),
               child: Text(
                 'Agregar',
                 style: TextStyle(
