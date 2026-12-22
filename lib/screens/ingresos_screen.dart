@@ -3,6 +3,7 @@ import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
+import '../widgets/dialogo_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -143,8 +144,7 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
     showModalBottomSheet(
       context:            context,
       isScrollControlled: true,
-      backgroundColor:    AppTheme.bgCard,
-      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor:    Colors.transparent,
       builder:            (_) => FormIngreso(
         ingreso: ingreso,
         onSave: (monto) {
@@ -335,36 +335,25 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
     );
   }
 
-  void _confirmDelete() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Eliminar ingreso', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('¿Seguro que deseas eliminar "${_desc.text.trim()}"?', style: TextStyle(color: AppTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              setState(() => _saving = true);
-              try {
-                await LocalRepository.instance.deleteIngreso(widget.ingreso!.id);
-                if (mounted) {
-                  Navigator.pop(context);
-                  widget.onSave(0.0);
-                }
-              } catch (e) {
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos));
-              } finally {
-                if (mounted) setState(() => _saving = false);
-              }
-            },
-            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
-          ),
-        ],
-      ),
+  void _confirmDelete() async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: 'Eliminar ingreso',
+      detalle: '¿Seguro que deseas eliminar "${_desc.text.trim()}"?',
     );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await LocalRepository.instance.deleteIngreso(widget.ingreso!.id);
+      if (mounted) {
+        Navigator.pop(context);
+        widget.onSave(0.0);
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _save() async {

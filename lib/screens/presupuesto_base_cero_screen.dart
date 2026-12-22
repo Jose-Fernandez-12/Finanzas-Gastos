@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
+import '../widgets/modal_g.dart';
+import '../widgets/forma_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
@@ -279,58 +282,45 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     final controller = TextEditingController(text: sobre.montoAsignado.toStringAsFixed(0));
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Editar: ${sobre.nombre}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Monto asignado',
-            prefixText: '\$ ',
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.edit_outlined,
+          titulo: 'Editar: ${sobre.nombre}',
+          contenido: GCampo(
+            etiqueta: 'Monto asignado',
+            child: TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              style: TextStyle(color: AppTheme.textPrimary),
+              decoration: GEntrada.importe(),
+            ),
           ),
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Guardar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            final monto = double.tryParse(controller.text) ?? 0;
+            await SobresRepository.actualizar(sobre.id!, montoAsignado: monto);
+            ref.refrescarDatos();
+            if (ctx.mounted) Navigator.pop(ctx);
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final monto = double.tryParse(controller.text) ?? 0;
-              await SobresRepository.actualizar(sobre.id!, montoAsignado: monto);
-              ref.refrescarDatos();
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
   }
 
-  void _confirmarEliminar(Sobre sobre) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar sobre'),
-        content: Text('¿Eliminar "${sobre.nombre}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.negColor),
-            onPressed: () async {
-              await SobresRepository.eliminar(sobre.id!);
-              ref.refrescarDatos();
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+  void _confirmarEliminar(Sobre sobre) async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: 'Eliminar sobre',
+      detalle: '¿Eliminar "${sobre.nombre}"?',
     );
+    if (ok == true) {
+      await SobresRepository.eliminar(sobre.id!);
+      ref.refrescarDatos();
+    }
   }
 
   void _showRegistrarGastoSobre(BuildContext context, Sobre sobre) {
@@ -445,11 +435,16 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg))),
-      builder: (ctx) => _HistorialSobreSheet(
-        sobre: sobre,
-        onUpdate: () => ref.refrescarDatos(),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: _HistorialSobreSheet(
+          sobre: sobre,
+          onUpdate: () => ref.refrescarDatos(),
+        ),
       ),
     );
   }

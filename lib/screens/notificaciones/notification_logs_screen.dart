@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/transaction_classifier.dart';
 import '../../widgets/diseno_g.dart';
+import '../../widgets/dialogo_g.dart';
 import 'gasto_detectado_dialog.dart';
 
 /// Log de notificaciones · sistema G (tablero Open Design): lista de capturas
@@ -35,19 +36,19 @@ class _NotificationLogsScreenState extends State<NotificationLogsScreen> {
   Future<void> _clearLogs() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Limpiar logs', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: Text('Se eliminaran todos los registros de notificaciones capturadas.',
-            style: TextStyle(color: AppTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.negColor, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Limpiar'),
-          ),
-        ],
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.delete_sweep_rounded,
+          peligro: true,
+          titulo: 'Limpiar logs',
+          detalle: 'Se eliminarán todos los registros de notificaciones capturadas.',
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Limpiar',
+          onSecundario: () => Navigator.pop(ctx, false),
+          onPrincipal: () => Navigator.pop(ctx, true),
+        ),
       ),
     );
     if (confirmed == true) {

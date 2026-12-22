@@ -67,7 +67,7 @@ class FormaCaja extends StatelessWidget {
       interiores = FormaSistema.interiores(spec.sombras!);
     } else {
       sombras = sombrasBase;
-      interiores = const [];
+      interiores = clave == 'card' ? FormaSistema.interiores(FormaSistema.sombraCard) : const [];
     }
 
     Widget contenido = child;
@@ -84,7 +84,7 @@ class FormaCaja extends StatelessWidget {
     // Bordes: uniforme (sólido o discontinuo), lados concretos y sombras interiores.
     final bordeArriba = spec?.bordeArriba;
     final bordeAbajo = spec?.bordeAbajo;
-    final bordeUniforme = ancho > 0 && !(spec?.bordeSoloArriba ?? false) && !(spec?.bordeSoloAbajo ?? false);
+    final bordeUniforme = ancho > 0 && !(spec?.sinBordeBase ?? false) && !(spec?.bordeSoloArriba ?? false) && !(spec?.bordeSoloAbajo ?? false);
     final pintorBorde = (bordeUniforme || bordeArriba != null || bordeAbajo != null || interiores.isNotEmpty)
         ? BordePainter(
             radio: r,
@@ -305,17 +305,19 @@ class BordePainter extends CustomPainter {
     }
     if (arriba != null) {
       final c = arriba!.color == null ? color : FormaSistema.color(arriba!.color!, tarjeta: tarjeta);
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, size.width, arriba!.ancho),
-        Paint()..color = c,
-      );
+      if (arriba!.estilo == EstiloBorde.discontinuo) {
+        _lineaDiscontinua(canvas, size.width, arriba!.ancho / 2, arriba!.ancho, c);
+      } else {
+        canvas.drawRect(Rect.fromLTWH(0, 0, size.width, arriba!.ancho), Paint()..color = c);
+      }
     }
     if (abajo != null) {
       final c = abajo!.color == null ? color : FormaSistema.color(abajo!.color!, tarjeta: tarjeta);
-      canvas.drawRect(
-        Rect.fromLTWH(0, size.height - abajo!.ancho, size.width, abajo!.ancho),
-        Paint()..color = c,
-      );
+      if (abajo!.estilo == EstiloBorde.discontinuo) {
+        _lineaDiscontinua(canvas, size.width, size.height - abajo!.ancho / 2, abajo!.ancho, c);
+      } else {
+        canvas.drawRect(Rect.fromLTWH(0, size.height - abajo!.ancho, size.width, abajo!.ancho), Paint()..color = c);
+      }
     }
     // Sombras interiores sin blur: `inset dx dy 0 spread color` ≈ franja interior.
     for (final s in interiores) {
@@ -334,6 +336,17 @@ class BordePainter extends CustomPainter {
       } else if (s.dy < 0) {
         canvas.drawRect(Rect.fromLTWH(0, size.height + s.dy, size.width, -s.dy), Paint()..color = c);
       }
+    }
+  }
+
+  void _lineaDiscontinua(Canvas canvas, double anchoTotal, double y, double grosor, Color c) {
+    final paint = Paint()
+      ..color = c
+      ..strokeWidth = grosor;
+    double x = 0;
+    while (x < anchoTotal) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 5, anchoTotal), y), paint);
+      x += 9;
     }
   }
 

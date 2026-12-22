@@ -181,8 +181,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
     showModalBottomSheet(
       context:            context,
       isScrollControlled: true,
-      backgroundColor:    AppTheme.bgCard,
-      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor:    Colors.transparent,
       builder:            (_) => FormGasto(
         gastoExistente: gasto,
         onSave: (monto) {

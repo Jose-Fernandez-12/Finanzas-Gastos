@@ -4,6 +4,7 @@ import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
 import '../../widgets/diseno_g.dart';
 import '../../widgets/modal_g.dart';
+import '../../widgets/dialogo_g.dart';
 
 class FormTarjeta extends StatefulWidget {
   final Map<String, dynamic>? tarjeta;
@@ -134,23 +135,7 @@ class _FormTarjetaState extends State<FormTarjeta> {
       if (mounted) { Navigator.pop(context); widget.onSave(); }
     } catch (e) {
       if (mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.bgCard,
-            title: Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-            content: Text(
-              e.toString().replaceAll('Exception: ', ''),
-              style: TextStyle(color: AppTheme.textSecondary),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Aceptar'),
-              ),
-            ],
-          ),
-        );
+        mostrarErrorG(context, e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -288,22 +273,9 @@ class _FormCompraState extends State<FormCompra> {
 
       if (result['ok'] == false) {
         if (mounted) {
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              backgroundColor: AppTheme.bgCard,
-              title: Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-              content: Text(
-                (result['error']?.toString() ?? 'No se pudo registrar la compra.').replaceAll('Exception: ', ''),
-                style: TextStyle(color: AppTheme.textSecondary),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Aceptar'),
-                ),
-              ],
-            ),
+          mostrarErrorG(
+            context,
+            (result['error']?.toString() ?? 'No se pudo registrar la compra.').replaceAll('Exception: ', ''),
           );
         }
         setState(() => _saving = false);
@@ -326,23 +298,7 @@ class _FormCompraState extends State<FormCompra> {
       }
     } catch (e) {
       if (mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.bgCard,
-            title: Text('Error', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-            content: Text(
-              e.toString().replaceAll('Exception: ', ''),
-              style: TextStyle(color: AppTheme.textSecondary),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Aceptar'),
-              ),
-            ],
-          ),
-        );
+        mostrarErrorG(context, e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
       if (mounted) {

@@ -4,6 +4,7 @@ import '../providers/tema_provider.dart';
 import '../core/theme.dart';
 import '../core/notification_listener_channel.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
 import 'apariencia_screen.dart';
 import 'notificaciones/notification_logs_screen.dart';
 import 'importar_bd_dialog.dart';
@@ -50,21 +51,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _borrarDatos(BuildContext context) async {
     final conf = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Borrar todos los datos?', style: TextStyle(color: AppTheme.textPrimary)),
-        content: Text(
-          'Esto eliminara la base de datos actual y restaurara los datos de prueba originales la proxima vez que abras la app. La app se cerrara.',
-          style: TextStyle(color: AppTheme.textSecondary),
+      builder: (c) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.warning_amber_rounded,
+          peligro: true,
+          titulo: '¿Borrar todos los datos?',
+          detalle: 'Esto eliminará la base de datos actual y restaurará los datos de prueba originales la próxima vez que abras la app. La app se cerrará.',
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Sí, borrar todo',
+          onSecundario: () => Navigator.pop(c, false),
+          onPrincipal: () => Navigator.pop(c, true),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.negColor, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Si, borrar todo'),
-          ),
-        ],
       ),
     );
 

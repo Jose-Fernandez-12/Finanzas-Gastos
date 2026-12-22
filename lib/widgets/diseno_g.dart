@@ -34,36 +34,64 @@ class GCabecera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: padding,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (eyebrow != null)
-                  Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textMuted)),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    titulo,
-                    // Título `.h1` del tablero: familia de display del sistema (Fraunces en d, etc.).
-                    style: AppTheme.display.copyWith(
-                      fontSize: 28,
-                      height: 1.15,
-                      color: AppTheme.textPrimary,
-                    ),
+    final tip = FormaSistema.activa?.tipografia;
+    final topSpec = FormaSistema.superficie('top');
+    final h1Size = tip?.h1FontSize ?? 28.0;
+    final h1Texto = (tip?.h1Mayusculas ?? false) ? titulo.toUpperCase() : titulo;
+    final h1Track = tip?.h1LetterSpacingEm != null ? h1Size * tip!.h1LetterSpacingEm! : null;
+    final eyebrowColor = tip?.topEyebrowColor != null
+        ? FormaSistema.color(tip!.topEyebrowColor!)
+        : AppTheme.textMuted;
+    final eyebrowWeight = tip?.topEyebrowWeight == 700 ? FontWeight.w700 : FontWeight.w500;
+    final fila = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (eyebrow != null)
+                Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: eyebrowWeight, color: eyebrowColor)),
+              Semantics(
+                header: true,
+                child: Text(
+                  h1Texto,
+                  // Título `.h1` del tablero: familia de display del sistema (Fraunces en d, 32px en m, mayúsculas en p).
+                  style: AppTheme.display.copyWith(
+                    fontSize: h1Size,
+                    letterSpacing: h1Track,
+                    height: 1.15,
+                    color: AppTheme.textPrimary,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          ?accion,
-        ],
-      ),
+        ),
+        ?accion,
+      ],
     );
+    if (topSpec != null) {
+      final fondo = topSpec.fondo != null ? FormaSistema.color(topSpec.fondo!) : AppTheme.accentSoft;
+      final bordeAbajo = topSpec.bordeAbajo;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: topSpec.padding ?? const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: fondo,
+          border: bordeAbajo == null
+              ? null
+              : Border(
+                  bottom: BorderSide(
+                    color: bordeAbajo.color != null ? FormaSistema.color(bordeAbajo.color!) : AppTheme.primary,
+                    width: bordeAbajo.ancho,
+                  ),
+                ),
+        ),
+        child: fila,
+      );
+    }
+    return Padding(padding: padding, child: fila);
   }
 }
 
@@ -236,7 +264,7 @@ class _SuperficieTokens extends StatelessWidget {
         : FormaSistema.sombras(FormaSistema.sombraCard);
     final spec = FormaSistema.superficie(clave);
     final radio = spec?.radio ?? radioBase;
-    final contenido = Padding(padding: padding, child: child);
+    final contenido = Padding(padding: spec?.padding ?? padding, child: child);
     Widget interior = onTap == null
         ? contenido
         : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(radio), child: contenido);
@@ -286,9 +314,17 @@ class GEtiqueta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tinta = _TintaHero.maybeOf(context);
+    final tip = FormaSistema.activa?.tipografia;
+    final c = color ?? tinta?.muted ?? AppTheme.textMuted;
+    final base = (tip?.labelUsaFontNum ?? false)
+        ? AppTheme.monoStyle(color: c, fontSize: 11, fontWeight: FontWeight.w600)
+        : AppTheme.etiqueta.copyWith(color: c);
+    final estilo = tip?.labelLetterSpacingEm != null
+        ? base.copyWith(letterSpacing: 11.0 * tip!.labelLetterSpacingEm!)
+        : base;
     return Text(
       AppTheme.sistema.labelMayusculas ? texto.toUpperCase() : texto,
-      style: AppTheme.etiqueta.copyWith(color: color ?? tinta?.muted ?? AppTheme.textMuted),
+      style: estilo,
     );
   }
 }
@@ -421,10 +457,11 @@ class GFila extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final padH = FormaSistema.activa?.separadores?.paddingHorizontalLi ?? 16.0;
     final fila = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: padH, vertical: 12),
         child: Row(
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 12)],

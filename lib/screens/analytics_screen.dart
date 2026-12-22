@@ -12,6 +12,9 @@ import 'reporte_detallado_screen.dart';
 import '../widgets/common_widgets.dart';
 import '../providers/proyeccion_capacidad_provider.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
+import '../widgets/modal_g.dart';
+import '../widgets/forma_g.dart';
 import 'analytics/analytics_tablero.dart';
 
 part 'analytics/analytics_tarjetas.dart';
@@ -481,42 +484,47 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Selecciona un Mes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary)),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: monthsList.length,
-                  itemBuilder: (context, idx) {
-                    final mStr = monthsList[idx];
-                    final isSelected = mStr == _selectedMonth;
-                    return ListTile(
-                      title: Text(
-                        formatMes(mStr),
-                        style: TextStyle(
-                          color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        return FormaCaja(
+          clave: 'sheet',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusSheet,
+          superiorSolo: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Selecciona un Mes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: monthsList.length,
+                    itemBuilder: (context, idx) {
+                      final mStr = monthsList[idx];
+                      final isSelected = mStr == _selectedMonth;
+                      return ListTile(
+                        title: Text(
+                          formatMes(mStr),
+                          style: TextStyle(
+                            color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
                         ),
-                      ),
-                      trailing: isSelected ? Icon(Icons.check_rounded, color: AppTheme.primary) : null,
-                      onTap: () {
-                        Navigator.pop(context);
-                        setState(() { _selectedMonth = mStr; });
-                        _fetchGastosDelMes();
-                      },
-                    );
-                  },
+                        trailing: isSelected ? Icon(Icons.check_rounded, color: AppTheme.primary) : null,
+                        onTap: () {
+                          Navigator.pop(context);
+                          setState(() { _selectedMonth = mStr; });
+                          _fetchGastosDelMes();
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

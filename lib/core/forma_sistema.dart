@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'design_overrides_datos.dart';
-import 'design_tokens_modelo.dart';
 import 'theme.dart';
 
 /// Resolución de las reglas de FORMA del tablero (`design_overrides_datos.dart`)
@@ -21,11 +20,13 @@ class FormaSistema {
   static Color colorCard(Color? tarjeta) => tarjeta ?? AppTheme.primary;
 
   /// Resuelve una referencia de color del tablero a [Color].
-  static Color color(ColorRef r, {Color? tarjeta}) {
+  static Color color(ColorRef r, {Color? tarjeta}) => _resolverColor(r, tarjeta: tarjeta);
+
+  static Color _resolverColor(ColorRef r, {Color? tarjeta, Set<String>? visitados}) {
     if (r.token == null) return r.literal ?? const Color(0x00000000);
-    Color base = _token(r.token!, tarjeta: tarjeta);
+    Color base = _token(r.token!, tarjeta: tarjeta, visitados: visitados);
     if (r.mezclarConToken != null) {
-      final otro = _token(r.mezclarConToken!, tarjeta: tarjeta);
+      final otro = _token(r.mezclarConToken!, tarjeta: tarjeta, visitados: visitados);
       // color-mix(in srgb, A p%, B) = lerp(B, A, p)
       base = Color.lerp(otro, base, r.alpha)!;
       return base;
@@ -37,9 +38,13 @@ class FormaSistema {
     return base.withAlpha((base.a * 255 * r.alpha).round());
   }
 
-  /// Color de una clave CSS sin `--`, respetando los overrides de `extra` del sistema.
-  static Color _token(String nombre, {Color? tarjeta}) {
+  /// Color de una clave CSS sin `--`, respetando `tokensColorMix` y `extra` del sistema.
+  static Color _token(String nombre, {Color? tarjeta, Set<String>? visitados}) {
     if (nombre == 'c') return colorCard(tarjeta);
+    final mix = activa?.tokensColorMix[nombre];
+    if (mix != null && !(visitados?.contains(nombre) ?? false)) {
+      return _resolverColor(mix, tarjeta: tarjeta, visitados: {...?visitados, nombre});
+    }
     final extra = AppTheme.sistema.extra[nombre];
     if (extra != null) {
       final c = _valorExtra(extra.trim(), tarjeta: tarjeta);

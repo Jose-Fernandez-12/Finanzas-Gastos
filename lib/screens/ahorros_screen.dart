@@ -5,6 +5,7 @@ import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/modal_g.dart';
+import '../widgets/forma_g.dart';
 import '../widgets/g_donut.dart';
 import '../widgets/dialogo_g.dart';
 import '../providers/datos_version_provider.dart';
@@ -99,13 +100,18 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
     showModalBottomSheet(
       context:            context,
       isScrollControlled: true,
-      backgroundColor:    AppTheme.bgCard,
-      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
-      builder:            (_) => _FormAhorro(
-        existente: bolsillo,
-        onSave: () {
-          ref.refrescarDatos();
-        },
+      backgroundColor:    Colors.transparent,
+      builder:            (_) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: _FormAhorro(
+          existente: bolsillo,
+          onSave: () {
+            ref.refrescarDatos();
+          },
+        ),
       ),
     );
   }

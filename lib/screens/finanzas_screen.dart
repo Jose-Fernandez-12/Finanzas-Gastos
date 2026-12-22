@@ -15,6 +15,8 @@ import '../providers/presupuesto_provider.dart';
 import '../models/tarjeta_credito.dart';
 import '../models/bolsillo_ahorro.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
+import '../widgets/forma_g.dart';
 import '../widgets/tarjeta_visual.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
 import 'tarjetas/tarjetas_screen.dart';
@@ -46,38 +48,43 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
   void _menuAgregar(BuildContext context, List<Map<String, dynamic>> cuentas, VoidCallback alVolver) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusLg))),
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.account_balance_rounded),
-            title: const Text('Nueva cuenta'),
-            subtitle: const Text('Débito, billetera (Nequi) o efectivo'),
-            onTap: () async {
-              Navigator.pop(ctx);
-              if (await mostrarNuevaCuenta(context)) alVolver();
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.credit_card_rounded),
-            title: const Text('Tarjeta de crédito'),
-            subtitle: const Text('Agregar o gestionar tarjetas de crédito'),
-            onTap: () {
-              Navigator.pop(ctx);
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const TarjetasScreen())).then((_) => alVolver());
-            },
-          ),
-          if (cuentas.length >= 2)
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
             ListTile(
-              leading: const Icon(Icons.swap_horiz_rounded),
-              title: const Text('Transferir entre mis cuentas'),
+              leading: const Icon(Icons.account_balance_rounded),
+              title: const Text('Nueva cuenta'),
+              subtitle: const Text('Débito, billetera (Nequi) o efectivo'),
               onTap: () async {
                 Navigator.pop(ctx);
-                if (await mostrarTransferencia(context, cuentas)) alVolver();
+                if (await mostrarNuevaCuenta(context)) alVolver();
               },
             ),
-        ]),
+            ListTile(
+              leading: const Icon(Icons.credit_card_rounded),
+              title: const Text('Tarjeta de crédito'),
+              subtitle: const Text('Agregar o gestionar tarjetas de crédito'),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const TarjetasScreen())).then((_) => alVolver());
+              },
+            ),
+            if (cuentas.length >= 2)
+              ListTile(
+                leading: const Icon(Icons.swap_horiz_rounded),
+                title: const Text('Transferir entre mis cuentas'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (await mostrarTransferencia(context, cuentas)) alVolver();
+                },
+              ),
+          ]),
+        ),
       ),
     );
   }

@@ -355,8 +355,7 @@ class _TransactionRow extends ConsumerWidget {
           showModalBottomSheet(
             context: context,
             isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+            backgroundColor: Colors.transparent,
             builder: (_) => FormIngreso(
               ingreso: tx.ingreso,
               onSave: (_) {
@@ -368,8 +367,7 @@ class _TransactionRow extends ConsumerWidget {
           showModalBottomSheet(
             context: context,
             isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+            backgroundColor: Colors.transparent,
             builder: (_) => FormGasto(
               gastoExistente: tx.gasto,
               onSave: (_) {

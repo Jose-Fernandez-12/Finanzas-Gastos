@@ -424,112 +424,86 @@ Future<void> _promptPagoCuotaDirecta(
   await showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withAlpha(25),
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              ),
-              child: Icon(Icons.payment_rounded, color: AppTheme.primary, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Confirmar pago de cuota',
-                style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$desc (Cuota $cuotaActual de $numCuotas)',
-              style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.bgCanvas,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                border: Border.all(color: AppTheme.borderLight),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Monto a pagar:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
-                  Text(
-                    formatCOP(montoCuota),
-                    style: AppTheme.monoStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                ],
-              ),
-            ),
-            if (sobres.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<int?>(
-                initialValue: sobreSeleccionadoId,
-                dropdownColor: AppTheme.bgCard,
-                style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
-                decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
+      builder: (ctx, setDialogState) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.payment_rounded,
+          titulo: 'Confirmar pago de cuota',
+          detalle: '$desc (Cuota $cuotaActual de $numCuotas)',
+          contenido: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCanvas,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: AppTheme.borderLight),
                 ),
-                items: [
-                  const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
-                  ...sobres.map((s) => DropdownMenuItem<int?>(
-                    value: s.id,
-                    child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
-                  )),
-                ],
-                onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Monto a pagar:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+                    Text(
+                      formatCOP(montoCuota),
+                      style: AppTheme.monoStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w800, fontSize: 16),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.colorIngresos,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId!);
-              if (sobreSeleccionadoId != null) {
-                await SobresRepository.registrarGastoDirecto(
-                  sobreSeleccionadoId!,
-                  montoCuota,
-                  'Pago Cuota Tarjeta - $desc',
-                );
-                ref.refrescarDatos();
-              }
-              ref.refrescarDatos();
-              if (onRefresh != null) onRefresh();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Cuota $cuotaActual de "$desc" pagada exitosamente.'),
-                    backgroundColor: AppTheme.success,
+              if (sobres.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int?>(
+                  initialValue: sobreSeleccionadoId,
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
                   ),
-                );
-              }
-            },
-            child: const Text('Confirmar Pago', style: TextStyle(fontWeight: FontWeight.bold)),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    ...sobres.map((s) => DropdownMenuItem<int?>(
+                      value: s.id,
+                      child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
+                ),
+              ],
+            ],
           ),
-        ],
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Confirmar pago',
+          colorPrincipal: AppTheme.colorIngresos,
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            Navigator.pop(ctx);
+            await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId!);
+            if (sobreSeleccionadoId != null) {
+              await SobresRepository.registrarGastoDirecto(
+                sobreSeleccionadoId!,
+                montoCuota,
+                'Pago Cuota Tarjeta - $desc',
+              );
+              ref.refrescarDatos();
+            }
+            ref.refrescarDatos();
+            if (onRefresh != null) onRefresh();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Cuota $cuotaActual de "$desc" pagada exitosamente.'),
+                  backgroundColor: AppTheme.success,
+                ),
+              );
+            }
+          },
+        ),
       ),
     ),
   );

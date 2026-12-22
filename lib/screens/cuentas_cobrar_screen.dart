@@ -3,6 +3,7 @@ import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
+import '../widgets/dialogo_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
@@ -131,8 +132,7 @@ class _CuentasCobrarScreenState extends ConsumerState<CuentasCobrarScreen> {
     showModalBottomSheet(
       context:            context,
       isScrollControlled: true,
-      backgroundColor:    AppTheme.bgCard,
-      shape:              RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor:    Colors.transparent,
       builder:            (_) => _FormCuenta(
         cuenta: cuenta,
         onSave: () {
@@ -255,44 +255,45 @@ class _CuentaItem extends StatelessWidget {
     final montoCtrl = TextEditingController();
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: Text('Pago de ${cuenta.nombreDeudor}',
-            style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
-        content: TextField(
-          controller:  montoCtrl,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style:       TextStyle(color: AppTheme.textPrimary),
-          decoration:  InputDecoration(
-            labelText: 'Monto recibido',
-            hintText:  'Max: ${formatCOP(cuenta.saldoPendiente)}',
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.payments_outlined,
+          titulo: 'Pago de ${cuenta.nombreDeudor}',
+          contenido: GCampo(
+            etiqueta: 'Monto recibido',
+            child: TextField(
+              controller: montoCtrl,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: TextStyle(color: AppTheme.textPrimary),
+              decoration: GEntrada.importe(hint: 'Máx: ${formatCOP(cuenta.saldoPendiente)}'),
+            ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              if (montoCtrl.text.isEmpty) return;
-              try {
-                await LocalRepository.instance.registrarPago(cuenta.id, {
-                  'monto_pagado': double.parse(montoCtrl.text),
-                  'fecha_pago':   DateTime.now().toIso8601String().split('T')[0],
-                });
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  onPago(double.parse(montoCtrl.text));
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos));
-                }
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Registrar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            if (montoCtrl.text.isEmpty) return;
+            try {
+              await LocalRepository.instance.registrarPago(cuenta.id, {
+                'monto_pagado': double.parse(montoCtrl.text),
+                'fecha_pago': DateTime.now().toIso8601String().split('T')[0],
+              });
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+                onPago(double.parse(montoCtrl.text));
               }
-            },
-            child: const Text('Registrar'),
-          ),
-        ],
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
+                );
+              }
+            }
+          },
+        ),
       ),
     );
   }

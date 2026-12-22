@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/abrir_al_iniciar.dart';
+import '../../widgets/forma_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
@@ -241,29 +242,34 @@ class TarjetasScreen extends ConsumerWidget {
     }
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Selecciona una tarjeta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-            const SizedBox(height: 16),
-            ...tarjetasOpt.map((t) {
-              final color = AppTheme.legible(getTarjetaColor(t.toMap()));
-              return ListTile(
-                leading: CircleAvatar(backgroundColor: color.withAlpha(40), child: Icon(Icons.credit_card_rounded, color: color)),
-                title: Text(t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco, style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                subtitle: Text('Cupo dispo: ${formatCOP(t.cupoDisponible)}', style: TextStyle(color: AppTheme.textSecondary)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showFormCompra(context, ref, tarjeta: t);
-                },
-              );
-            }),
-          ],
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Selecciona una tarjeta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+              const SizedBox(height: 16),
+              ...tarjetasOpt.map((t) {
+                final color = AppTheme.legible(getTarjetaColor(t.toMap()));
+                return ListTile(
+                  leading: CircleAvatar(backgroundColor: color.withAlpha(40), child: Icon(Icons.credit_card_rounded, color: color)),
+                  title: Text(t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco, style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  subtitle: Text('Cupo dispo: ${formatCOP(t.cupoDisponible)}', style: TextStyle(color: AppTheme.textSecondary)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showFormCompra(context, ref, tarjeta: t);
+                  },
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );
@@ -273,8 +279,7 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormTarjeta(onSave: () {
         ref.refrescarDatos();
       }),
@@ -285,8 +290,7 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormCompra(
         tarjetaId: tarjeta.id,
         compra: compra,

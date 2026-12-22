@@ -9,6 +9,7 @@ import '../../providers/tarjetas_provider.dart';
 import '../../providers/presupuesto_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/diseno_g.dart';
+import '../../widgets/dialogo_g.dart';
 import '../../widgets/tarjeta_visual.dart';
 import '../../widgets/forma_g.dart';
 import 'forms.dart';
@@ -130,8 +131,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormTarjeta(
         tarjeta: t.toMap(),
         onSave: () {
@@ -295,8 +295,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormCompra(
         tarjetaId: _tarjeta.id,
         compra: compra,
@@ -641,53 +640,51 @@ Future<void> _promptPagoCuotaConSobre(
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: AppTheme.bgCard,
-          title: Text('Confirmar pago de cuota', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Monto a pagar: ${formatCOP(montoCuota)}', style: TextStyle(color: AppTheme.textSecondary)),
-              const SizedBox(height: 16),
-              Text('Descontar este pago de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int?>(
-                initialValue: sobreSeleccionadoId,
-                dropdownColor: AppTheme.surfaceColor,
-                style: TextStyle(color: AppTheme.textPrimary),
-                items: [
-                  const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
-                  ...sobres.map((s) => DropdownMenuItem<int?>(
-                    value: s.id,
-                    child: Text('${s.nombre} (Disp: ${formatCOP(s.disponible)})'),
-                  )),
-                ],
-                onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
-                if (sobreSeleccionadoId != null) {
-                  await SobresRepository.registrarGastoDirecto(
-                    sobreSeleccionadoId!,
-                    montoCuota,
-                    'Pago Cuota Tarjeta',
-                  );
-                  ref.refrescarDatos();
-                }
-
-                onPagoCuota();
-              },
-              child: Text('PAGAR', style: TextStyle(color: AppTheme.onPrimary, fontWeight: FontWeight.bold)),
+        builder: (ctx, setDialogState) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+          child: GDialogo(
+            icono: Icons.payment_rounded,
+            titulo: 'Confirmar pago de cuota',
+            detalle: 'Monto a pagar: ${formatCOP(montoCuota)}',
+            contenido: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Descontar este pago de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int?>(
+                  initialValue: sobreSeleccionadoId,
+                  dropdownColor: AppTheme.surfaceColor,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    ...sobres.map((s) => DropdownMenuItem<int?>(
+                      value: s.id,
+                      child: Text('${s.nombre} (Disp: ${formatCOP(s.disponible)})'),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
+                ),
+              ],
             ),
-          ],
+            textoSecundario: 'Cancelar',
+            textoPrincipal: 'Pagar',
+            onSecundario: () => Navigator.pop(ctx),
+            onPrincipal: () async {
+              Navigator.pop(ctx);
+              await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
+              if (sobreSeleccionadoId != null) {
+                await SobresRepository.registrarGastoDirecto(
+                  sobreSeleccionadoId!,
+                  montoCuota,
+                  'Pago Cuota Tarjeta',
+                );
+                ref.refrescarDatos();
+              }
+              onPagoCuota();
+            },
+          ),
         ),
       ),
     );

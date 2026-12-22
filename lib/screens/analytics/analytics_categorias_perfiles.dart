@@ -106,10 +106,14 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return StatefulBuilder(
+        return FormaCaja(
+          clave: 'sheet',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusSheet,
+          superiorSolo: true,
+          child: StatefulBuilder(
           builder: (context, setModal) {
             return DraggableScrollableSheet(
               initialChildSize: 0.85,
@@ -188,6 +192,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
               },
             );
           },
+        ),
         );
       },
     );
@@ -199,10 +204,14 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet))),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return Consumer(
+        return FormaCaja(
+          clave: 'sheet',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusSheet,
+          superiorSolo: true,
+          child: Consumer(
           builder: (context, ref, _) {
             final state = ref.watch(analyticsProfileProvider);
             return DraggableScrollableSheet(
@@ -301,6 +310,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
               },
             );
           },
+        ),
         );
       },
     );
@@ -310,28 +320,29 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     final controller = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
-        title: Text('Nuevo Perfil', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nombre del perfil', hintText: 'Ej: Mi Vista Favorita'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              final nombre = controller.text.trim();
-              if (nombre.isNotEmpty) {
-                await ref.read(analyticsProfileProvider.notifier).crearPerfil(nombre, AnalyticsModuleIds.allIds);
-                if (context.mounted) Navigator.pop(context);
-              }
-            },
-            child: const Text('Crear'),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.dashboard_customize_rounded,
+          titulo: 'Nuevo perfil',
+          contenido: TextField(
+            controller: controller,
+            autofocus: true,
+            style: TextStyle(color: AppTheme.textPrimary),
+            decoration: GEntrada.texto(hint: 'Ej: Mi Vista Favorita'),
           ),
-        ],
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Crear',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            final nombre = controller.text.trim();
+            if (nombre.isNotEmpty) {
+              await ref.read(analyticsProfileProvider.notifier).crearPerfil(nombre, AnalyticsModuleIds.allIds);
+              if (ctx.mounted) Navigator.pop(ctx);
+            }
+          },
+        ),
       ),
     );
   }
@@ -340,28 +351,29 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     final controller = TextEditingController(text: nombreActual);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
-        title: Text('Renombrar Perfil', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nuevo nombre'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              final nombre = controller.text.trim();
-              if (nombre.isNotEmpty) {
-                await ref.read(analyticsProfileProvider.notifier).actualizarNombre(id, nombre);
-                if (context.mounted) Navigator.pop(context);
-              }
-            },
-            child: const Text('Guardar'),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.edit_rounded,
+          titulo: 'Renombrar perfil',
+          contenido: TextField(
+            controller: controller,
+            autofocus: true,
+            style: TextStyle(color: AppTheme.textPrimary),
+            decoration: GEntrada.texto(hint: 'Nuevo nombre'),
           ),
-        ],
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Guardar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            final nombre = controller.text.trim();
+            if (nombre.isNotEmpty) {
+              await ref.read(analyticsProfileProvider.notifier).actualizarNombre(id, nombre);
+              if (ctx.mounted) Navigator.pop(ctx);
+            }
+          },
+        ),
       ),
     );
   }
