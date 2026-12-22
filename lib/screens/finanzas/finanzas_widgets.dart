@@ -1,17 +1,19 @@
 part of '../finanzas_screen.dart';
 
-// ── Resumen: en cuentas vs deuda en tarjetas ──────────────────────────────
+// ── Resumen (tablero: «Deuda total» / «Cupo disponible» + barra de uso) ──
 
-class _ResumenFinanzas extends StatelessWidget {
+class _ResumenDeuda extends StatelessWidget {
   final double enCuentas;
   final double deuda;
   final double cupoTotal;
+  final double cupoDisponible;
   final int numTarjetas;
 
-  const _ResumenFinanzas({
+  const _ResumenDeuda({
     required this.enCuentas,
     required this.deuda,
     required this.cupoTotal,
+    required this.cupoDisponible,
     required this.numTarjetas,
   });
 
@@ -26,8 +28,8 @@ class _ResumenFinanzas extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: _Dato(etiqueta: 'En cuentas', valor: formatCOP(enCuentas), color: AppTheme.posColor)),
-              Expanded(child: _Dato(etiqueta: 'Deuda en tarjetas', valor: formatCOP(deuda), color: AppTheme.negColor)),
+              Expanded(child: _Dato(etiqueta: 'Deuda total', valor: formatCOP(deuda), color: AppTheme.textPrimary)),
+              Expanded(child: _Dato(etiqueta: 'Cupo disponible', valor: formatCOP(cupoDisponible), color: AppTheme.textPrimary)),
             ],
           ),
           if (numTarjetas > 0) ...[
@@ -36,9 +38,101 @@ class _ResumenFinanzas extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Usas ${(uso * 100).round()}% de ${formatCOP(cupoTotal)} entre $numTarjetas ${numTarjetas == 1 ? 'tarjeta' : 'tarjetas'}',
-              style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              style: AppTheme.cuerpoSecundario,
             ),
           ],
+          // Lo que no está en el tablero: saldo de cuentas de débito, billeteras y efectivo.
+          const SizedBox(height: 12),
+          Divider(height: 1, color: AppTheme.borderSoft),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: Text('En tus cuentas', style: AppTheme.cuerpoSecundario)),
+              GCifra(formatCOP(enCuentas), color: AppTheme.posColor, tamano: 15, peso: FontWeight.w700),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Deuda por tarjeta (tablero: donut «Reparto de la deuda por tarjeta») ──
+
+class _DeudaPorTarjeta extends StatelessWidget {
+  final List<TarjetaCredito> tarjetas;
+  final double deuda;
+
+  const _DeudaPorTarjeta({required this.tarjetas, required this.deuda});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <({String nombre, double valor, Color color})>[];
+    for (var i = 0; i < tarjetas.length; i++) {
+      final v = tarjetas[i].cupoTotal - tarjetas[i].cupoDisponible;
+      if (v > 0) items.add((nombre: tarjetas[i].nombreTarjeta, valor: v, color: AppTheme.chart(i + 1)));
+    }
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GEtiqueta('Deuda por tarjeta'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(
+                width: 104,
+                height: 104,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(PieChartData(
+                      sectionsSpace: 2,
+                      centerSpaceRadius: 36,
+                      startDegreeOffset: -90,
+                      sections: [
+                        for (final it in items)
+                          PieChartSectionData(color: it.color, value: it.valor, radius: 14, showTitle: false),
+                      ],
+                    )),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(formatCOP(deuda), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                        Text('deuda', style: AppTheme.etiqueta),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final it in items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Container(width: 10, height: 10, decoration: BoxDecoration(color: it.color, borderRadius: BorderRadius.circular(3))),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(it.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario)),
+                            Text('${deuda > 0 ? (it.valor / deuda * 100).round() : 0}%',
+                                style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -85,41 +179,42 @@ class _CuotasResumenCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GHero(
+    // Tablero: `section.card` con etiqueta, cifra grande, texto y botón primario de bloque.
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          GEtiqueta('Cuotas activas'),
-          const SizedBox(height: 6),
+          Text('Cuotas del mes', style: AppTheme.etiqueta),
+          const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              '${formatCOP(totalCuotas)} / mes',
-              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 30, fontWeight: FontWeight.w700),
+              formatCOP(totalCuotas),
+              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            '$count ${count == 1 ? 'compra activa' : 'compras activas'}',
-            style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
+            count == 0
+                ? 'No tienes cuotas pendientes este mes'
+                : '$count ${count == 1 ? 'compra con cuota este mes' : 'compras con cuota este mes'}',
+            style: AppTheme.cuerpoSecundario,
           ),
           if (count > 0 && onPagarCuotas != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: AppTheme.onPrimary,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
-                ),
-                icon: const Icon(Icons.flash_on_rounded, size: 18),
-                label: const Text('Pagar cuotas', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                onPressed: onPagarCuotas,
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: AppTheme.onPrimary,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusBtn)),
               ),
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: const Text('Pagar cuotas', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              onPressed: onPagarCuotas,
             ),
           ],
         ],
@@ -233,10 +328,10 @@ class _ComprasList extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '$tarjetaNombre · $numCuotas cuotas · $tasaStr% interés · cuota $cuotaActual',
+                    '$tarjetaNombre · ${cuotaActual - 1} de $numCuotas cuotas · ${formatCOP(valorCuota)}/mes · $tasaStr% int.',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: AppTheme.cuerpoSecundario,
                   ),
                   const SizedBox(height: 8),
                   GBarra(valor: pct, color: color, semantica: 'Cuotas pagadas'),
@@ -247,7 +342,12 @@ class _ComprasList extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                GCifra(formatCOP(valorCuota), tamano: 15, peso: FontWeight.w700),
+                // Tablero: saldo de la compra y cuotas que faltan.
+                GCifra(formatCOP((c['saldo_capital'] as num?)?.toDouble() ?? valorCuota), tamano: 15, peso: FontWeight.w700),
+                Text(
+                  (numCuotas - cuotaActual + 1) > 0 ? 'faltan ${numCuotas - cuotaActual + 1}' : 'saldada',
+                  style: AppTheme.cuerpoSecundario,
+                ),
                 if (!isPagadas) ...[
                   const SizedBox(height: 8),
                   FilledButton(

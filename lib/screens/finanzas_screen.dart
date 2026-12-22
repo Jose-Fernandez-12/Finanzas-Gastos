@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,8 +25,9 @@ import 'cuentas_screen.dart';
 part 'finanzas/finanzas_widgets.dart';
 part 'finanzas/modal_pagar_cuotas.dart';
 
-/// Finanzas · sistema G (tablero Open Design): resumen, carrusel de tarjetas y
-/// cuentas, cuotas del mes, compras en cuotas, metas y cuentas por cobrar.
+/// Finanzas · tablero Open Design (G): resumen de deuda y cupo, donut por tarjeta,
+/// carrusel de tarjetas, cuotas del mes y compras activas. Se conservan las cuentas
+/// de débito/billetera/efectivo, las pestañas Activas/Pagadas, metas y cuentas por cobrar.
 class FinanzasScreen extends ConsumerStatefulWidget {
   const FinanzasScreen({super.key});
 
@@ -109,7 +111,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
           children: [
             GCabecera(eyebrow: 'Tarjetas y deudas', titulo: 'Finanzas'),
 
-            // ── Resumen y carrusel: cuentas + tarjetas de crédito ──────
+            // ── Resumen de deuda y cupo (tablero) ──────────────────────
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _cuentasFuture,
               builder: (context, snap) {
@@ -118,32 +120,44 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                 final enCuentas = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
                 final deuda = tarjetas.fold<double>(0, (a, t) => a + (t.cupoTotal - t.cupoDisponible));
                 final cupoTotal = tarjetas.fold<double>(0, (a, t) => a + t.cupoTotal);
-                final items = <Object>[...cuentas, ...tarjetas];
+                final cupoDisponible = tarjetas.fold<double>(0, (a, t) => a + t.cupoDisponible);
                 final anchoTarjeta = MediaQuery.sizeOf(context).width - 32;
+                final tarjetasItems = tarjetas;
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _ResumenFinanzas(
+                      child: _ResumenDeuda(
                         enCuentas: enCuentas,
                         deuda: deuda,
                         cupoTotal: cupoTotal,
+                        cupoDisponible: cupoDisponible,
                         numTarjetas: tarjetas.length,
                       ),
                     ),
+                    if (deuda > 0) ...[
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _DeudaPorTarjeta(tarjetas: tarjetas, deuda: deuda),
+                      ),
+                    ],
+
+                    // ── Un solo carrusel: tarjetas de crédito y después cuentas ──
+                    // (débito, billetera y efectivo se conservan; cada una lleva su etiqueta).
                     const SizedBox(height: 20),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: GSeccion(
-                        titulo: 'Mis tarjetas',
+                        titulo: 'Tus tarjetas y cuentas',
                         accionLabel: '+ Agregar',
                         onAccion: () => _menuAgregar(context, cuentas, alVolver),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    if (items.isEmpty)
+                    if (tarjetasItems.isEmpty && cuentas.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: _EmptySection(
@@ -157,45 +171,24 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                         child: PageView.builder(
                           controller: _pageController,
                           onPageChanged: (i) => setState(() => _cardIndex = i),
-                          itemCount: items.length,
+                          itemCount: tarjetasItems.length + cuentas.length,
                           padEnds: false,
-                          itemBuilder: (_, i) {
-                            final it = items[i];
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: it is TarjetaCredito
-                                  ? _tarjetaCredito(context, it, alVolver)
-                                  : _cuenta(context, it as Map<String, dynamic>, alVolver),
-                            );
-                          },
+                          itemBuilder: (_, i) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: i < tarjetasItems.length
+                                ? _tarjetaCredito(context, tarjetasItems[i], alVolver)
+                                : _cuenta(context, cuentas[i - tarjetasItems.length], alVolver),
+                          ),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (var i = 0; i < items.length; i++)
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.symmetric(horizontal: 3),
-                                width: i == _cardIndex ? 20 : 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: i == _cardIndex ? AppTheme.primary : AppTheme.borderStrong,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                      _Puntos(total: tarjetasItems.length + cuentas.length, actual: _cardIndex),
                     ],
                   ],
                 );
               },
             ),
 
-            // ── Cuotas activas del mes ─────────────────────────────────
+            // ── Cuotas del mes (tablero: «Cuotas de …» con «Pagar cuotas») ──
             comprasActivasAsync.when(
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
@@ -216,11 +209,11 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
               },
             ),
 
-            // ── Compras en cuotas ──────────────────────────────────────
+            // ── Compras activas / pagadas (tablero: «Compras activas») ──
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
               child: GSeccion(
-                titulo: 'Compras en cuotas',
+                titulo: _verPagadas ? 'Compras pagadas' : 'Compras activas',
                 accionLabel: '+ Registrar',
                 onAccion: () => Navigator.push(
                   context,
@@ -247,8 +240,10 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                   final filtradas = compras.where((c) => (c['pagada'] == true) == _verPagadas).toList();
                   if (filtradas.isEmpty) {
                     return _EmptySection(
-                      icon: Icons.credit_card_rounded,
-                      message: _verPagadas ? 'Sin compras pagadas' : 'Sin compras en cuotas activas',
+                      icon: Icons.shopping_bag_outlined,
+                      message: _verPagadas
+                          ? 'Sin compras pagadas'
+                          : 'Sin compras a cuotas. Registra una compra desde el detalle de cualquier tarjeta.',
                     );
                   }
                   return _ComprasList(
@@ -260,7 +255,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
               ),
             ),
 
-            // ── Metas de ahorro ────────────────────────────────────────
+            // ── Metas de ahorro (se conserva) ──────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
               child: GSeccion(
@@ -289,7 +284,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
               ),
             ),
 
-            // ── Cuentas por cobrar ─────────────────────────────────────
+            // ── Cuentas por cobrar (se conserva) ───────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
               child: GSeccion(
@@ -335,14 +330,9 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
     );
   }
 
-  /// Últimos cuatro dígitos del nombre de la tarjeta, si los trae (p. ej. «RappiCard Visa 9207»).
-  static String? _ultimosCuatro(String nombre) {
-    final m = RegExp(r'(\d{4})\s*$').firstMatch(nombre.trim());
-    return m?.group(1);
-  }
-
   /// Tarjeta de crédito del carrusel: color de marca de la tarjeta.
   Widget _tarjetaCredito(BuildContext context, TarjetaCredito t, VoidCallback alVolver) {
+    final ultimos = RegExp(r'(\d{4})\s*$').firstMatch(t.nombreTarjeta.trim())?.group(1);
     return TarjetaVisual(
       color: hexToColor(t.color),
       nombre: t.nombreTarjeta,
@@ -350,9 +340,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
       icono: Icons.credit_card_rounded,
       cifraEtiqueta: 'Disponible',
       cifra: formatCOP(t.cupoDisponible),
-      pie: _ultimosCuatro(t.nombreTarjeta) != null
-          ? '•••• ${_ultimosCuatro(t.nombreTarjeta)}'
-          : 'Corte día ${t.fechaCorte}',
+      pie: ultimos != null ? '•••• $ultimos' : 'Corte día ${t.fechaCorte}',
       pieDerecha: 'Pago día ${t.fechaPago}',
       onTap: () => Navigator.push(
         context,
@@ -369,6 +357,36 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
         context,
         MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: c)),
       ).then((_) => alVolver()),
+    );
+  }
+}
+
+/// Indicador de página de un carrusel (la pastilla activa es más ancha).
+class _Puntos extends StatelessWidget {
+  final int total;
+  final int actual;
+  const _Puntos({required this.total, required this.actual});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < total; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == actual ? 20 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == actual ? AppTheme.primary : AppTheme.borderStrong,
+                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
