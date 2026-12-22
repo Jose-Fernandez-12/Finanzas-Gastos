@@ -685,7 +685,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: active ? AppTheme.primary : AppTheme.borderLight),
         ),
-        child: Text(label, style: TextStyle(color: active ? Colors.white : AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+        child: Text(label, style: TextStyle(color: active ? AppTheme.onPrimary : AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -783,7 +783,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

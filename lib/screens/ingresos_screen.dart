@@ -306,8 +306,8 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                       child: OutlinedButton(
                         onPressed: _saving ? null : _confirmDelete,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
-                          side: const BorderSide(color: Colors.redAccent),
+                          foregroundColor: AppTheme.negColor,
+                          side: BorderSide(color: AppTheme.negColor),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
@@ -326,7 +326,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       child: _saving
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                           : const Text('Guardar ingreso'),
                     ),
                   ),
@@ -364,7 +364,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                 if (mounted) setState(() => _saving = false);
               }
             },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
+            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
           ),
         ],
       ),

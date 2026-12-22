@@ -60,7 +60,7 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
               await LocalRepository.instance.deleteSuscripcion(s.id);
               if (mounted) ref.refrescarDatos();
             },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
+            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
           ),
         ],
       ),

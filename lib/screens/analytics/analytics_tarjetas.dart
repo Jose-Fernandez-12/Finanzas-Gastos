@@ -112,7 +112,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,7 +325,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,7 +435,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,7 +608,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,7 +700,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(4), blurRadius: 4, offset: const Offset(0, 1))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(4), blurRadius: 4, offset: const Offset(0, 1))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -804,7 +804,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: BarChart(
         BarChartData(

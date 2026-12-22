@@ -575,7 +575,7 @@ class GSegmentado extends StatelessWidget {
                   color: i == seleccionado ? AppTheme.bgCard : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   elevation: i == seleccionado && !AppTheme.oscuro ? 1 : 0,
-                  shadowColor: Colors.black26,
+                  shadowColor: AppTheme.sombra(66),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     onTap: () => onSelect(i),

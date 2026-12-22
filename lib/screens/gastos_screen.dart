@@ -207,7 +207,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                 ref.refrescarDatos();
               }
             },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
+            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
           ),
         ],
       ),
@@ -285,9 +285,9 @@ class _FilaGasto extends ConsumerWidget {
             },
             itemBuilder: (ctx) => [
               if (!pagado)
-                const PopupMenuItem(value: 'pay', child: Text('Marcar pagado', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold))),
+                PopupMenuItem(value: 'pay', child: Text('Marcar pagado', style: TextStyle(color: AppTheme.posColor, fontWeight: FontWeight.bold))),
               const PopupMenuItem(value: 'edit', child: Text('Editar')),
-              const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
+              PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor))),
             ],
           ),
         ],
@@ -427,7 +427,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                 child: ElevatedButton(
                   onPressed: _saving ? null : _save,
                   style: ElevatedButton.styleFrom(backgroundColor: AppTheme.colorGastos),
-                  child: _saving ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  child: _saving ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                                  : const Text('Guardar gasto'),
                 ),
               ),

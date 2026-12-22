@@ -265,7 +265,7 @@ class _Accion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = principal ? const Color(0xFF2B1000) : AppTheme.textPrimary;
+    final fg = principal ? AppTheme.onPrimary : AppTheme.textPrimary;
     return Material(
       color: principal ? AppTheme.primary : AppTheme.bgCard,
       shape: RoundedRectangleBorder(
@@ -477,7 +477,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                           FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: AppTheme.primary,
-                              foregroundColor: const Color(0xFF2B1000),
+                              foregroundColor: AppTheme.onPrimary,
                               minimumSize: const Size(44, 44),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -608,7 +608,7 @@ Future<void> _promptPagoCuotaConSobre(
 
                 onPagoCuota();
               },
-              child: const Text('PAGAR', style: TextStyle(color: Color(0xFF2B1000), fontWeight: FontWeight.bold)),
+              child: Text('PAGAR', style: TextStyle(color: AppTheme.onPrimary, fontWeight: FontWeight.bold)),
             ),
           ],
         ),

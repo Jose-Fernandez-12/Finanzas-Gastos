@@ -320,7 +320,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF0325C)),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.negColor),
             onPressed: () async {
               await SobresRepository.eliminar(sobre.id!);
               ref.refrescarDatos();
@@ -432,7 +432,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                   ref.refrescarDatos();
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: const Text('DESCONTAR DEL SOBRE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                child: Text('DESCONTAR DEL SOBRE', style: TextStyle(color: AppTheme.onPrimary, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
               ),
             ),
           ],

@@ -195,8 +195,8 @@ class _HistorialSobreSheetState extends State<_HistorialSobreSheet> {
                 }
                 final list = snapshot.data ?? [];
                 if (list.isEmpty) {
-                  return const Center(
-                    child: Text('No hay gastos registrados en este sobre aún.', style: TextStyle(color: Colors.grey)),
+                  return Center(
+                    child: Text('No hay gastos registrados en este sobre aún.', style: TextStyle(color: AppTheme.textMuted)),
                   );
                 }
                 return ListView.separated(
@@ -208,17 +208,17 @@ class _HistorialSobreSheetState extends State<_HistorialSobreSheet> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: isDirecto ? Colors.blue.withAlpha(20) : Colors.orange.withAlpha(20),
+                        backgroundColor: isDirecto ? AppTheme.chart(2).withAlpha(20) : AppTheme.warnColor.withAlpha(20),
                         child: Icon(
                           isDirecto ? Icons.shopping_bag_outlined : Icons.repeat,
-                          color: isDirecto ? Colors.blue : Colors.orange,
+                          color: isDirecto ? AppTheme.chart(2) : AppTheme.warnColor,
                           size: 18,
                         ),
                       ),
                       title: Text(item.concepto, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                       subtitle: Text(
                         '${item.fecha.split("T")[0]} • ${isDirecto ? "Directo" : "Gasto / Tarjeta"}',
-                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -229,7 +229,7 @@ class _HistorialSobreSheetState extends State<_HistorialSobreSheet> {
                           ),
                           if (isDirecto)
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 18),
+                              icon: Icon(Icons.delete_outline, color: AppTheme.textMuted, size: 18),
                               onPressed: () async {
                                 await SobresRepository.eliminarGastoDirecto(item.id!);
                                 _reload(notifyParent: true);

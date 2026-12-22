@@ -106,7 +106,7 @@ class TarjetasScreen extends ConsumerWidget {
                             loading: () => const SizedBox.shrink(),
                             error: (err, stack) => Padding(
                               padding: const EdgeInsets.all(20),
-                              child: Text('Error al cargar cuotas: $err', style: const TextStyle(color: Colors.red)),
+                              child: Text('Error al cargar cuotas: $err', style: TextStyle(color: AppTheme.negColor)),
                             ),
                             data: (compras) => _buildCuotasActivasSection(context, ref, tarjetas, compras),
                           ),
@@ -475,7 +475,7 @@ class _CuotaActivaCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppTheme.borderLight),
           boxShadow: [
-            BoxShadow(color: Colors.black.withAlpha(6), blurRadius: 6, offset: const Offset(0, 2)),
+            BoxShadow(color: AppTheme.sombra(6), blurRadius: 6, offset: const Offset(0, 2)),
           ],
         ),
         child: Column(

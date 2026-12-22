@@ -37,7 +37,7 @@ class SummaryCard extends StatelessWidget {
           border: Border.all(color: AppTheme.borderLight, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha(6),
+              color: AppTheme.sombra(6),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -145,7 +145,7 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
         border: Border.all(color: AppTheme.borderLight, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(8),
+            color: AppTheme.sombra(8),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -361,7 +361,7 @@ class CuotaRow extends StatelessWidget {
                       color: AppTheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Text('Pagar', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                    child: Text('Pagar', style: TextStyle(color: AppTheme.onPrimary, fontSize: 11, fontWeight: FontWeight.w600)),
                   ),
                 ),
               if (estado == 'PAGADA')
@@ -395,7 +395,7 @@ class ProgresoAhorroBar extends StatelessWidget {
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(6),
+            color: AppTheme.sombra(6),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),

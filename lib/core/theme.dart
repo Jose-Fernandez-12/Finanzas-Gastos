@@ -114,6 +114,18 @@ class AppTheme {
   static Color get secondary   => _c('ch-2');
 
   // ──────────────────────────────────────────────────────────────
+  // GRÁFICAS (ch-1..ch-6, barra, resaltado y rejilla de la paleta)
+  // ──────────────────────────────────────────────────────────────
+  /// Serie `i` (1..6) de la paleta activa, para `fl_chart` y leyendas.
+  static Color chart(int i) => _c('ch-${i.clamp(1, 6)}');
+  static Color get chartBar => _c('ch-bar');
+  static Color get chartHi  => _c('ch-hi');
+  static Color get grid     => _c('grid');
+
+  /// Sombra neutra: tinta de la paleta en claro, negro en oscuro (no se tiñe).
+  static Color sombra(int alpha) => (oscuro ? const Color(0xFF000000) : _c('text')).withAlpha(alpha);
+
+  // ──────────────────────────────────────────────────────────────
   // COLORES SEMANTICOS FINANCIEROS
   // ──────────────────────────────────────────────────────────────
   static Color get colorIngresos  => posColor;

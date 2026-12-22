@@ -41,7 +41,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Column(
         children: [
@@ -252,7 +252,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               leading: CircleAvatar(
                                 backgroundColor: isActivo ? AppTheme.primary : AppTheme.bgCardLight,
-                                child: Text('${idx + 1}', style: TextStyle(color: isActivo ? Colors.white : AppTheme.textMuted, fontWeight: FontWeight.bold, fontSize: 13)),
+                                child: Text('${idx + 1}', style: TextStyle(color: isActivo ? AppTheme.onPrimary : AppTheme.textMuted, fontWeight: FontWeight.bold, fontSize: 13)),
                               ),
                               title: Text(p.nombre, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: isActivo ? AppTheme.primary : AppTheme.textPrimary)),
                               subtitle: Text('${p.modulos.length} módulos activos${p.esPorDefecto ? ' · Por defecto' : ''}',

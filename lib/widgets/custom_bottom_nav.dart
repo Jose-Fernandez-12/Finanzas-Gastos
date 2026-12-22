@@ -36,7 +36,7 @@ class CustomBottomNav extends StatelessWidget {
         border: Border(top: BorderSide(color: AppTheme.borderSoft)),
         boxShadow: [
           BoxShadow(
-            color: Color(0x0A000000),
+            color: AppTheme.sombra(10),
             blurRadius: 16,
             offset: Offset(0, -4),
           ),

@@ -157,7 +157,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
                 ref.refrescarDatos();
               }
             },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.redAccent)),
+            child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor)),
           ),
         ],
       ),
@@ -253,9 +253,9 @@ class _BolsilloCard extends StatelessWidget {
                   if (v == 'edit') onEdit();
                   if (v == 'delete') onDelete();
                 },
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(value: 'edit', child: Text('Editar')),
-                  PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: Colors.redAccent))),
+                  PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor))),
                 ],
               ),
             ],
@@ -518,7 +518,7 @@ class _FormAhorroState extends State<_FormAhorro> {
                   onPressed: _saving ? null : _save,
                   style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, foregroundColor: AppTheme.onPrimary),
                   child: _saving
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                       : Text(isEdit ? 'Guardar cambios' : 'Crear meta'),
                 ),
               ),

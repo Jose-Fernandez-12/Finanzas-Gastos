@@ -452,8 +452,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                   ),
                   onPressed: _saving ? null : _save,
                   child: _saving
-                      ? const SizedBox(height: 20, width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(height: 20, width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                       : FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(_tipoSeleccionado == 'ingreso' ? 'Guardar ingreso' : 'Guardar gasto', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),

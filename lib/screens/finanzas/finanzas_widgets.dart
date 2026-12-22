@@ -112,7 +112,7 @@ class _CuotasResumenCard extends StatelessWidget {
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.primary,
-                  foregroundColor: const Color(0xFF2B1000),
+                  foregroundColor: AppTheme.onPrimary,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
                 ),
@@ -253,7 +253,7 @@ class _ComprasList extends ConsumerWidget {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.primary,
-                      foregroundColor: const Color(0xFF2B1000),
+                      foregroundColor: AppTheme.onPrimary,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       minimumSize: const Size(44, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

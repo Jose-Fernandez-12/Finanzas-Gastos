@@ -117,7 +117,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cerrar'),
+              child: Text('Cerrar'),
             ),
           ],
         ),
@@ -158,7 +158,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(50),
+                  color: AppTheme.borderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -351,7 +351,7 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                       child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           activeTrackColor: AppTheme.primary,
-                          inactiveTrackColor: Colors.white12,
+                          inactiveTrackColor: AppTheme.borderLight,
                           thumbColor: AppTheme.primary,
                           overlayColor: AppTheme.primary.withAlpha(40),
                           trackHeight: 4,
@@ -410,12 +410,12 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               TextFormField(
                 controller: _montoLibreController,
                 keyboardType: TextInputType.number,
-                style: AppTheme.monoStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22),
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 22),
                 decoration: InputDecoration(
                   prefixText: '\$ ',
                   prefixStyle: AppTheme.monoStyle(color: AppTheme.primary, fontWeight: FontWeight.w900, fontSize: 22),
                   hintText: '0',
-                  hintStyle: AppTheme.monoStyle(color: Colors.white24, fontWeight: FontWeight.w900, fontSize: 22),
+                  hintStyle: AppTheme.monoStyle(color: AppTheme.textMuted, fontWeight: FontWeight.w900, fontSize: 22),
                   filled: true,
                   fillColor: AppTheme.surfaceColor,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -447,14 +447,14 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: interesAhorrado > 0
-                      ? [const Color(0xFF064E3B), const Color(0xFF065F46)]
+                      ? [AppTheme.posSoft, AppTheme.posSoft]
                       : [AppTheme.surfaceColor, AppTheme.surfaceColor],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: interesAhorrado > 0 ? const Color(0xFF00916C).withAlpha(100) : AppTheme.borderLight,
+                  color: interesAhorrado > 0 ? AppTheme.posColor.withAlpha(100) : AppTheme.borderLight,
                 ),
               ),
               child: Column(
@@ -463,12 +463,12 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   if (interesAhorrado > 0) ...[
                     Row(
                       children: [
-                        const Icon(Icons.savings_rounded, color: Color(0xFF34D399), size: 22),
+                        Icon(Icons.savings_rounded, color: AppTheme.posColor, size: 22),
                         const SizedBox(width: 8),
                         Text(
                           'Ahorro en intereses: ${formatCOP(interesAhorrado)}',
-                          style: const TextStyle(
-                            color: Color(0xFF34D399),
+                          style: TextStyle(
+                            color: AppTheme.posColor,
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
                           ),
@@ -476,17 +476,17 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Divider(color: Colors.white.withAlpha(20), height: 1),
+                    Divider(color: AppTheme.borderLight, height: 1),
                     const SizedBox(height: 12),
                   ],
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total programado sin anticipo:', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      Text('Total programado sin anticipo:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                       Text(
                         formatCOP(totalOriginal),
                         style: TextStyle(
-                          color: interesAhorrado > 0 ? Colors.white54 : Colors.white70,
+                          color: AppTheme.textSecondary,
                           fontSize: 12,
                           decoration: interesAhorrado > 0 ? TextDecoration.lineThrough : null,
                         ),
@@ -498,8 +498,8 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Descuento de intereses futuros:', style: TextStyle(color: Color(0xFF34D399), fontSize: 12)),
-                        Text('- ${formatCOP(interesAhorrado)}', style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.w700, fontSize: 12)),
+                        Text('Descuento de intereses futuros:', style: TextStyle(color: AppTheme.posColor, fontSize: 12)),
+                        Text('- ${formatCOP(interesAhorrado)}', style: TextStyle(color: AppTheme.posColor, fontWeight: FontWeight.w700, fontSize: 12)),
                       ],
                     ),
                   ],
@@ -507,13 +507,13 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Total a pagar hoy (Capital):',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       Text(
                         formatCOP(capitalPagar),
-                        style: AppTheme.monoStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                        style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 18),
                       ),
                     ],
                   ),
@@ -667,17 +667,17 @@ class _ModalAnticiparCuotasState extends ConsumerState<ModalAnticiparCuotas> {
 
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              backgroundColor: const Color(0xFF065F46),
+              backgroundColor: AppTheme.posColor,
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF34D399)),
+                  Icon(Icons.check_circle_rounded, color: AppTheme.posColor),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       ahorro > 0
                           ? '¡Anticipo exitoso! Pagaste ${formatCOP(montoCapital)} y ahorraste ${formatCOP(ahorro)} en intereses.'
                           : '¡Anticipo exitoso! Se abonaron ${formatCOP(montoCapital)} a la compra.',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: AppTheme.bgCard, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],

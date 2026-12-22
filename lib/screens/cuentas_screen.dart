@@ -215,7 +215,7 @@ class _CuentasScreenState extends State<CuentasScreen> {
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.primary,
-                          foregroundColor: const Color(0xFF2B1000),
+                          foregroundColor: AppTheme.onPrimary,
                           minimumSize: const Size.fromHeight(48),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
                         ),

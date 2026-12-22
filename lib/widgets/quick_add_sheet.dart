@@ -84,56 +84,56 @@ class QuickAddSheet extends StatelessWidget {
   }
 
   // ─── Definiciones de acciones ───────────────────────────────
-  static const _ingreso = _QuickAction(
+  static final _ingreso = _QuickAction(
     label: 'Registrar Ingreso',
     desc: 'Salario, freelance, otro ingreso',
-    iconColor: Color(0xFF00916C),
-    iconBg: Color(0xFFD1FAE5),
+    iconColor: AppTheme.posColor,
+    iconBg: AppTheme.posSoft,
     icon: Icons.trending_up_rounded,
     route: '/ingresos/nuevo',
   );
 
-  static const _gasto = _QuickAction(
+  static final _gasto = _QuickAction(
     label: 'Registrar Gasto',
     desc: 'Transporte, comida, servicios',
-    iconColor: Color(0xFFF0325C),
-    iconBg: Color(0xFFFEE2E2),
+    iconColor: AppTheme.negColor,
+    iconBg: AppTheme.negSoft,
     icon: Icons.trending_down_rounded,
     route: '/gastos/nuevo',
   );
 
-  static const _compraTDC = _QuickAction(
+  static final _compraTDC = _QuickAction(
     label: 'Compra con TDC',
     desc: 'Registrar compra en cuotas',
-    iconColor: Color(0xFFF2630C),
-    iconBg: Color(0xFFEDE9FE),
+    iconColor: AppTheme.warnColor,
+    iconBg: AppTheme.warnSoft,
     icon: Icons.credit_card_rounded,
     route: '/tarjetas/nueva-compra',
   );
 
-  static const _suscripcion = _QuickAction(
+  static final _suscripcion = _QuickAction(
     label: 'Nueva Suscripción',
     desc: 'Spotify, Netflix, otro servicio',
-    iconColor: Color(0xFFE8A100),
-    iconBg: Color(0xFFFEF3C7),
+    iconColor: AppTheme.chart(3),
+    iconBg: AppTheme.chart(3).withAlpha(36),
     icon: Icons.subscriptions_rounded,
     route: '/suscripciones/nueva',
   );
 
-  static const _metaAhorro = _QuickAction(
+  static final _metaAhorro = _QuickAction(
     label: 'Nueva Meta de Ahorro',
     desc: 'Fondo de emergencia, viaje, etc.',
-    iconColor: Color(0xFF3B82F6),
-    iconBg: Color(0xFFDBEAFE),
+    iconColor: AppTheme.chart(2),
+    iconBg: AppTheme.chart(2).withAlpha(36),
     icon: Icons.savings_rounded,
     route: '/ahorros/nueva',
   );
 
-  static const _deudor = _QuickAction(
+  static final _deudor = _QuickAction(
     label: 'Nuevo Deudor',
     desc: 'Registrar cuenta por cobrar',
-    iconColor: Color(0xFF00916C),
-    iconBg: Color(0xFFD1FAE5),
+    iconColor: AppTheme.posColor,
+    iconBg: AppTheme.posSoft,
     icon: Icons.person_add_rounded,
     route: '/cuentas-cobrar/nuevo',
   );

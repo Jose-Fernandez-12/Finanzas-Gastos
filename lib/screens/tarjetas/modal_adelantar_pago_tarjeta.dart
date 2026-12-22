@@ -179,7 +179,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(50),
+                  color: AppTheme.borderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -244,7 +244,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                       ],
                     ),
                   ),
-                  Container(width: 1, height: 28, color: Colors.white12),
+                  Container(width: 1, height: 28, color: AppTheme.borderLight),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -259,7 +259,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                       ],
                     ),
                   ),
-                  Container(width: 1, height: 28, color: Colors.white12),
+                  Container(width: 1, height: 28, color: AppTheme.borderLight),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -354,14 +354,14 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: interesAhorrado > 0
-                        ? [const Color(0xFF064E3B), const Color(0xFF065F46)]
+                        ? [AppTheme.posSoft, AppTheme.posSoft]
                         : [AppTheme.surfaceColor, AppTheme.surfaceColor],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: interesAhorrado > 0 ? const Color(0xFF00916C).withAlpha(100) : AppTheme.borderLight,
+                    color: interesAhorrado > 0 ? AppTheme.posColor.withAlpha(100) : AppTheme.borderLight,
                   ),
                 ),
                 child: Column(
@@ -374,14 +374,14 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                           children: [
                             Icon(
                               interesAhorrado > 0 ? Icons.savings_rounded : Icons.flash_on_rounded,
-                              color: interesAhorrado > 0 ? const Color(0xFF34D399) : AppTheme.primary,
+                              color: interesAhorrado > 0 ? AppTheme.posColor : AppTheme.primary,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Text(
                               interesAhorrado > 0 ? '¡Ahorro en intereses!' : 'Aplicación inteligente',
                               style: TextStyle(
-                                color: interesAhorrado > 0 ? const Color(0xFF34D399) : AppTheme.textPrimary,
+                                color: interesAhorrado > 0 ? AppTheme.posColor : AppTheme.textPrimary,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14,
                               ),
@@ -391,8 +391,8 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                         if (interesAhorrado > 0)
                           Text(
                             formatCOP(interesAhorrado),
-                            style: const TextStyle(
-                              color: Color(0xFF34D399),
+                            style: TextStyle(
+                              color: AppTheme.posColor,
                               fontWeight: FontWeight.w900,
                               fontSize: 16,
                             ),
@@ -400,17 +400,17 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Divider(color: interesAhorrado > 0 ? Colors.white.withAlpha(20) : AppTheme.borderLight, height: 1),
+                    Divider(color: interesAhorrado > 0 ? AppTheme.borderLight : AppTheme.borderLight, height: 1),
                     const SizedBox(height: 12),
 
                     // Desglose
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Cuotas cubiertas:', style: TextStyle(color: interesAhorrado > 0 ? Colors.white70 : AppTheme.textSecondary, fontSize: 12)),
+                        Text('Cuotas cubiertas:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                         Text(
                           '${cuotasPagadas.length} cuota(s) saldada(s)',
-                          style: TextStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 12),
                         ),
                       ],
                     ),
@@ -418,10 +418,10 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Capital amortizado:', style: TextStyle(color: interesAhorrado > 0 ? Colors.white70 : AppTheme.textSecondary, fontSize: 12)),
+                        Text('Capital amortizado:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                         Text(
                           formatCOP(capitalAmortizado),
-                          style: TextStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 12),
+                          style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 12),
                         ),
                       ],
                     ),
@@ -430,10 +430,10 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Saldo a favor / Cupo adicional:', style: TextStyle(color: Color(0xFF2563EB), fontSize: 12)),
+                          Text('Saldo a favor / Cupo adicional:', style: TextStyle(color: AppTheme.chart(2), fontSize: 12)),
                           Text(
                             '+ ${formatCOP(excedente)}',
-                            style: const TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.w700, fontSize: 12),
+                            style: TextStyle(color: AppTheme.chart(2), fontWeight: FontWeight.w700, fontSize: 12),
                           ),
                         ],
                       ),
@@ -442,10 +442,10 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Nuevo cupo disponible:', style: TextStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
+                        Text('Nuevo cupo disponible:', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
                         Text(
                           formatCOP(nuevoCupoSimulado),
-                          style: AppTheme.monoStyle(color: interesAhorrado > 0 ? Colors.white : AppTheme.primaryTexto, fontWeight: FontWeight.w900, fontSize: 16),
+                          style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 16),
                         ),
                       ],
                     ),
@@ -566,17 +566,17 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
 
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              backgroundColor: const Color(0xFF065F46),
+              backgroundColor: AppTheme.posColor,
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF34D399)),
+                  Icon(Icons.check_circle_rounded, color: AppTheme.posColor),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       interesAhorrado > 0
                           ? '¡Pago exitoso! Se abonaron ${formatCOP(_montoIngresado)} ($cuotasLiq cuotas) y ahorraste ${formatCOP(interesAhorrado)} en intereses.'
                           : '¡Pago exitoso! Se abonaron ${formatCOP(_montoIngresado)} a tu tarjeta liberando cupo de inmediato.',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: AppTheme.bgCard, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
