@@ -76,6 +76,24 @@ const Map<String, NavEstilo> navPorSistema = {
   'q': NavEstilo(borde: 1.5),
 };
 
+/// Forma de la tarjeta (`.card` del tablero) cuando se sale de la regla general.
+class TarjetaEstilo {
+  /// Sin fondo (M editorial): la tarjeta es solo texto sobre el canvas.
+  final bool transparente;
+  /// Sin borde completo; solo una línea superior en tinta fuerte (M).
+  final bool soloBordeSuperior;
+  /// Esquinas rectas (M).
+  final bool radioCero;
+  const TarjetaEstilo({this.transparente = false, this.soloBordeSuperior = false, this.radioCero = false});
+
+  static const TarjetaEstilo regular = TarjetaEstilo();
+}
+
+/// Variantes de `.card` por sistema del tablero. El resto usa [TarjetaEstilo.regular].
+const Map<String, TarjetaEstilo> tarjetaPorSistema = {
+  'm': TarjetaEstilo(transparente: true, soloBordeSuperior: true, radioCero: true),
+};
+
 /// Un sistema de diseño (la FORMA: tipografía, radios, sombras, héroe...).
 class SistemaTokens {
   final String id; // 'actual','a','b',...
@@ -109,6 +127,9 @@ class SistemaTokens {
 
   /// Forma de la barra inferior de este sistema.
   NavEstilo get nav => navPorSistema[id] ?? NavEstilo.barra;
+
+  /// Forma de la tarjeta de este sistema.
+  TarjetaEstilo get tarjeta => tarjetaPorSistema[id] ?? TarjetaEstilo.regular;
 
   const SistemaTokens({
     required this.id,

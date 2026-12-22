@@ -254,13 +254,25 @@ class AppTheme {
   /// Forma de la barra inferior (barra, cápsula, borde y fondo) del sistema activo.
   static NavEstilo get nav => _sistema.nav;
 
+  /// Forma de tarjeta del sistema activo (M: transparente, solo línea superior).
+  static TarjetaEstilo get tarjeta => _sistema.tarjeta;
+
+  /// Desplazamiento de la sombra dura: lo lee del `shadow-card` del tablero
+  /// (E: `3px 3px 0`). Si no se puede leer, 4 px.
+  static Offset get _desplazamientoSombra {
+    final v = _sistema.extra['shadow-card'];
+    final m = v == null ? null : RegExp(r'(-?\d+(?:\.\d+)?)px\s+(-?\d+(?:\.\d+)?)px').firstMatch(v);
+    if (m == null) return const Offset(4, 4);
+    return Offset(double.parse(m.group(1)!), double.parse(m.group(2)!));
+  }
+
   /// Sombra de tarjeta: 0 ninguna, 1 suave, 2 dura desplazada (brutalista).
   static List<BoxShadow> get sombraTarjeta {
     switch (_sistema.sombraTarjeta) {
       case 1:
         return [BoxShadow(color: _c('text').withAlpha(24), blurRadius: 12, offset: const Offset(0, 2))];
       case 2:
-        return [BoxShadow(color: _c('text'), offset: const Offset(4, 4))];
+        return [BoxShadow(color: _c('text'), offset: _desplazamientoSombra)];
       default:
         return const [];
     }

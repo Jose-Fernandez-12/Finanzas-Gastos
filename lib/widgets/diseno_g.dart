@@ -221,7 +221,9 @@ class _SuperficieTokens extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radio = BorderRadius.circular(AppTheme.radiusMd);
+    // `.card` del tablero: radio --r-lg; M lo pone a 0 (esquinas rectas).
+    final forma = AppTheme.tarjeta;
+    final radio = BorderRadius.circular(forma.radioCero ? 0 : AppTheme.radiusLg);
     final ancho = AppTheme.bordeTarjeta;
     final contenido = Padding(padding: padding, child: child);
     Widget interior = onTap == null ? contenido : InkWell(onTap: onTap, borderRadius: radio, child: contenido);
@@ -235,12 +237,16 @@ class _SuperficieTokens extends StatelessWidget {
         ),
       );
     }
+    // El héroe (colorTexto != null) no lleva la línea superior de la tarjeta.
+    final Border? borde = forma.soloBordeSuperior && colorTexto == null
+        ? Border(top: BorderSide(color: AppTheme.borderStrong, width: 1))
+        : (ancho > 0 ? Border.all(color: AppTheme.borderLight, width: ancho) : null);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        color: forma.transparente ? const Color(0x00000000) : color,
         borderRadius: radio,
-        border: ancho > 0 ? Border.all(color: AppTheme.borderLight, width: ancho) : null,
-        boxShadow: AppTheme.sombraTarjeta,
+        border: borde,
+        boxShadow: forma.transparente ? const [] : AppTheme.sombraTarjeta,
       ),
       child: ClipRRect(
         borderRadius: radio,
