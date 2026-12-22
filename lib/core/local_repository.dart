@@ -903,9 +903,11 @@ class LocalRepository {
       'meta_monto': data['meta_monto'],
       'monto_actual': 0,
       'fecha_meta': data['fecha_meta'],
-      'icono': data['icono'] ?? 'savings',
       'color': data['color'] ?? '#4CAF50',
-      'notas': data['notas']
+      'notas': data['notas'],
+      'cuota_monto': data['cuota_monto'] ?? 0.0,
+      'frecuencia_cuota': data['frecuencia_cuota'] ?? 'Mensual',
+      'meses_meta': data['meses_meta'],
     });
   }
 

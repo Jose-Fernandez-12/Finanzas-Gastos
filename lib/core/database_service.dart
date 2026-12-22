@@ -21,7 +21,8 @@ class DatabaseService {
   ///      Se eliminaron los arreglos que corrían en cada arranque (recalcular
   ///      cuotas RappiCard y borrar compras "nubank"/"pago minimo"): ya se
   ///      habían aplicado en todas las bases existentes y podían pisar datos.
-  static const int schemaVersion = 3;
+  /// - 4: tabla `aportes_ahorro` + triggers (abonar a una meta fallaba: no existía).
+  static const int schemaVersion = 4;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -307,6 +308,7 @@ class DatabaseService {
   
     // Columnas y tablas añadidas después del esquema base.
     await _runSafeMigrations(db);
+    await _ensureAhorrosSchema(db);
     await _ensureCuentasSchema(db);
     await _seedCuentasPorDefecto(db);
   }
@@ -318,7 +320,37 @@ class DatabaseService {
       await _seedCuentasPorDefecto(db);
       await _normalizarCuentasV1(db);
     }
-    // Próximas migraciones: if (oldVersion < 4) { ... }
+    if (oldVersion < 4) {
+      await _ensureAhorrosSchema(db);
+    }
+    // Próximas migraciones: if (oldVersion < 5) { ... }
+  }
+
+  /// Aportes a las metas de ahorro. Los triggers mantienen `monto_actual` del
+  /// bolsillo al día (suma al aportar, resta al borrar un aporte).
+  Future<void> _ensureAhorrosSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS aportes_ahorro (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        bolsillo_id INTEGER NOT NULL,
+        monto       REAL NOT NULL,
+        descripcion TEXT,
+        fecha       TEXT NOT NULL,
+        creado_en   TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (bolsillo_id) REFERENCES bolsillos_ahorro(id) ON DELETE CASCADE
+      )''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_actualizar_monto_bolsillo
+      AFTER INSERT ON aportes_ahorro BEGIN
+        UPDATE bolsillos_ahorro SET monto_actual = monto_actual + NEW.monto,
+          actualizado_en = datetime('now') WHERE id = NEW.bolsillo_id;
+      END''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_restar_monto_bolsillo
+      AFTER DELETE ON aportes_ahorro BEGIN
+        UPDATE bolsillos_ahorro SET monto_actual = monto_actual - OLD.monto,
+          actualizado_en = datetime('now') WHERE id = OLD.bolsillo_id;
+      END''');
   }
 
   Future<void> _ensureCuentasSchema(Database db) async {
