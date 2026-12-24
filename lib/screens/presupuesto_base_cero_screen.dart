@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
+import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
+import '../widgets/modal_g.dart';
+import '../widgets/forma_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
@@ -9,6 +13,8 @@ import '../providers/presupuesto_provider.dart';
 part 'presupuesto/presupuesto_base_cero_widgets.dart';
 
 
+/// Presupuesto base cero · sistema G (tablero Open Design): estado del mes,
+/// reparto de los ingresos entre sobres y tarjeta por sobre.
 class PresupuestoBaseCeroScreen extends ConsumerStatefulWidget {
   const PresupuestoBaseCeroScreen({super.key});
 
@@ -58,232 +64,202 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     final presupuestoAsync = ref.watch(presupuestoProvider(_mesActual));
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Presupuesto Base Cero', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            Text(
-              formatMes(_mesActual),
-              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
-            ),
-          ],
+      backgroundColor: Colors.transparent,
+      body: RefreshIndicator(
+        color: AppTheme.primary,
+        onRefresh: () async => ref.refrescarDatos(),
+        child: presupuestoAsync.when(
+          loading: () => const EstadoCargando(),
+          error: (e, _) => EstadoError(error: e),
+          data: (estado) => _buildBody(estado),
         ),
-        backgroundColor: AppTheme.bgCard,
-        foregroundColor: AppTheme.textPrimary,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showCrearSobre(context),
-        backgroundColor: AppTheme.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Nuevo Sobre', style: TextStyle(fontWeight: FontWeight.w700)),
-      ),
-      body: presupuestoAsync.when(
-        loading: () => const EstadoCargando(),
-        error: (e, _) => EstadoError(error: e),
-        data: (estado) => _buildBody(estado),
       ),
     );
   }
 
   Widget _buildBody(PresupuestoState estado) {
-    // Rocky reacciona al estado del presupuesto
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _rockyReact(estado);
-    });
+    final excedidos = estado.sobres.where((s) => s.disponible < 0).toList();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
       children: [
-        // --- Header con balance ---
-        _buildBalanceHeader(estado),
+        GCabeceraSecundaria(
+          titulo: 'Presupuesto base cero',
+          tooltipVolver: 'Volver',
+          onVolver: () => Navigator.maybePop(context),
+        ),
+        const SizedBox(height: 8),
+
+        _buildHero(estado),
+
+        if (estado.sobres.isNotEmpty && estado.ingresosMes > 0) ...[
+          const SizedBox(height: 12),
+          _buildDistribucion(estado),
+        ],
+
+        if (excedidos.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline_rounded, size: 18, color: AppTheme.warnColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    excedidos.length == 1
+                        ? 'El sobre «${excedidos.first.nombre}» ya se pasó de lo asignado.'
+                        : '${excedidos.length} sobres se pasaron de lo asignado.',
+                    style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         const SizedBox(height: 20),
-
-        // --- Barra de distribución ---
-        _buildDistributionBar(estado),
-        const SizedBox(height: 24),
-
-        // --- Lista de sobres ---
+        GSeccion(
+          titulo: 'Sobres',
+          accionLabel: 'Nuevo sobre',
+          onAccion: () => _showCrearSobre(context),
+        ),
+        const SizedBox(height: 8),
         if (estado.sobres.isEmpty)
           _buildEmptyState()
         else
-          ...estado.sobres.map((s) => _SobreCard(
-            sobre: s,
-            iconMap: _iconMap,
-            onEdit: () => _showEditarSobre(context, s),
-            onDelete: () => _confirmarEliminar(s),
-            onRegistrarGasto: () => _showRegistrarGastoSobre(context, s),
-            onVerHistorial: () => _showHistorialSobre(context, s),
-          )),
-
-        const SizedBox(height: 80),
+          for (final s in estado.sobres)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _SobreCard(
+                sobre: s,
+                iconMap: _iconMap,
+                onEdit: () => _showEditarSobre(context, s),
+                onDelete: () => _confirmarEliminar(s),
+                onRegistrarGasto: () => _showRegistrarGastoSobre(context, s),
+                onVerHistorial: () => _showHistorialSobre(context, s),
+              ),
+            ),
       ],
     );
   }
 
-  Widget _buildBalanceHeader(PresupuestoState estado) {
+  /// Héroe de estado: sin asignar (o de más), asignado frente a ingresos.
+  Widget _buildHero(PresupuestoState estado) {
     final sinAsignar = estado.sinAsignar;
-    final isNeg = sinAsignar < -1;
-    final isPerfect = sinAsignar.abs() < 1;
-    final headerColor = isPerfect
-        ? const Color(0xFF10B981)
-        : (isNeg ? const Color(0xFFEF4444) : const Color(0xFFF59E0B));
+    final ingresos = estado.ingresosMes;
+    final asignado = ingresos - sinAsignar;
+    final cuadrado = sinAsignar.abs() < 1;
+    final falta = !cuadrado && sinAsignar > 0;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isPerfect
-              ? [const Color(0xFF10B981), const Color(0xFF059669)]
-              : (isNeg
-                  ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
-                  : [const Color(0xFFF59E0B), const Color(0xFFD97706)]),
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: headerColor.withAlpha(40),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+    final (String etiqueta, String sub, GTono tono, IconData icono) = cuadrado
+        ? ('Presupuesto cuadrado', 'Cada peso tiene un trabajo', GTono.entrada, Icons.check_rounded)
+        : falta
+            ? ('Falta por asignar', 'Reparte este dinero en sobres hasta llegar a cero', GTono.alerta, Icons.pending_rounded)
+            : ('Sobreasignado', 'Asignaste más de lo que ingresó este mes', GTono.salida, Icons.error_outline_rounded);
+
+    return GHero(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GPildora(etiqueta, tono: tono, icono: icono),
+          const SizedBox(height: 14),
+          GEtiqueta(sinAsignar < 0 ? 'De más' : 'Sin asignar'),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${sinAsignar < 0 ? '−' : ''}${formatCOP(sinAsignar.abs())}',
+              style: AppTheme.monoStyle(
+                color: sinAsignar < 0 ? AppTheme.negColor : AppTheme.heroFg,
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(sub, style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
+          const SizedBox(height: 14),
+          GBarra(
+            valor: ingresos > 0 ? (asignado / ingresos).clamp(0.0, 1.0) : 0.0,
+            color: AppTheme.posColor,
+            semantica: 'Asignado de los ingresos',
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Asignado ${formatCOP(asignado)} de ${formatCOP(ingresos)} · ${formatMes(_mesActual)}',
+            style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
           ),
         ],
       ),
+    );
+  }
+
+  /// Reparto de los ingresos entre los sobres, con leyenda.
+  Widget _buildDistribucion(PresupuestoState estado) {
+    final ingresos = estado.ingresosMes;
+    return GTarjeta(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const GEtiqueta('Distribución de los ingresos'),
+          const SizedBox(height: 10),
+          GReparto(partes: [
+            for (final s in estado.sobres) (s.montoAsignado, _parseColor(s.color)),
+            if (estado.sinAsignar > 0) (estado.sinAsignar, AppTheme.bgCardWarm),
+          ]),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'INGRESOS DEL MES',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.white.withAlpha(180)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    formatCOP(estado.ingresosMes),
-                    style: AppTheme.monoStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
-                  ),
-                ],
-              ),
-              Icon(
-                isPerfect ? Icons.check_circle_rounded : (isNeg ? Icons.error_rounded : Icons.pending_rounded),
-                color: Colors.white,
-                size: 36,
-              ),
+              for (final s in estado.sobres)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: _parseColor(s.color), borderRadius: BorderRadius.circular(2)),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${s.nombre} · ${(s.montoAsignado / ingresos * 100).round()}%',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(25),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  isPerfect ? '¡PRESUPUESTO CUADRADO!' : 'SIN ASIGNAR',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: Colors.white.withAlpha(220),
-                  ),
-                ),
-                Text(
-                  formatCOP(sinAsignar.abs()),
-                  style: AppTheme.monoStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildDistributionBar(PresupuestoState estado) {
-    if (estado.sobres.isEmpty || estado.ingresosMes <= 0) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'DISTRIBUCIÓN',
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: AppTheme.textMuted),
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: SizedBox(
-            height: 10,
-            child: Row(
-              children: [
-                ...estado.sobres.map((s) {
-                  final frac = s.montoAsignado / estado.ingresosMes;
-                  if (frac <= 0) return const SizedBox.shrink();
-                  return Expanded(
-                    flex: (frac * 1000).round().clamp(1, 1000),
-                    child: Container(
-                      color: _parseColor(s.color),
-                    ),
-                  );
-                }),
-                if (estado.sinAsignar > 0)
-                  Expanded(
-                    flex: (estado.sinAsignar / estado.ingresosMes * 1000).round().clamp(1, 1000),
-                    child: Container(color: AppTheme.borderLight),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 
   Widget _buildEmptyState() {
-    return Container(
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
+    return GTarjeta(
+      padding: const EdgeInsets.all(24),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.mail_outline_rounded, size: 48, color: AppTheme.textMuted),
+          Icon(Icons.mail_outline_rounded, size: 40, color: AppTheme.textMuted),
           const SizedBox(height: 12),
           Text(
             'Sin sobres aún',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textMuted),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
           ),
           const SizedBox(height: 6),
           Text(
-            'Toca "Nuevo Sobre" para empezar a repartir tus ingresos.',
+            'Crea sobres para darle un trabajo a cada peso que ingresa.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
           ),
         ],
       ),
     );
-  }
-
-  void _rockyReact(PresupuestoState estado) {
-    // Rocky desactivado
   }
 
   void _showCrearSobre(BuildContext context) {
@@ -306,58 +282,45 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     final controller = TextEditingController(text: sobre.montoAsignado.toStringAsFixed(0));
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Editar: ${sobre.nombre}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Monto asignado',
-            prefixText: '\$ ',
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.edit_outlined,
+          titulo: 'Editar: ${sobre.nombre}',
+          contenido: GCampo(
+            etiqueta: 'Monto asignado',
+            child: TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              style: TextStyle(color: AppTheme.textPrimary),
+              decoration: GEntrada.importe(),
+            ),
           ),
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Guardar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            final monto = double.tryParse(controller.text) ?? 0;
+            await SobresRepository.actualizar(sobre.id!, montoAsignado: monto);
+            ref.refrescarDatos();
+            if (ctx.mounted) Navigator.pop(ctx);
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final monto = double.tryParse(controller.text) ?? 0;
-              await SobresRepository.actualizar(sobre.id!, montoAsignado: monto);
-              ref.refrescarDatos();
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
   }
 
-  void _confirmarEliminar(Sobre sobre) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar sobre'),
-        content: Text('¿Eliminar "${sobre.nombre}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            onPressed: () async {
-              await SobresRepository.eliminar(sobre.id!);
-              ref.refrescarDatos();
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+  void _confirmarEliminar(Sobre sobre) async {
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: 'Eliminar sobre',
+      detalle: '¿Eliminar "${sobre.nombre}"?',
     );
+    if (ok == true) {
+      await SobresRepository.eliminar(sobre.id!);
+      ref.refrescarDatos();
+    }
   }
 
   void _showRegistrarGastoSobre(BuildContext context, Sobre sobre) {
@@ -376,8 +339,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
           borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
+            topLeft: Radius.circular(AppTheme.radiusSheet),
+            topRight: Radius.circular(AppTheme.radiusSheet),
           ),
         ),
         child: Column(
@@ -401,7 +364,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: _parseColor(sobre.color).withAlpha(30),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   ),
                   child: Icon(Icons.add_shopping_cart_rounded, color: _parseColor(sobre.color), size: 20),
                 ),
@@ -425,8 +388,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                 prefixText: '\$ ',
                 filled: true,
                 fillColor: AppTheme.bgCanvas,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
               ),
             ),
             const SizedBox(height: 12),
@@ -437,8 +400,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                 labelText: 'Concepto (Ej: Mercado, Gasolina)',
                 filled: true,
                 fillColor: AppTheme.bgCanvas,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.primary, width: 1.5)),
               ),
             ),
             const SizedBox(height: 24),
@@ -449,7 +412,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _parseColor(sobre.color),
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                 ),
                 onPressed: () async {
                   final monto = double.tryParse(montoCtrl.text) ?? 0;
@@ -459,7 +422,7 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
                   ref.refrescarDatos();
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
-                child: const Text('DESCONTAR DEL SOBRE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                child: Text('DESCONTAR DEL SOBRE', style: TextStyle(color: AppTheme.onPrimary, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
               ),
             ),
           ],
@@ -472,11 +435,16 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => _HistorialSobreSheet(
-        sobre: sobre,
-        onUpdate: () => ref.refrescarDatos(),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: _HistorialSobreSheet(
+          sobre: sobre,
+          onUpdate: () => ref.refrescarDatos(),
+        ),
       ),
     );
   }

@@ -1,276 +1,198 @@
 import 'package:flutter/material.dart';
-import '../widgets/section_header.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/datos_version_provider.dart';
-import 'dart:math' as math;
-import '../core/theme.dart';
-import '../core/formatters.dart';
-import '../providers/suscripciones_provider.dart';
-import '../providers/logros_provider.dart';
-import '../providers/analytics_provider.dart';
-import '../models/suscripcion.dart';
-import 'analytics_screen.dart';
 
-import 'trofeos_screen.dart';
-import 'suscripciones_screen.dart';
-import 'simulador_financiero_screen.dart';
+import '../core/dao/cuentas_dao.dart';
+import '../core/formatters.dart';
+import '../core/theme.dart';
+import '../models/suscripcion.dart';
+import '../providers/ahorros_provider.dart';
+import '../providers/cuentas_cobrar_provider.dart';
+import '../providers/datos_version_provider.dart';
+import '../providers/gastos_provider.dart';
+import '../providers/ingresos_provider.dart';
+import '../providers/logros_provider.dart';
+import '../providers/suscripciones_provider.dart';
+import '../widgets/diseno_g.dart';
+import 'ahorros_screen.dart';
+import 'analytics_screen.dart';
+import 'cuentas_screen.dart';
+import 'cuentas_cobrar_screen.dart';
+import 'gastos_mes_screen.dart';
+import 'gastos_screen.dart';
+import 'historial_movimientos_screen.dart';
+import 'ingresos_screen.dart';
+import 'notificaciones/notification_logs_screen.dart';
+import 'presupuesto_base_cero_screen.dart';
 import 'reporte_detallado_screen.dart' show ReporteDetalladoView;
 import 'settings_screen.dart';
+import 'simulador_financiero_screen.dart';
+import 'suscripciones_screen.dart';
+import 'trofeos_screen.dart';
 
-/// Pantalla "Mas": Analitica (preview) + Suscripciones + Logros + Herramientas
-class MasScreen extends ConsumerWidget {
+/// Más · sistema G (tablero Open Design): cuatro secciones de filas que llevan
+/// a cada herramienta de la app.
+class MasScreen extends ConsumerStatefulWidget {
   const MasScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final suscripcionesAsync = ref.watch(suscripcionesProvider);
-    final logrosAsync        = ref.watch(logrosProvider);
-    final analyticsAsync     = ref.watch(advancedAnalyticsProvider((mes: null, abonoExtra: 0.0)));
+  ConsumerState<MasScreen> createState() => _MasScreenState();
+}
+
+class _MasScreenState extends ConsumerState<MasScreen> {
+  late Future<List<Map<String, dynamic>>> _cuentas = CuentasDao.cuentasConSaldo();
+
+  static String _mesActual() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mes = _mesActual();
+    final ingresos = ref.watch(ingresosProvider(mes));
+    final gastos = ref.watch(gastosProvider(mes));
+    final cobrar = ref.watch(cuentasCobrarProvider);
+    final subs = ref.watch(suscripcionesProvider);
+    final ahorros = ref.watch(ahorrosProvider);
+    final logros = ref.watch(logrosProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      body: CustomScrollView(
-        slivers: [
-          // ── Header ─────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: _MasHeader(),
-          ),
+      backgroundColor: Colors.transparent,
+      body: RefreshIndicator(
+        color: AppTheme.primary,
+        onRefresh: () async {
+          ref.refrescarDatos();
+          setState(() => _cuentas = CuentasDao.cuentasConSaldo());
+        },
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 32),
+          children: [
+            GCabecera(titulo: 'Más', padding: EdgeInsets.only(top: 8, bottom: 12)),
 
-          // ── Preview Analitica ───────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: analyticsAsync.when(
-                loading: () => const SizedBox.shrink(),
-                error: (_, _) => const SizedBox.shrink(),
-                data: (analytics) => _AnalyticaPreview(
-                  analytics: analytics,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const AnalyticsScreen()),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── Suscripciones ───────────────────────────────────
-          SliverToBoxAdapter(
-            child: SectionHeader(
-              title: 'Suscripciones',
-              actionLabel: 'Ver todas',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SuscripcionesScreen()),
-              ).then((_) => ref.refrescarDatos()),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: suscripcionesAsync.when(
-              loading: () => const SizedBox(
-                height: 60,
-                child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-              ),
-              error: (_, _) => const SizedBox.shrink(),
-              data: (subs) {
-                final activas = subs.where((s) => s.activa == 1).toList();
-                return _SuscripcionesSection(suscripciones: activas);
-              },
-            ),
-          ),
-
-          // ── Logros ──────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: SectionHeader(
-              title: 'Logros',
-              actionLabel: 'Ver todos',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TrofeosScreen()),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: logrosAsync.when(
-              loading: () => const SizedBox(
-                height: 80,
-                child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-              ),
-              error: (_, _) => const SizedBox.shrink(),
-              data: (logros) {
-                final completados = logros.where((l) => l.completado).length;
-                final total = logros.length;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _TrofeoHeroCard(
-                    completados: completados,
-                    total: total,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const TrofeosScreen()),
+            // ── Dinero ──────────────────────────────────────────
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _cuentas,
+              builder: (context, snap) {
+                final lista = snap.data ?? const <Map<String, dynamic>>[];
+                final total = lista.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
+                return _Seccion(
+                  titulo: 'Dinero',
+                  filas: [
+                    _Fila(
+                      icono: Icons.account_balance_wallet_rounded,
+                      titulo: 'Cuentas',
+                      meta: '${formatCOP(total)} en ${lista.length} ${lista.length == 1 ? 'cuenta' : 'cuentas'}',
+                      onTap: () => _abrir(const CuentasScreen()),
                     ),
-                  ),
+                    _Fila(
+                      icono: Icons.trending_up_rounded,
+                      tono: GTono.entrada,
+                      titulo: 'Ingresos',
+                      meta: _metaMontoMes(ingresos.value?.fold<double>(0, (a, i) => a + i.monto), 'este mes'),
+                      onTap: () => _abrir(const IngresosScreen()),
+                    ),
+                    _Fila(
+                      icono: Icons.trending_down_rounded,
+                      titulo: 'Gastos',
+                      meta: _metaMontoMes(gastos.value?.fold<double>(0, (a, g) => a + g.monto), 'este mes'),
+                      onTap: () => _abrir(const GastosScreen()),
+                    ),
+                    _Fila(
+                      icono: Icons.people_rounded,
+                      titulo: 'Cuentas por cobrar',
+                      meta: _metaCobrar(cobrar.value),
+                      onTap: () => _abrir(const CuentasCobrarScreen()),
+                    ),
+                    _Fila(
+                      icono: Icons.autorenew_rounded,
+                      titulo: 'Suscripciones',
+                      meta: _metaSuscripciones(subs.value),
+                      onTap: () => _abrir(const SuscripcionesScreen()),
+                    ),
+                  ],
                 );
               },
             ),
-          ),
 
-          // ── Herramientas ────────────────────────────────────
-          SliverToBoxAdapter(
-            child: SectionHeader(
-              title: 'Herramientas',
-              actionLabel: null,
-              onAction: null,
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _MenuList(
-                items: [
-                  _MenuItem(
-                    icon: Icons.psychology_rounded,
-                    iconBg: const Color(0xFFEDE9FE),
-                    iconColor: AppTheme.primary,
-                    title: 'Simulador de Pagos',
-                    desc: 'Avalancha o Bola de Nieve',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SimuladorFinancieroScreen()),
-                    ),
-                  ),
-                  _MenuItem(
-                    icon: Icons.picture_as_pdf_rounded,
-                    iconBg: const Color(0xFFD1FAE5),
-                    iconColor: AppTheme.success,
-                    title: 'Reporte Detallado',
-                    desc: 'Descargar PDF completo',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => Scaffold(
-                        appBar: AppBar(
-                          title: Text('Reporte Detallado', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: AppTheme.textPrimary)),
-                          backgroundColor: AppTheme.bgCanvas,
-                          elevation: 0,
-                          iconTheme: IconThemeData(color: AppTheme.textPrimary),
-                        ),
-                        body: const ReporteDetalladoView(),
-                      )),
-                    ),
-                  ),
-                  _MenuItem(
-                    icon: Icons.settings_rounded,
-                    iconBg: const Color(0xFFFEF3C7),
-                    iconColor: AppTheme.warn,
-                    title: 'Configuración',
-                    desc: 'Perfil, datos, preferencias',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Header ────────────────────────────────────────────────────────────────
-
-class _MasHeader extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 8,
-        left: 16,
-        right: 16,
-        bottom: 8,
-      ),
-      child: Text(
-        'Más',
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          color: AppTheme.textPrimary,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Analitica Preview ─────────────────────────────────────────────────────
-
-class _AnalyticaPreview extends StatelessWidget {
-  final Map<String, dynamic> analytics;
-  final VoidCallback onTap;
-  const _AnalyticaPreview({required this.analytics, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final termometro = analytics['termometro'] as Map<String, dynamic>? ?? {};
-    final eficiencia = analytics['eficiencia_ahorro'] as Map<String, dynamic>? ?? {};
-
-    final liquidez = (termometro['disponible_real'] as num?)?.toDouble() ?? 0.0;
-    final dependencia = analytics['dependencia_tarjetas'] as Map<String, dynamic>? ?? {};
-    // Endeudamiento = cuotas de tarjetas del mes / ingresos del mes
-    final endeudamiento = ((dependencia['pct_ingresos_cuotas'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0);
-    final tasaAhorro = (eficiencia['tasa_ahorro'] as num?)?.toDouble() ?? 0.0;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: Border.all(color: AppTheme.borderSoft),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Ver Analíticas',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            // ── Planificación ───────────────────────────────────
+            _Seccion(
+              titulo: 'Planificación',
+              filas: [
+                _Fila(
+                  icono: Icons.mail_outline_rounded,
+                  titulo: 'Presupuesto base cero',
+                  meta: 'Asigna cada peso a un sobre',
+                  onTap: () => _abrir(const PresupuestoBaseCeroScreen()),
                 ),
-                Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 18),
+                _Fila(
+                  icono: Icons.savings_rounded,
+                  tono: GTono.entrada,
+                  titulo: 'Ahorros y metas',
+                  meta: _metaAhorros(ahorros.value),
+                  onTap: () => _abrir(const AhorrosScreen()),
+                ),
+                _Fila(
+                  icono: Icons.science_rounded,
+                  titulo: 'Laboratorio financiero',
+                  meta: 'Simula una compra antes de decidir',
+                  onTap: () => _abrir(const SimuladorFinancieroScreen()),
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _MiniStat(
-                    label: 'Liquidez',
-                    value: formatCOP(liquidez),
-                    color: AppTheme.success,
-                  ),
+
+            // ── Análisis ────────────────────────────────────────
+            _Seccion(
+              titulo: 'Análisis',
+              filas: [
+                _Fila(
+                  icono: Icons.bar_chart_rounded,
+                  tono: GTono.tarjeta,
+                  titulo: 'Analíticas Pro',
+                  meta: 'Proyección, categorías y tendencias',
+                  onTap: () => _abrir(const AnalyticsScreen()),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MiniStat(
-                    label: 'Endeudamiento',
-                    value: '${endeudamiento.toStringAsFixed(1)}%',
-                    color: endeudamiento > 40 ? AppTheme.danger : AppTheme.warn,
-                  ),
+                _Fila(
+                  icono: Icons.description_rounded,
+                  titulo: 'Reporte detallado',
+                  meta: 'Resumen completo del mes',
+                  onTap: () => _abrir(const ReporteDetalladoView()),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MiniStat(
-                    label: 'Ahorro',
-                    value: '${tasaAhorro.toStringAsFixed(1)}%',
-                    color: tasaAhorro > 20 ? AppTheme.success : AppTheme.danger,
-                  ),
+                _Fila(
+                  icono: Icons.calendar_month_rounded,
+                  titulo: 'Gastos del mes',
+                  meta: 'Día a día de este mes',
+                  onTap: () => _abrir(const GastosMesScreen()),
+                ),
+                _Fila(
+                  icono: Icons.list_alt_rounded,
+                  titulo: 'Historial de movimientos',
+                  meta: 'Busca en meses anteriores',
+                  onTap: () => _abrir(const HistorialMovimientosScreen()),
+                ),
+                _Fila(
+                  icono: Icons.emoji_events_rounded,
+                  titulo: 'Trofeos y misiones',
+                  meta: _metaTrofeos(logros.value),
+                  onTap: () => _abrir(const TrofeosScreen()),
+                ),
+              ],
+            ),
+
+            // ── Ajustes ─────────────────────────────────────────
+            _Seccion(
+              titulo: 'Ajustes',
+              filas: [
+                _Fila(
+                  icono: Icons.tune_rounded,
+                  titulo: 'Configuración',
+                  meta: 'Notificaciones, datos y copias',
+                  onTap: () => _abrir(const SettingsScreen()),
+                ),
+                _Fila(
+                  icono: Icons.inbox_rounded,
+                  titulo: 'Log de notificaciones',
+                  meta: 'Lo que capturó la app',
+                  onTap: () => _abrir(const NotificationLogsScreen()),
                 ),
               ],
             ),
@@ -279,414 +201,88 @@ class _AnalyticaPreview extends StatelessWidget {
       ),
     );
   }
-}
 
-class _MiniStat extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  const _MiniStat({required this.label, required this.value, required this.color});
+  void _abrir(Widget pantalla) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => pantalla)).then((_) => ref.refrescarDatos());
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCardWarm,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            child: Text(
-              value,
-              style: AppTheme.monoStyle(
-                color: color,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  String _metaMontoMes(double? total, String sufijo) {
+    if (total == null) return 'Cargando…';
+    return '${formatCOP(total)} $sufijo';
+  }
+
+  String _metaCobrar(List<dynamic>? cuentas) {
+    if (cuentas == null) return 'Cargando…';
+    final total = cuentas.where((c) => c.estado != 'CANCELADO').fold<double>(0, (s, c) => s + c.saldoPendiente);
+    return total > 0 ? '${formatCOP(total)} pendientes' : 'Nadie te debe';
+  }
+
+  String _metaSuscripciones(List<Suscripcion>? subs) {
+    if (subs == null) return 'Cargando…';
+    final activas = subs.where((s) => s.activa == 1).toList();
+    final total = activas.fold<double>(0, (s, x) => s + x.monto);
+    return '${formatCOP(total)}/mes · ${activas.length} activas';
+  }
+
+  String _metaAhorros(List<dynamic>? metas) {
+    if (metas == null) return 'Cargando…';
+    final total = metas.fold<double>(0, (s, m) => s + (m.montoActual as num).toDouble());
+    return '${formatCOP(total)} en ${metas.length} ${metas.length == 1 ? 'meta' : 'metas'}';
+  }
+
+  String _metaTrofeos(List<dynamic>? logros) {
+    if (logros == null) return 'Cargando…';
+    final hechos = logros.where((l) => l.completado == true).length;
+    return '$hechos de ${logros.length} completados';
   }
 }
 
-// ── Suscripciones ─────────────────────────────────────────────────────────
+/// Sección de Más: título opcional y lista agrupada.
+class _Seccion extends StatelessWidget {
+  final String? titulo;
+  final List<Widget> filas;
 
-class _SuscripcionesSection extends StatelessWidget {
-  final List<Suscripcion> suscripciones;
-  const _SuscripcionesSection({required this.suscripciones});
+  const _Seccion({this.titulo, required this.filas});
 
   @override
   Widget build(BuildContext context) {
-    if (suscripciones.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppTheme.bgCardWarm,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.borderSoft),
-          ),
-          child: Text(
-            'Sin suscripciones activas. Añade una desde "+"',
-            style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-          ),
-        ),
-      );
-    }
-
-    final totalMensual = suscripciones.fold<double>(0, (s, sub) => s + sub.monto);
-    final preview = suscripciones.take(3).toList();
-
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.only(top: 20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Resumen total
-          Container(
-            padding: const EdgeInsets.all(14),
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: AppTheme.bgCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.borderSoft),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppTheme.success.withAlpha(25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.subscriptions_rounded, color: AppTheme.success, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Gasto mensual', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-                    Text(
-                      formatCOP(totalMensual),
-                      style: AppTheme.monoStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          // Lista preview
-          ...preview.map((s) => _SubItem(sub: s)),
+          if (titulo != null) GSeccion(titulo: titulo!, padding: const EdgeInsets.fromLTRB(4, 0, 4, 8)),
+          GLista(filas: filas),
         ],
       ),
     );
   }
 }
 
-class _SubItem extends StatelessWidget {
-  final Suscripcion sub;
-  const _SubItem({required this.sub});
-
-  Color _parseColor() {
-    try {
-      final hex = sub.color.replaceAll('#', '');
-      return Color(int.parse('FF$hex', radix: 16));
-    } catch (_) {
-      return AppTheme.primary;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _parseColor();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderSoft),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withAlpha(25),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: Text(
-                sub.inicial,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  sub.nombre,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '${sub.frecuencia} · Día ${sub.diaCobro}',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            formatCOP(sub.monto),
-            style: AppTheme.monoStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Trofeo Hero Card ─────────────────────────────────────────────────────
-
-class _TrofeoHeroCard extends StatelessWidget {
-  final int completados;
-  final int total;
+/// Fila de Más: icono con tinte, título, meta y chevron.
+class _Fila extends StatelessWidget {
+  final IconData icono;
+  final GTono tono;
+  final String titulo;
+  final String? meta;
   final VoidCallback onTap;
 
-  const _TrofeoHeroCard({
-    required this.completados,
-    required this.total,
+  const _Fila({
+    required this.icono,
+    this.tono = GTono.neutral,
+    required this.titulo,
+    this.meta,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final pct = total > 0 ? completados / total : 0.0;
-
-    return GestureDetector(
+    return GFila(
+      leading: GIcono(icono, tono: tono),
+      titulo: titulo,
+      meta: meta,
+      chevron: true,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: AppTheme.heroGradient,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        ),
-        child: Row(
-          children: [
-            // Ring SVG simulado con CustomPaint
-            SizedBox(
-              width: 60,
-              height: 60,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: const Size(60, 60),
-                    painter: _RingPainter(pct: pct),
-                  ),
-                  Text(
-                    '$completados',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$completados de $total logros',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Sigue avanzando para desbloquear más',
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-          ],
-        ),
-      ),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  final double pct;
-  const _RingPainter({required this.pct});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final r = size.width / 2 - 4;
-    final track = Paint()
-      ..color = Colors.white.withAlpha(50)
-      ..strokeWidth = 5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final fill = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(Offset(cx, cy), r, track);
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(cx, cy), radius: r),
-      -math.pi / 2,
-      2 * math.pi * pct,
-      false,
-      fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter old) => old.pct != pct;
-}
-
-// ── Menu ──────────────────────────────────────────────────────────────────
-
-class _MenuList extends StatelessWidget {
-  final List<_MenuItem> items;
-  const _MenuList({required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderSoft),
-      ),
-      child: Column(
-        children: List.generate(items.length, (i) {
-          return Column(
-            children: [
-              _MenuRow(item: items[i]),
-              if (i < items.length - 1)
-                const Divider(height: 1, indent: 16, endIndent: 16),
-            ],
-          );
-        }),
-      ),
-    );
-  }
-}
-
-class _MenuRow extends StatelessWidget {
-  final _MenuItem item;
-  const _MenuRow({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: item.onTap,
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: item.iconBg,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              ),
-              child: Icon(item.icon, color: item.iconColor, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    item.desc,
-                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Section Header ────────────────────────────────────────────────────────
-
-
-// ── Data classes ──────────────────────────────────────────────────────────
-
-class _MenuItem {
-  final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
-  final String title;
-  final String desc;
-  final VoidCallback onTap;
-
-  const _MenuItem({
-    required this.icon,
-    required this.iconBg,
-    required this.iconColor,
-    required this.title,
-    required this.desc,
-    required this.onTap,
-  });
 }

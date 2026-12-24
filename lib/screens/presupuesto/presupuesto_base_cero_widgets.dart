@@ -1,7 +1,7 @@
 part of '../presupuesto_base_cero_screen.dart';
 
 // ---------------------------------------------------------------------------
-// Sobre Card (visual premium tipo "sobre de correo")
+// Sobre (sistema G): tarjeta blanca con icono tintado, barra de gasto y acciones
 // ---------------------------------------------------------------------------
 class _SobreCard extends StatelessWidget {
   final Sobre sobre;
@@ -29,156 +29,102 @@ class _SobreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _parseColor(sobre.color);
     final icon = iconMap[sobre.icono] ?? Icons.account_balance_wallet_rounded;
+    final excedido = sobre.disponible < 0;
+    final pct = sobre.porcentajeUsado.clamp(0.0, 1.0);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [
-          BoxShadow(
-            color: color.withAlpha(10),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return GTarjeta(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Header del sobre
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [color.withAlpha(20), color.withAlpha(8)],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: color.withAlpha(36), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                child: Icon(icon, color: color, size: 20),
               ),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withAlpha(25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: color, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    sobre.nombre,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: color,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sobre.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${formatCOP(sobre.gastado)} de ${formatCOP(sobre.montoAsignado)}',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    ),
+                  ],
                 ),
+              ),
+              if (excedido)
+                const GPildora('Excedido', tono: GTono.salida, icono: Icons.error_outline_rounded)
+              else
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      formatCOP(sobre.montoAsignado),
-                      style: AppTheme.monoStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      'presupuestado',
-                      style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                    ),
+                    GCifra(formatCOP(sobre.disponible), tamano: 15, peso: FontWeight.w700),
+                    Text('disponible', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
                   ],
                 ),
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert_rounded, size: 20, color: AppTheme.textMuted),
-                  onSelected: (val) {
-                    if (val == 'edit') onEdit();
-                    if (val == 'delete') onDelete();
-                  },
-                  itemBuilder: (ctx) => [
-                    const PopupMenuItem(value: 'edit', child: Text('Editar Presupuesto')),
-                    const PopupMenuItem(value: 'delete', child: Text('Eliminar Sobre', style: TextStyle(color: Colors.red))),
-                  ],
-                ),
-              ],
-            ),
+              PopupMenuButton<String>(
+                tooltip: 'Opciones',
+                icon: Icon(Icons.more_vert_rounded, size: 20, color: AppTheme.textMuted),
+                color: AppTheme.bgCard,
+                onSelected: (val) {
+                  if (val == 'edit') onEdit();
+                  if (val == 'delete') onDelete();
+                },
+                itemBuilder: (ctx) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Editar presupuesto')),
+                  PopupMenuItem(value: 'delete', child: Text('Eliminar sobre', style: TextStyle(color: AppTheme.negColor))),
+                ],
+              ),
+            ],
           ),
-
-          // Cuerpo del sobre
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Column(
-              children: [
-                // Barra de progreso
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: sobre.porcentajeUsado,
-                    backgroundColor: AppTheme.bgCardWarm,
-                    valueColor: AlwaysStoppedAnimation(
-                      sobre.porcentajeUsado > 0.9 ? const Color(0xFFEF4444) : color,
-                    ),
-                    minHeight: 6,
+          const SizedBox(height: 12),
+          GBarra(
+            valor: pct,
+            color: excedido ? AppTheme.negColor : color,
+            semantica: 'Gastado de ${sobre.nombre}',
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onRegistrarGasto,
+                  icon: const Icon(Icons.remove_rounded, size: 18),
+                  label: const Text('Registrar gasto', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textPrimary,
+                    minimumSize: const Size(0, 44),
+                    side: BorderSide(color: AppTheme.borderStrong),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Gastado: ${formatCOP(sobre.gastado)}',
-                      style: TextStyle(fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
-                    ),
-                    Text(
-                      'Disponible: ${formatCOP(sobre.disponible)}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: sobre.disponible < 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981),
-                      ),
-                    ),
-                  ],
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: onVerHistorial,
+                icon: const Icon(Icons.list_rounded, size: 20),
+                tooltip: 'Ver movimientos',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppTheme.bgCardWarm,
+                  minimumSize: const Size(44, 44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onRegistrarGasto,
-                        icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text('Registrar Gasto', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: color,
-                          side: BorderSide(color: color.withAlpha(80)),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: onVerHistorial,
-                      icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                      tooltip: 'Ver movimientos',
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppTheme.bgCardWarm,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -249,8 +195,8 @@ class _HistorialSobreSheetState extends State<_HistorialSobreSheet> {
                 }
                 final list = snapshot.data ?? [];
                 if (list.isEmpty) {
-                  return const Center(
-                    child: Text('No hay gastos registrados en este sobre aún.', style: TextStyle(color: Colors.grey)),
+                  return Center(
+                    child: Text('No hay gastos registrados en este sobre aún.', style: TextStyle(color: AppTheme.textMuted)),
                   );
                 }
                 return ListView.separated(
@@ -262,28 +208,28 @@ class _HistorialSobreSheetState extends State<_HistorialSobreSheet> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: isDirecto ? Colors.blue.withAlpha(20) : Colors.orange.withAlpha(20),
+                        backgroundColor: isDirecto ? AppTheme.chart(2).withAlpha(20) : AppTheme.warnColor.withAlpha(20),
                         child: Icon(
                           isDirecto ? Icons.shopping_bag_outlined : Icons.repeat,
-                          color: isDirecto ? Colors.blue : Colors.orange,
+                          color: isDirecto ? AppTheme.chart(2) : AppTheme.warnColor,
                           size: 18,
                         ),
                       ),
                       title: Text(item.concepto, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                       subtitle: Text(
                         '${item.fecha.split("T")[0]} • ${isDirecto ? "Directo" : "Gasto / Tarjeta"}',
-                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             formatCOP(item.monto),
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent, fontSize: 14),
+                            style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.negColor, fontSize: 14),
                           ),
                           if (isDirecto)
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 18),
+                              icon: Icon(Icons.delete_outline, color: AppTheme.textMuted, size: 18),
                               onPressed: () async {
                                 await SobresRepository.eliminarGastoDirecto(item.id!);
                                 _reload(notifyParent: true);
@@ -350,8 +296,8 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
+          topLeft: Radius.circular(AppTheme.radiusSheet),
+          topRight: Radius.circular(AppTheme.radiusSheet),
         ),
       ),
       child: Column(
@@ -400,7 +346,7 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: selected ? color.withAlpha(20) : AppTheme.bgCardWarm,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       border: Border.all(
                         color: selected ? color : AppTheme.borderLight,
                         width: selected ? 2 : 1,
@@ -440,9 +386,9 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
               prefixText: '\$ ',
               filled: true,
               fillColor: AppTheme.bgCardWarm,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.borderLight)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppTheme.primary, width: 2)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.borderLight)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.primary, width: 2)),
             ),
           ),
           const SizedBox(height: 16),
@@ -470,7 +416,7 @@ class _CrearSobreSheetState extends State<_CrearSobreSheet> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
               ),
               child: const Text('CREAR SOBRE', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
             ),

@@ -127,7 +127,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       padding: EdgeInsets.only(
         top: 20,
@@ -170,7 +170,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
                 },
                 child: Text(
                   _selectedCompraIds.length == widget.compras.length ? 'Deseleccionar todas' : 'Seleccionar todas',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primary),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.primaryTexto),
                 ),
               ),
             ],
@@ -231,7 +231,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
               style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.borderLight)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
               ),
               items: [
                 const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
@@ -248,15 +248,17 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
           SizedBox(
             width: double.infinity,
             height: 48,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.colorIngresos,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: AppTheme.onPrimary,
+                disabledBackgroundColor: AppTheme.bgCardWarm,
+                disabledForegroundColor: AppTheme.textMuted,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
               ),
               onPressed: _isProcessing || _selectedCompraIds.isEmpty ? null : _pagarCuotasSeleccionadas,
               child: _isProcessing
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppTheme.onPrimary, strokeWidth: 2))
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

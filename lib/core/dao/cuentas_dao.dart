@@ -92,6 +92,23 @@ class CuentasDao {
     await _db.update('movimientos_cuenta', {'par_id': out}, where: 'id = ?', whereArgs: [inn]);
   }
 
+  /// Gasto/ingreso auto-detectado con el mismo monto en las últimas horas: probablemente
+  /// la misma compra avisada por dos vías (SMS del banco y Google Pay).
+  static Future<Map<String, dynamic>?> buscarDuplicadoAuto({
+    required bool esIngreso,
+    required double monto,
+    int ventanaHoras = 3,
+  }) async {
+    final tabla = esIngreso ? 'ingresos' : 'gastos_fijos';
+    final nombre = esIngreso ? 'descripcion' : 'nombre';
+    final r = await _db.query('''
+      SELECT id, $nombre AS nombre, monto, notas, creado_en FROM $tabla
+      WHERE notas LIKE 'Auto-detectado%' AND ABS(monto - ?) < 0.5
+        AND creado_en >= datetime('now', ?)
+      ORDER BY id DESC LIMIT 1''', [monto, '-$ventanaHoras hours']);
+    return r.isEmpty ? null : r.first;
+  }
+
   /// Busca un movimiento reciente, de otra cuenta y sin emparejar, que podría ser
   /// la otra mitad de una transferencia entre cuentas propias.
   /// [nuevoEsIngreso]: el movimiento nuevo es una entrada, se busca una salida (GASTO) previa.

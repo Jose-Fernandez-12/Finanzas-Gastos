@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../widgets/estados.dart';
 import '../../widgets/abrir_al_iniciar.dart';
+import '../../widgets/forma_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
@@ -30,7 +31,7 @@ class TarjetasScreen extends ConsumerWidget {
         if (context.mounted) _onNuevaCompra(context, ref);
       },
       child: Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [
@@ -58,7 +59,7 @@ class TarjetasScreen extends ConsumerWidget {
                           foregroundColor: Colors.white,
                           elevation: 2,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -106,7 +107,7 @@ class TarjetasScreen extends ConsumerWidget {
                             loading: () => const SizedBox.shrink(),
                             error: (err, stack) => Padding(
                               padding: const EdgeInsets.all(20),
-                              child: Text('Error al cargar cuotas: $err', style: const TextStyle(color: Colors.red)),
+                              child: Text('Error al cargar cuotas: $err', style: TextStyle(color: AppTheme.negColor)),
                             ),
                             data: (compras) => _buildCuotasActivasSection(context, ref, tarjetas, compras),
                           ),
@@ -193,7 +194,7 @@ class TarjetasScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                 border: Border.all(color: AppTheme.borderLight),
               ),
               child: Center(
@@ -231,7 +232,7 @@ class TarjetasScreen extends ConsumerWidget {
     final tarjetasOpt = ref.read(tarjetasProvider).value;
     if (tarjetasOpt == null || tarjetasOpt.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Debes registrar al menos una tarjeta primero.'), backgroundColor: AppTheme.colorGastos),
+        SnackBar(content: Text('Debes registrar al menos una tarjeta primero.'), backgroundColor: AppTheme.colorGastos),
       );
       return;
     }
@@ -241,29 +242,34 @@ class TarjetasScreen extends ConsumerWidget {
     }
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Selecciona una tarjeta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-            const SizedBox(height: 16),
-            ...tarjetasOpt.map((t) {
-              final color = AppTheme.legible(getTarjetaColor(t.toMap()));
-              return ListTile(
-                leading: CircleAvatar(backgroundColor: color.withAlpha(40), child: Icon(Icons.credit_card_rounded, color: color)),
-                title: Text(t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco, style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                subtitle: Text('Cupo dispo: ${formatCOP(t.cupoDisponible)}', style: TextStyle(color: AppTheme.textSecondary)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showFormCompra(context, ref, tarjeta: t);
-                },
-              );
-            }),
-          ],
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Selecciona una tarjeta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+              const SizedBox(height: 16),
+              ...tarjetasOpt.map((t) {
+                final color = AppTheme.legible(getTarjetaColor(t.toMap()));
+                return ListTile(
+                  leading: CircleAvatar(backgroundColor: color.withAlpha(40), child: Icon(Icons.credit_card_rounded, color: color)),
+                  title: Text(t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco, style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  subtitle: Text('Cupo dispo: ${formatCOP(t.cupoDisponible)}', style: TextStyle(color: AppTheme.textSecondary)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showFormCompra(context, ref, tarjeta: t);
+                  },
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );
@@ -273,8 +279,7 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormTarjeta(onSave: () {
         ref.refrescarDatos();
       }),
@@ -285,8 +290,7 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormCompra(
         tarjetaId: tarjeta.id,
         compra: compra,
@@ -329,7 +333,7 @@ class _TarjetaCarouselCard extends StatelessWidget {
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [color, color.withAlpha(210)],
           ),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSheet),
           boxShadow: [
             BoxShadow(color: color.withAlpha(70), blurRadius: 20, offset: const Offset(0, 10)),
           ],
@@ -388,12 +392,12 @@ class _TarjetaCarouselCard extends StatelessWidget {
                     ),
                     InkWell(
                       onTap: onAdelantarPago,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: Colors.white.withAlpha(40),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           border: Border.all(color: Colors.white.withAlpha(80)),
                         ),
                         child: const Row(
@@ -472,10 +476,10 @@ class _CuotaActivaCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCc),
           border: Border.all(color: AppTheme.borderLight),
           boxShadow: [
-            BoxShadow(color: Colors.black.withAlpha(6), blurRadius: 6, offset: const Offset(0, 2)),
+            BoxShadow(color: AppTheme.sombra(6), blurRadius: 6, offset: const Offset(0, 2)),
           ],
         ),
         child: Column(

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
+import '../widgets/diseno_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../core/nivel_riesgo.dart';
@@ -9,6 +10,8 @@ import '../core/health_score_calculator.dart';
 import '../providers/dashboard_provider.dart';
 
 
+/// Laboratorio financiero · sistema G: simula una compra o crédito y compara
+/// el health score, el endeudamiento y la cuota antes y después.
 class SimuladorFinancieroScreen extends ConsumerStatefulWidget {
   const SimuladorFinancieroScreen({super.key});
 
@@ -33,14 +36,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     final dashAsync = ref.watch(dashboardProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Laboratorio Financiero'),
-        backgroundColor: AppTheme.bgCard,
-        foregroundColor: AppTheme.textPrimary,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-      ),
+      backgroundColor: Colors.transparent,
       body: dashAsync.when(
         loading: () => const EstadoCargando(),
         error: (e, _) => EstadoError(error: e),
@@ -54,179 +50,121 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
 
   Widget _buildBody(Map<String, dynamic> data) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
       children: [
-        // Intro
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: AppTheme.heroGradient,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.science_rounded, color: Colors.white, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Simula antes de decidir',
-                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Ingresa los datos de un posible crédito o compra y mira cómo afectaría tus finanzas.',
-                      style: TextStyle(color: Colors.white.withAlpha(200), fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        GCabeceraSecundaria(
+          titulo: 'Laboratorio financiero',
+          tooltipVolver: 'Volver',
+          onVolver: () => Navigator.maybePop(context),
         ),
-        const SizedBox(height: 24),
-
-        // --- Monto ---
-        _sectionLabel('MONTO DEL CRÉDITO / COMPRA'),
         const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardDecoration(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('Simula antes de decidir', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+              const SizedBox(height: 4),
               Text(
-                formatCOP(_montoCredito),
-                style: AppTheme.monoStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
-              ),
-              const SizedBox(height: 12),
-              Slider(
-                value: _montoCredito,
-                min: 0,
-                max: 50000000,
-                divisions: 500,
-                activeColor: AppTheme.primary,
-                label: formatCOP(_montoCredito),
-                onChanged: (v) => setState(() {
-                  _montoCredito = v;
-                  _haSimulado = false;
-                }),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('\$0', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
-                  Text('\$50M', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
-                ],
+                'Mueve los controles y mira cómo una compra a crédito cambia tu mes.',
+                style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
 
-        // --- Tasa y Plazo ---
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel('TASA MENSUAL'),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: _cardDecoration(),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${_tasaInteres.toStringAsFixed(1)}%',
-                          style: AppTheme.monoStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
-                        ),
-                        Slider(
-                          value: _tasaInteres,
-                          min: 0,
-                          max: 5,
-                          divisions: 50,
-                          activeColor: AppTheme.warn,
-                          onChanged: (v) => setState(() {
-                            _tasaInteres = v;
-                            _haSimulado = false;
-                          }),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+        GTarjeta(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Control(
+                etiqueta: 'Monto del crédito o compra',
+                valor: formatCOP(_montoCredito),
+                child: Slider(
+                  value: _montoCredito,
+                  min: 0,
+                  max: 50000000,
+                  divisions: 100,
+                  activeColor: AppTheme.primary,
+                  label: formatCOP(_montoCredito),
+                  onChanged: (v) => setState(() {
+                    _montoCredito = v;
+                    _haSimulado = false;
+                  }),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel('PLAZO (MESES)'),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: _cardDecoration(),
-                    child: Column(
-                      children: [
-                        Text(
-                          '$_plazoMeses',
-                          style: AppTheme.monoStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
-                        ),
-                        Slider(
-                          value: _plazoMeses.toDouble(),
-                          min: 1,
-                          max: 60,
-                          divisions: 59,
-                          activeColor: AppTheme.success,
-                          onChanged: (v) => setState(() {
-                            _plazoMeses = v.round();
-                            _haSimulado = false;
-                          }),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              _Control(
+                etiqueta: 'Plazo',
+                valor: '$_plazoMeses ${_plazoMeses == 1 ? 'mes' : 'meses'}',
+                child: Slider(
+                  value: _plazoMeses.toDouble(),
+                  min: 1,
+                  max: 48,
+                  divisions: 47,
+                  activeColor: AppTheme.primary,
+                  onChanged: (v) => setState(() {
+                    _plazoMeses = v.round();
+                    _haSimulado = false;
+                  }),
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-
-        // --- Botón simular ---
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton.icon(
-            onPressed: _montoCredito > 0 ? () => _simular(ref) : null,
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('SIMULAR IMPACTO', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 3,
-            ),
+              const SizedBox(height: 16),
+              _Control(
+                etiqueta: 'Tasa mensual',
+                valor: '${_tasaInteres.toStringAsFixed(2)}%',
+                child: Slider(
+                  value: _tasaInteres,
+                  min: 0,
+                  max: 4,
+                  divisions: 400,
+                  activeColor: AppTheme.primary,
+                  onChanged: (v) => setState(() {
+                    _tasaInteres = v;
+                    _haSimulado = false;
+                  }),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 24),
 
-        // --- Resultados ---
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.primary,
+              foregroundColor: AppTheme.onPrimary,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+            ),
+            onPressed: _montoCredito > 0 ? () => _simular(ref) : null,
+            child: const Text('Simular impacto', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          ),
+        ),
+
         if (_haSimulado && _scoreActual != null && _scoreSimulado != null) ...[
-          _sectionLabel('RESULTADO DE LA SIMULACIÓN'),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
+          GSeccion(titulo: 'Resultado'),
+          const SizedBox(height: 8),
           _buildResultCard(),
-          const SizedBox(height: 16),
-          _buildComparisonRow('Health Score', _scoreActual!.score.toDouble(), _scoreSimulado!.score.toDouble(), suffix: '/100'),
-          const SizedBox(height: 8),
-          _buildComparisonRow('Endeudamiento', _pctActual, _pctSimulado, suffix: '%'),
-          const SizedBox(height: 8),
-          _buildComparisonRow('Cuota nueva', 0, _cuotaMensualSimulada, suffix: '', isCurrency: true),
-          const SizedBox(height: 60),
+          const SizedBox(height: 12),
+          GTarjeta(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                _buildComparisonRow('Health score', _scoreActual!.score.toDouble(), _scoreSimulado!.score.toDouble(), suffix: '/100'),
+                Divider(height: 24, color: AppTheme.borderSoft),
+                _buildComparisonRow('Endeudamiento', _pctActual, _pctSimulado, suffix: '%'),
+                Divider(height: 24, color: AppTheme.borderSoft),
+                _buildComparisonRow('Cuota nueva', 0, _cuotaMensualSimulada, suffix: '', isCurrency: true),
+              ],
+            ),
+          ),
         ],
       ],
     );
@@ -290,42 +228,28 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     _cuotaMensualSimulada = cuotaMensual;
 
     setState(() => _haSimulado = true);
-
-
   }
 
   Widget _buildResultCard() {
     final diff = _scoreSimulado!.score - _scoreActual!.score;
     final isGood = diff >= 0;
-    final color = isGood ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+    final tono = isGood ? GTono.entrada : GTono.salida;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: color.withAlpha(10),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withAlpha(40)),
-      ),
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          Icon(
-            isGood ? Icons.check_circle_rounded : Icons.warning_rounded,
-            color: color,
-            size: 36,
-          ),
-          const SizedBox(width: 16),
+          GIcono(isGood ? Icons.check_circle_rounded : Icons.warning_rounded, tono: tono, tamano: 44),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                GPildora(isGood ? 'Viable' : 'Riesgoso', tono: tono),
+                const SizedBox(height: 6),
                 Text(
-                  isGood ? 'Viable' : 'Riesgoso',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tu Health Score ${isGood ? "se mantiene" : "caería"} de ${_scoreActual!.score} a ${_scoreSimulado!.score} puntos.',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  'Tu health score ${isGood ? "se mantiene" : "caería"} de ${_scoreActual!.score} a ${_scoreSimulado!.score} puntos.',
+                  style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
                 ),
               ],
             ),
@@ -338,58 +262,57 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   Widget _buildComparisonRow(String label, double actual, double simulado, {required String suffix, bool isCurrency = false}) {
     final diff = simulado - actual;
     final isNeg = diff < 0;
+    // En endeudamiento bajar es bueno; en score y otras métricas subir es bueno.
     final color = label == 'Endeudamiento'
-        ? (isNeg ? const Color(0xFF10B981) : const Color(0xFFEF4444))
-        : (isNeg ? const Color(0xFFEF4444) : const Color(0xFF10B981));
+        ? (isNeg ? AppTheme.posColor : AppTheme.negColor)
+        : (isNeg ? AppTheme.negColor : AppTheme.posColor);
+    String fmt(double v) => isCurrency ? formatCOP(v) : '${v.round()}$suffix';
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderLight),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
-          ),
-          Expanded(
-            child: Text(
-              isCurrency ? formatCOP(actual) : '${actual.round()}$suffix',
-              style: AppTheme.monoStyle(fontSize: 12, color: AppTheme.textPrimary),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          Icon(Icons.arrow_right_alt_rounded, size: 18, color: AppTheme.textMuted),
-          Expanded(
-            child: Text(
-              isCurrency ? formatCOP(simulado) : '${simulado.round()}$suffix',
-              style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
+    return Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+        ),
+        Expanded(
+          child: Text(fmt(actual), style: AppTheme.monoStyle(fontSize: 14, color: AppTheme.textMuted), textAlign: TextAlign.end),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Icon(Icons.arrow_right_alt_rounded, size: 18, color: AppTheme.textMuted),
+        ),
+        Expanded(
+          child: Text(fmt(simulado),
+              style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color),
+              textAlign: TextAlign.end),
+        ),
+      ],
     );
   }
+}
 
-  Widget _sectionLabel(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
-        color: AppTheme.textMuted,
-      ),
+/// Control del laboratorio: etiqueta, valor actual y deslizador.
+class _Control extends StatelessWidget {
+  final String etiqueta;
+  final String valor;
+  final Widget child;
+
+  const _Control({required this.etiqueta, required this.valor, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(child: GEtiqueta(etiqueta)),
+            Text(valor, style: AppTheme.monoStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        child,
+      ],
     );
   }
-
-  BoxDecoration _cardDecoration() => BoxDecoration(
-    color: AppTheme.bgCard,
-    borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: AppTheme.borderLight),
-  );
 }

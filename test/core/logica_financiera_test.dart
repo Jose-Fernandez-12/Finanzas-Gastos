@@ -115,19 +115,24 @@ void main() {
   });
 
   group('TransactionClassifier.suggestCategoryId', () {
+    // IDs de la semilla de categorias_gasto: 1 Vivienda, 2 Alimentación,
+    // 3 Transporte, 4 Educación, 5 Entretenimiento, 6 Salud, 7 Otros.
     test('categorías por comercio', () {
-      expect(TransactionClassifier.suggestCategoryId('EXITO CALLE 80'), 1);
-      expect(TransactionClassifier.suggestCategoryId('Netflix.com'), 4);
-      expect(TransactionClassifier.suggestCategoryId('UBER *TRIP'), 5);
+      expect(TransactionClassifier.suggestCategoryId('EXITO CALLE 80'), 2);
+      expect(TransactionClassifier.suggestCategoryId('Netflix.com'), 5);
+      expect(TransactionClassifier.suggestCategoryId('UBER *TRIP'), 3);
+      expect(TransactionClassifier.suggestCategoryId('pasajes'), 3);
       expect(TransactionClassifier.suggestCategoryId('Drogueria Cafam'), 6);
-      expect(TransactionClassifier.suggestCategoryId('Tienda desconocida'), 2);
+      expect(TransactionClassifier.suggestCategoryId('CORPORACION UNIVERSITARIA IBER'), 4);
+      expect(TransactionClassifier.suggestCategoryId('Internet'), 1);
+      expect(TransactionClassifier.suggestCategoryId('Comercio desconocido'), 7);
     });
 
     test('palabras cortas solo como palabra completa', () {
       // Antes 'ara' encajaba dentro de "Zara" → Alimentación.
-      expect(TransactionClassifier.suggestCategoryId('ZARA ANDINO'), 3);
-      expect(TransactionClassifier.suggestCategoryId('Tiendas ARA 123'), 1);
-      expect(TransactionClassifier.suggestCategoryId('D1 SUBA'), 1);
+      expect(TransactionClassifier.suggestCategoryId('ZARA ANDINO'), 7);
+      expect(TransactionClassifier.suggestCategoryId('Tiendas ARA 123'), 2);
+      expect(TransactionClassifier.suggestCategoryId('D1 SUBA'), 2);
     });
   });
 

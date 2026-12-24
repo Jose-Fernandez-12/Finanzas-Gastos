@@ -26,7 +26,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.primary.withAlpha(80), width: 1.5),
         boxShadow: [BoxShadow(color: AppTheme.primary.withAlpha(18), blurRadius: 12, offset: const Offset(0, 4))],
       ),
@@ -40,14 +40,14 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(color: AppTheme.primary.withAlpha(30), shape: BoxShape.circle),
-                  child: const Icon(Icons.local_fire_department_rounded, color: AppTheme.primary, size: 20),
+                  child: Icon(Icons.local_fire_department_rounded, color: AppTheme.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Text('Plata Libre de Culpa', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppTheme.textPrimary)),
               ]),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: cEstado.withAlpha(30), borderRadius: BorderRadius.circular(12), border: Border.all(color: cEstado)),
+                decoration: BoxDecoration(color: cEstado.withAlpha(30), borderRadius: BorderRadius.circular(AppTheme.radiusMd), border: Border.all(color: cEstado)),
                 child: Text(estado.toUpperCase(), style: TextStyle(color: cEstado, fontWeight: FontWeight.bold, fontSize: 11)),
               ),
             ],
@@ -110,9 +110,9 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,14 +147,14 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.colorDeudas.withAlpha(18),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.tips_and_updates_rounded, size: 16, color: AppTheme.colorDeudas),
+                  Icon(Icons.tips_and_updates_rounded, size: 16, color: AppTheme.colorDeudas),
                   const SizedBox(width: 8),
                   Expanded(child: Text('Reserva fondos antes del día $diaInicio. Día de mayor pago: día $diaPico.',
-                      style: const TextStyle(color: AppTheme.colorDeudas, fontSize: 11, fontWeight: FontWeight.w600))),
+                      style: TextStyle(color: AppTheme.colorDeudas, fontSize: 11, fontWeight: FontWeight.w600))),
                 ],
               ),
             ),
@@ -199,7 +199,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           height: 32,
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: isPico ? Border.all(color: AppTheme.colorGastos, width: 2) : null,
           ),
           child: Center(
@@ -229,7 +229,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.colorGastos.withAlpha(60)),
         boxShadow: [BoxShadow(color: AppTheme.colorGastos.withAlpha(15), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -241,7 +241,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: AppTheme.colorGastos.withAlpha(25), shape: BoxShape.circle),
-                child: const Icon(Icons.local_fire_department_rounded, color: AppTheme.colorGastos, size: 20),
+                child: Icon(Icons.local_fire_department_rounded, color: AppTheme.colorGastos, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -323,9 +323,9 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,7 +401,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
     final double pCuotas = diasCuotas / total;
     final double pLibres = diasLibres / total;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: SizedBox(
         height: 12,
         child: Row(
@@ -433,9 +433,9 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,7 +447,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(color: AppTheme.colorAhorros.withAlpha(25), shape: BoxShape.circle),
-                  child: const Icon(Icons.credit_card_rounded, color: AppTheme.colorAhorros, size: 20),
+                  child: Icon(Icons.credit_card_rounded, color: AppTheme.colorAhorros, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Text('Carga por Banco', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppTheme.textPrimary)),
@@ -471,7 +471,10 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               final saldo = (item['saldo_total'] as num?)?.toDouble() ?? 0.0;
               final pctIngresos = (item['pct_ingresos'] as num?)?.toDouble() ?? 0.0;
               final pctDeuda = (item['pct_deuda_total'] as num?)?.toDouble() ?? 0.0;
-              final color = hexToColor(item['color'] as String? ?? '#9CA3AF');
+              // legible(): RappiCard es #111111 y desaparecía sobre fondo oscuro.
+              final color = AppTheme.legible(hexToColor(item['color'] as String? ?? '#9CA3AF'));
+              final mesCuota = item['mes_cuota'] as String?;
+              final etiquetaCuota = mesCuota != null ? 'Cuota ${formatMes(mesCuota).split(' ').first.substring(0, 3).toLowerCase()}' : 'Cuota';
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(
@@ -482,7 +485,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                         Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
                         const SizedBox(width: 8),
                         Expanded(child: Text(banco, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.textPrimary))),
-                        Text('Cuota: ${formatCOP(cuotaMes)}', style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text('$etiquetaCuota: ${formatCOP(cuotaMes)}', style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -543,7 +546,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: tasaColor.withAlpha(60)),
         boxShadow: [BoxShadow(color: tasaColor.withAlpha(15), blurRadius: 8, offset: const Offset(0, 2))],
       ),
@@ -564,7 +567,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           ),
           const SizedBox(height: 14),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             child: LinearProgressIndicator(
               value: (tasa / 100).clamp(0.0, 1.0),
               minHeight: 10,
@@ -583,7 +586,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: tasaColor.withAlpha(15), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: tasaColor.withAlpha(15), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
             child: Row(
               children: [
                 Icon(Icons.lightbulb_rounded, color: tasaColor, size: 14),
@@ -606,9 +609,9 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,7 +622,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
               Text('Deuda vs Activos', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 child: Text(nivel == 'Bajo' ? 'Saludable' : 'Riesgo $nivel',
                     style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
               ),
@@ -629,7 +632,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
           Text('${pct.toStringAsFixed(1)}%', style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             child: LinearProgressIndicator(
               value: (pct / 100).clamp(0.0, 1.0),
               minHeight: 8,
@@ -652,7 +655,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.secondary)),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppTheme.secondary)),
                     const SizedBox(width: 6),
                     Text('A Favor', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
                   ]),
@@ -665,7 +668,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorGastos)),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorGastos)),
                     const SizedBox(width: 6),
                     Text('Cuentas x Pagar', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
                   ]),
@@ -698,9 +701,9 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(4), blurRadius: 4, offset: const Offset(0, 1))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(4), blurRadius: 4, offset: const Offset(0, 1))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -735,17 +738,17 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.bug_report_rounded, color: AppTheme.colorGastos, size: 22),
+            Icon(Icons.bug_report_rounded, color: AppTheme.colorGastos, size: 22),
             const SizedBox(width: 8),
             Expanded(child: Text('Fuga anual detectada: ${formatCOP(anual)} / año',
-                style: const TextStyle(color: AppTheme.colorGastos, fontWeight: FontWeight.w700, fontSize: 13))),
+                style: TextStyle(color: AppTheme.colorGastos, fontWeight: FontWeight.w700, fontSize: 13))),
           ]),
           const SizedBox(height: 14),
           if (lista.isEmpty)
@@ -768,7 +771,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
                 final an = (item['anualizado'] as num?)?.toDouble() ?? 0.0;
                 return Row(
                   children: [
-                    Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorDeudas)),
+                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppTheme.colorDeudas)),
                     const SizedBox(width: 10),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(nombre, style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
@@ -802,15 +805,18 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
       padding: const EdgeInsets.all(16).copyWith(bottom: 8),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: BarChart(
         BarChartData(
           alignment: BarChartAlignment.spaceAround,
           maxY: maxY * 1.2,
-          barTouchData: BarTouchData(enabled: true),
+          barTouchData: BarTouchData(
+            enabled: true,
+            touchTooltipData: BarTouchTooltipData(getTooltipColor: (_) => AppTheme.textPrimary),
+          ),
           titlesData: FlTitlesData(
             show: true,
             bottomTitles: AxisTitles(sideTitles: SideTitles(
@@ -836,7 +842,7 @@ extension _AnalyticsTarjetas on _AnalyticsScreenState {
             rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
           ),
           gridData: FlGridData(show: true, drawVerticalLine: false,
-              getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.borderLight, strokeWidth: 1)),
+              getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.grid, strokeWidth: 1)),
           borderData: FlBorderData(show: false),
           barGroups: List.generate(data.length, (i) {
             final double ingresos = (data[i]['ingresos'] as num).toDouble();

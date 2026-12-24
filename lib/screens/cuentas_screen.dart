@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../core/dao/cuentas_dao.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
+import '../widgets/diseno_g.dart';
+import '../widgets/modal_g.dart';
+import '../widgets/tarjeta_visual.dart';
 
 double _num(String t) => double.tryParse(t.replaceAll('.', '').replaceAll(',', '.').replaceAll(r'$', '').trim()) ?? 0;
 
@@ -19,8 +22,8 @@ IconData iconoCuenta(String? tipo) => switch (tipo) {
       _ => Icons.account_balance_rounded,
     };
 
-/// Colores de cada cuenta: marca conocida o, si no, por tipo.
-List<Color> _gradiente(Map<String, dynamic> c) {
+/// Degradado de la marca de la cuenta (de claro a oscuro), según su banco o tipo.
+List<Color> gradienteCuenta(Map<String, dynamic> c) {
   final k = '${c['banco_clave'] ?? ''}'.toLowerCase();
   if (k.contains('bancolombia')) return const [Color(0xFF111827), Color(0xFF8A6A00)];
   if (k.contains('nequi')) return const [Color(0xFF2E0A4F), Color(0xFFE6007E)];
@@ -44,44 +47,20 @@ class CuentaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final grad = _gradiente(cuenta);
+    final grad = gradienteCuenta(cuenta);
     final saldo = (cuenta['saldo'] as num).toDouble();
     final tipo = (cuenta['tipo'] as String?) ?? 'debito';
-    return GestureDetector(
+    return TarjetaVisual(
+      color: grad.last,
+      gradiente: grad,
+      nombre: '${cuenta['nombre']}',
+      etiqueta: tiposCuenta[tipo] ?? 'Débito',
+      icono: iconoCuenta(tipo),
+      cifraEtiqueta: 'Saldo disponible',
+      cifra: formatCOP(saldo),
+      negativa: saldo < 0,
+      pie: 'Cuenta propia',
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: grad),
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          boxShadow: [BoxShadow(color: Colors.black.withAlpha(40), blurRadius: 16, offset: const Offset(0, 6))],
-        ),
-        child: Stack(children: [
-          Positioned(
-            top: -40, right: -30,
-            child: Container(width: 140, height: 140, decoration: BoxDecoration(color: Colors.white.withAlpha(15), shape: BoxShape.circle)),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Expanded(child: Text('${cuenta['nombre']}', overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
-                Icon(iconoCuenta(tipo), color: Colors.white70, size: 22),
-              ]),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Colors.white.withAlpha(36), borderRadius: BorderRadius.circular(8)),
-                child: Text((tiposCuenta[tipo] ?? 'Débito').toUpperCase(),
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-              ),
-              const Spacer(),
-              const Text('Saldo disponible', style: TextStyle(color: Colors.white60, fontSize: 11)),
-              Text(formatCOP(saldo), style: AppTheme.monoStyle(color: saldo < 0 ? const Color(0xFFFFB4B4) : Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-            ]),
-          ),
-        ]),
-      ),
     );
   }
 }
@@ -92,24 +71,52 @@ Future<bool> mostrarNuevaCuenta(BuildContext context) async {
   final saldo = TextEditingController();
   String tipo = 'debito';
   final colores = {'debito': '#1D4ED8', 'billetera': '#DA0081', 'efectivo': '#16A34A'};
-  final ok = await showDialog<bool>(
+  final ok = await showModalBottomSheet<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
-      title: const Text('Nueva cuenta'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: nombre, decoration: const InputDecoration(labelText: 'Nombre (ej. Nu, Davivienda)')),
-        DropdownButtonFormField<String>(
-          initialValue: tipo,
-          decoration: const InputDecoration(labelText: 'Tipo'),
-          items: [for (final e in tiposCuenta.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-          onChanged: (v) => set(() => tipo = v!),
-        ),
-        TextField(controller: saldo, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Saldo actual')),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
-      ],
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    useRootNavigator: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) => GHoja(
+      titulo: 'Nueva cuenta',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GCampo(
+            etiqueta: 'Nombre',
+            obligatorio: true,
+            child: TextField(controller: nombre, decoration: GEntrada.texto(hint: 'Ej. Nu, Davivienda')),
+          ),
+          const SizedBox(height: AppTheme.espacioLg),
+          GCampo(
+            etiqueta: 'Tipo',
+            child: DropdownButtonFormField<String>(
+              initialValue: tipo,
+              decoration: GEntrada.texto(),
+              dropdownColor: AppTheme.bgCard,
+              items: [for (final e in tiposCuenta.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+              onChanged: (v) => set(() => tipo = v!),
+            ),
+          ),
+          const SizedBox(height: AppTheme.espacioLg),
+          GCampo(
+            etiqueta: 'Saldo actual',
+            child: TextField(
+              controller: saldo,
+              keyboardType: TextInputType.number,
+              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+              decoration: GEntrada.importe(),
+            ),
+          ),
+          const SizedBox(height: AppTheme.espacioLg),
+          GAcciones(
+            textoSecundario: 'Cancelar',
+            onSecundario: () => Navigator.pop(ctx, false),
+            textoPrincipal: 'Crear cuenta',
+            onPrincipal: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
     )),
   );
   if (ok == true && nombre.text.trim().isNotEmpty) {
@@ -124,26 +131,52 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
   if (cuentas.length < 2) return false;
   int origen = cuentas[0]['id'] as int, destino = cuentas[1]['id'] as int;
   final monto = TextEditingController();
-  final ok = await showDialog<bool>(
+  final ok = await showModalBottomSheet<bool>(
     context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    useRootNavigator: true,
     builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      DropdownButtonFormField<int> dd(String label, int v, void Function(int) on) => DropdownButtonFormField<int>(
-            initialValue: v,
-            decoration: InputDecoration(labelText: label),
-            items: [for (final c in cuentas) DropdownMenuItem(value: c['id'] as int, child: Text('${c['nombre']}'))],
-            onChanged: (x) => set(() => on(x!)),
+      Widget dd(String label, int v, void Function(int) on) => GCampo(
+            etiqueta: label,
+            obligatorio: true,
+            child: DropdownButtonFormField<int>(
+              initialValue: v,
+              decoration: GEntrada.texto(),
+              dropdownColor: AppTheme.bgCard,
+              items: [for (final c in cuentas) DropdownMenuItem(value: c['id'] as int, child: Text('${c['nombre']}'))],
+              onChanged: (x) => set(() => on(x!)),
+            ),
           );
-      return AlertDialog(
-        title: const Text('Transferir entre mis cuentas'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          dd('Desde', origen, (x) => origen = x),
-          dd('Hacia', destino, (x) => destino = x),
-          TextField(controller: monto, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Monto')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, origen != destino && _num(monto.text) > 0), child: const Text('Transferir')),
-        ],
+      return GHoja(
+        titulo: 'Transferir',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            dd('Desde', origen, (x) => origen = x),
+            const SizedBox(height: AppTheme.espacioLg),
+            dd('Hacia', destino, (x) => destino = x),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Monto',
+              obligatorio: true,
+              child: TextField(
+                controller: monto,
+                keyboardType: TextInputType.number,
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                decoration: GEntrada.importe(),
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.pop(ctx, false),
+              textoPrincipal: 'Transferir',
+              onPrincipal: origen != destino && _num(monto.text) > 0 ? () => Navigator.pop(ctx, true) : null,
+            ),
+          ],
+        ),
       );
     }),
   );
@@ -152,6 +185,202 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
     return true;
   }
   return false;
+}
+
+/// Cuentas · sistema G (tablero Open Design): saldo total, reparto por cuenta y
+/// lista de cuentas. Cada fila abre el detalle con sus movimientos.
+class CuentasScreen extends StatefulWidget {
+  const CuentasScreen({super.key});
+
+  @override
+  State<CuentasScreen> createState() => _CuentasScreenState();
+}
+
+class _CuentasScreenState extends State<CuentasScreen> {
+  late Future<List<Map<String, dynamic>>> _cuentas = CuentasDao.cuentasConSaldo();
+
+  void _recargar() => setState(() => _cuentas = CuentasDao.cuentasConSaldo());
+
+  List<Color> get _paleta => [
+        AppTheme.primary,
+        AppTheme.segLibre,
+        AppTheme.segCuotas,
+        AppTheme.segGastos,
+        AppTheme.secondary,
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: RefreshIndicator(
+        color: AppTheme.primary,
+        onRefresh: () async => _recargar(),
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _cuentas,
+          builder: (context, snap) {
+            if (!snap.hasData) {
+              return ListView(children: [
+                SizedBox(height: 240),
+                Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+              ]);
+            }
+            final cuentas = snap.data!;
+            final total = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
+            final positivas = cuentas.where((c) => (c['saldo'] as num) > 0).toList();
+            final sumaPositivas = positivas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
+
+            return ListView(
+              padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
+              children: [
+                GCabeceraSecundaria(
+                  titulo: 'Cuentas',
+                  tooltipVolver: 'Volver a Más',
+                  onVolver: () => Navigator.maybePop(context),
+                ),
+                const SizedBox(height: 8),
+                GHero(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const GEtiqueta('Saldo en tus cuentas'),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          formatCOP(total),
+                          style: AppTheme.monoStyle(
+                            color: total < 0 ? AppTheme.negColor : AppTheme.heroFg,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Débito, billetera y efectivo', style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.onPrimary,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                        ),
+                        icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                        label: const Text('Transferir', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                        onPressed: cuentas.length < 2
+                            ? null
+                            : () async {
+                                if (await mostrarTransferencia(context, cuentas)) _recargar();
+                              },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          foregroundColor: AppTheme.textPrimary,
+                          side: BorderSide(color: AppTheme.borderStrong),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                        ),
+                        onPressed: () async {
+                          if (await mostrarNuevaCuenta(context)) _recargar();
+                        },
+                        child: const Text('Nueva cuenta', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // ── Dónde está tu dinero ───────────────────────────
+                if (sumaPositivas > 0) ...[
+                  const SizedBox(height: 20),
+                  GTarjeta(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const GEtiqueta('Dónde está tu dinero'),
+                        const SizedBox(height: 10),
+                        GReparto(partes: [
+                          for (var i = 0; i < positivas.length; i++)
+                            ((positivas[i]['saldo'] as num).toDouble(), _paleta[i % _paleta.length]),
+                        ]),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < positivas.length; i++)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(color: _paleta[i % _paleta.length], borderRadius: BorderRadius.circular(2)),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '${positivas[i]['nombre']} · ${((positivas[i]['saldo'] as num) / sumaPositivas * 100).round()}%',
+                                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // ── Tus cuentas ────────────────────────────────────
+                const SizedBox(height: 20),
+                GSeccion(titulo: 'Tus cuentas'),
+                const SizedBox(height: 8),
+                if (cuentas.isEmpty)
+                  GTarjeta(
+                    child: Text(
+                      'Sin cuentas todavía. Crea una con «Nueva cuenta».',
+                      style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                    ),
+                  )
+                else
+                  GLista(filas: [
+                    for (final c in cuentas)
+                      GFila(
+                        leading: GIcono(iconoCuenta((c['tipo'] as String?) ?? 'debito')),
+                        titulo: '${c['nombre']}',
+                        meta: tiposCuenta[(c['tipo'] as String?) ?? 'debito'] ?? 'Débito',
+                        trailing: GCifra(
+                          formatCOP((c['saldo'] as num).toDouble()),
+                          color: (c['saldo'] as num) < 0 ? AppTheme.negColor : AppTheme.textPrimary,
+                          tamano: 15,
+                          peso: FontWeight.w700,
+                        ),
+                        chevron: true,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: c)),
+                        ).then((_) => _recargar()),
+                      ),
+                  ]),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class CuentaDetalleScreen extends StatefulWidget {
@@ -174,15 +403,41 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
 
   Future<void> _corregir() async {
     final ctrl = TextEditingController(text: _saldo.toStringAsFixed(0));
-    final ok = await showDialog<bool>(
+    final ok = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Corregir saldo'),
-        content: TextField(controller: ctrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Saldo real ahora')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Guardar')),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      builder: (ctx) => GHoja(
+        titulo: 'Corregir saldo',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${widget.cuenta['nombre']} · saldo registrado ${formatCOP(_saldo)}',
+              style: AppTheme.cuerpoSecundario,
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: 'Saldo real hoy',
+              obligatorio: true,
+              child: TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
+                decoration: GEntrada.importe(),
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioLg),
+            GAcciones(
+              textoSecundario: 'Cancelar',
+              onSecundario: () => Navigator.pop(ctx, false),
+              textoPrincipal: 'Guardar saldo',
+              onPrincipal: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        ),
       ),
     );
     if (ok == true) {
@@ -206,10 +461,10 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('${widget.cuenta['nombre']}', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-        backgroundColor: AppTheme.bgCanvas,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [IconButton(tooltip: 'Corregir saldo', icon: const Icon(Icons.edit_rounded), onPressed: _corregir)],
@@ -217,7 +472,7 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: AppTheme.primary));
+          if (!snap.hasData) return Center(child: CircularProgressIndicator(color: AppTheme.primary));
           final movs = snap.data!;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Center(child: Text(formatCOP(_saldo), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w800))),
@@ -241,7 +496,7 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
                           style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
                     ])),
                     Text('${entra ? '+' : '-'}${formatCOP(monto.abs())}',
-                        style: AppTheme.monoStyle(color: entra ? AppTheme.colorAlDia : AppTheme.colorGastos, fontSize: 14, fontWeight: FontWeight.w700)),
+                        style: AppTheme.monoStyle(color: entra ? AppTheme.posColor : AppTheme.negColor, fontSize: 14, fontWeight: FontWeight.w700)),
                   ]),
                 );
               }),

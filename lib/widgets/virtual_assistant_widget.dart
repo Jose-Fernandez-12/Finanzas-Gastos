@@ -86,7 +86,7 @@ class _GlobalVirtualAssistantState extends ConsumerState<GlobalVirtualAssistant>
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.smart_toy_rounded, color: AppTheme.primary, size: 14),
+                                Icon(Icons.smart_toy_rounded, color: AppTheme.primary, size: 14),
                                 const SizedBox(width: 6),
                                 Text('Rocky', style: AppTheme.monoStyle(color: AppTheme.primary, fontSize: 11)),
                               ],

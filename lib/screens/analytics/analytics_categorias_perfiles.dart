@@ -8,7 +8,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     if (_gastosDelMes.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.borderLight)),
+        decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(AppTheme.radiusCc), border: Border.all(color: AppTheme.borderLight)),
         child: Center(child: Text('Sin gastos registrados para analizar este mes.', style: TextStyle(color: AppTheme.textSecondary))),
       );
     }
@@ -39,9 +39,9 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Column(
         children: [
@@ -92,7 +92,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
   Widget _buildBadge(String label, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
       child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
     );
   }
@@ -106,10 +106,14 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return StatefulBuilder(
+        return FormaCaja(
+          clave: 'sheet',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusSheet,
+          superiorSolo: true,
+          child: StatefulBuilder(
           builder: (context, setModal) {
             return DraggableScrollableSheet(
               initialChildSize: 0.85,
@@ -138,7 +142,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                               ref.read(analyticsProfileProvider.notifier).actualizarModulos(perfil.id, selected.toList());
                               Navigator.pop(context);
                             },
-                            child: const Text('Guardar', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 14)),
+                            child: Text('Guardar', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700, fontSize: 14)),
                           ),
                         ],
                       ),
@@ -155,7 +159,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                             margin: const EdgeInsets.only(bottom: 8),
                             decoration: BoxDecoration(
                               color: isActive ? AppTheme.primary.withAlpha(10) : AppTheme.bgCanvas,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                               border: Border.all(color: isActive ? AppTheme.primary.withAlpha(80) : AppTheme.borderLight, width: isActive ? 1.5 : 1),
                             ),
                             child: ListTile(
@@ -188,6 +192,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
               },
             );
           },
+        ),
         );
       },
     );
@@ -199,10 +204,14 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return Consumer(
+        return FormaCaja(
+          clave: 'sheet',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusSheet,
+          superiorSolo: true,
+          child: Consumer(
           builder: (context, ref, _) {
             final state = ref.watch(analyticsProfileProvider);
             return DraggableScrollableSheet(
@@ -226,8 +235,8 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                           Text('Gestionar Perfiles', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppTheme.textPrimary)),
                           TextButton.icon(
                             onPressed: () => _showCreateProfileDialog(context),
-                            icon: const Icon(Icons.add_rounded, size: 18, color: AppTheme.primary),
-                            label: const Text('Nuevo', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700)),
+                            icon: Icon(Icons.add_rounded, size: 18, color: AppTheme.primary),
+                            label: Text('Nuevo', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
@@ -245,21 +254,21 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                           return Container(
                             decoration: BoxDecoration(
                               color: isActivo ? AppTheme.primary.withAlpha(12) : AppTheme.bgCanvas,
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                               border: Border.all(color: isActivo ? AppTheme.primary : AppTheme.borderLight, width: isActivo ? 1.5 : 1),
                             ),
                             child: ListTile(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               leading: CircleAvatar(
                                 backgroundColor: isActivo ? AppTheme.primary : AppTheme.bgCardLight,
-                                child: Text('${idx + 1}', style: TextStyle(color: isActivo ? Colors.white : AppTheme.textMuted, fontWeight: FontWeight.bold, fontSize: 13)),
+                                child: Text('${idx + 1}', style: TextStyle(color: isActivo ? AppTheme.onPrimary : AppTheme.textMuted, fontWeight: FontWeight.bold, fontSize: 13)),
                               ),
                               title: Text(p.nombre, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: isActivo ? AppTheme.primary : AppTheme.textPrimary)),
                               subtitle: Text('${p.modulos.length} módulos activos${p.esPorDefecto ? ' · Por defecto' : ''}',
                                   style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
                               trailing: PopupMenuButton<String>(
                                 icon: Icon(Icons.more_vert_rounded, color: AppTheme.textMuted, size: 20),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
                                 color: AppTheme.bgCard,
                                 onSelected: (action) async {
                                   final notifier = ref.read(analyticsProfileProvider.notifier);
@@ -280,7 +289,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
                                   if (!p.esPorDefecto) const PopupMenuItem(value: 'default', child: Text('Marcar como predeterminado')),
                                   const PopupMenuItem(value: 'rename', child: Text('Renombrar')),
                                   if (state.perfiles.length > 1)
-                                    const PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.colorGastos))),
+                                    PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.colorGastos))),
                                 ],
                               ),
                               onTap: () => ref.read(analyticsProfileProvider.notifier).seleccionarPerfil(p.id),
@@ -301,6 +310,7 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
               },
             );
           },
+        ),
         );
       },
     );
@@ -310,28 +320,29 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     final controller = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Nuevo Perfil', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nombre del perfil', hintText: 'Ej: Mi Vista Favorita'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              final nombre = controller.text.trim();
-              if (nombre.isNotEmpty) {
-                await ref.read(analyticsProfileProvider.notifier).crearPerfil(nombre, AnalyticsModuleIds.allIds);
-                if (context.mounted) Navigator.pop(context);
-              }
-            },
-            child: const Text('Crear'),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.dashboard_customize_rounded,
+          titulo: 'Nuevo perfil',
+          contenido: TextField(
+            controller: controller,
+            autofocus: true,
+            style: TextStyle(color: AppTheme.textPrimary),
+            decoration: GEntrada.texto(hint: 'Ej: Mi Vista Favorita'),
           ),
-        ],
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Crear',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            final nombre = controller.text.trim();
+            if (nombre.isNotEmpty) {
+              await ref.read(analyticsProfileProvider.notifier).crearPerfil(nombre, AnalyticsModuleIds.allIds);
+              if (ctx.mounted) Navigator.pop(ctx);
+            }
+          },
+        ),
       ),
     );
   }
@@ -340,28 +351,29 @@ extension _AnalyticsCategoriasPerfiles on _AnalyticsScreenState {
     final controller = TextEditingController(text: nombreActual);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Renombrar Perfil', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nuevo nombre'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () async {
-              final nombre = controller.text.trim();
-              if (nombre.isNotEmpty) {
-                await ref.read(analyticsProfileProvider.notifier).actualizarNombre(id, nombre);
-                if (context.mounted) Navigator.pop(context);
-              }
-            },
-            child: const Text('Guardar'),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.edit_rounded,
+          titulo: 'Renombrar perfil',
+          contenido: TextField(
+            controller: controller,
+            autofocus: true,
+            style: TextStyle(color: AppTheme.textPrimary),
+            decoration: GEntrada.texto(hint: 'Nuevo nombre'),
           ),
-        ],
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Guardar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            final nombre = controller.text.trim();
+            if (nombre.isNotEmpty) {
+              await ref.read(analyticsProfileProvider.notifier).actualizarNombre(id, nombre);
+              if (ctx.mounted) Navigator.pop(ctx);
+            }
+          },
+        ),
       ),
     );
   }

@@ -3,19 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
+import '../core/local_repository.dart';
 import '../providers/ingresos_provider.dart';
 import '../providers/gastos_provider.dart';
-import '../providers/presupuesto_provider.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
-import 'presupuesto_base_cero_screen.dart';
+import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
 import 'ingresos_screen.dart';
 import 'gastos_screen.dart';
-import 'historial_movimientos_screen.dart';
 
 part 'movimientos/movimientos_widgets.dart';
 
-/// Pantalla unificada: Ingresos + Gastos + Presupuesto base cero
+/// Movimientos · tablero Open Design: cabecera del mes, entradas y salidas,
+/// filtro por tipo y lista agrupada por día («Hoy» o fecha larga).
 class MovimientosScreen extends ConsumerStatefulWidget {
   const MovimientosScreen({super.key});
 
@@ -23,26 +24,15 @@ class MovimientosScreen extends ConsumerStatefulWidget {
   ConsumerState<MovimientosScreen> createState() => _MovimientosScreenState();
 }
 
-typedef _Periodo = ({String label, String? mes});
-
 class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
-  int _periodoIndex = 1; // 0=Semana, 1=Mes, 2=Año
-  int _filtroTipo = 0; // 0=Todos, 1=Ingresos, 2=Gastos
+  int _filtroTipo = 0; // 0=Todos, 1=Ingresos, 2=Gastos, 3=Tarjetas
 
-  static final List<_Periodo> _periodos = [
-    (label: 'Semana', mes: 'week:${_fechaHoy()}'),
-    (label: 'Mes',    mes: _mesActual()),
-    (label: 'Año',    mes: 'year:${_yearActual()}'),
+  static const _meses = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
   ];
 
-  static String _fechaHoy() {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-  }
-
-  static String _yearActual() {
-    return DateTime.now().year.toString();
-  }
+  static const _filtros = ['Todos', 'Ingresos', 'Gastos', 'Tarjetas'];
 
   static String _mesActual() {
     final now = DateTime.now();
@@ -51,171 +41,119 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mes = _periodos[_periodoIndex].mes;
+    final mes = _mesActual();
     final ingresosAsync = ref.watch(ingresosProvider(mes));
     final gastosAsync   = ref.watch(gastosProvider(mes));
-    final sobresAsync   = ref.watch(presupuestoProvider(_mesActual()));
+    final ahora = DateTime.now();
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      body: CustomScrollView(
-        slivers: [
-          // ── Header ───────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: _MovHeader(
-              onFilter: () => _mostrarFiltros(context),
-            ),
-          ),
-
-          // ── Selector de periodo ───────────────────────────────
-          SliverToBoxAdapter(
-            child: _PeriodSelector(
-              selected: _periodoIndex,
-              onSelect: (i) => setState(() => _periodoIndex = i),
-            ),
-          ),
-
-          // ── Resumen ───────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: _ResumenCard(
-              ingresosAsync: ingresosAsync,
-              gastosAsync: gastosAsync,
-            ),
-          ),
-
-          // ── Sobres de presupuesto ─────────────────────────────
-          SliverToBoxAdapter(
-            child: _SectionHeader(
-              title: 'Presupuesto Base Cero',
-              actionLabel: '+ Sobre',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-              ).then((_) => ref.refrescarDatos()),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: sobresAsync.when(
-              loading: () => const SizedBox(
-                height: 120,
-                child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-              ),
-              error: (_, _) => const SizedBox.shrink(),
-              data: (state) => _SobresCarrusel(
-                sobres: state.sobres,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PresupuestoBaseCeroScreen()),
-                ).then((_) => ref.refrescarDatos()),
+      backgroundColor: Colors.transparent,
+      body: RefreshIndicator(
+        color: AppTheme.primary,
+        onRefresh: () async => ref.refrescarDatos(),
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 8),
+              sliver: SliverToBoxAdapter(
+                child: GCabecera(
+                  eyebrow: '${_meses[ahora.month - 1]} ${ahora.year}',
+                  titulo: 'Movimientos',
+                ),
               ),
             ),
-          ),
 
-          // ── Ultimos movimientos ───────────────────────────────
-          SliverToBoxAdapter(
-            child: _SectionHeader(
-              title: 'Últimos movimientos',
-              actionLabel: 'Ver todo',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const HistorialMovimientosScreen()),
+            // ── Entradas y salidas (dos tarjetas de estadística) ─────
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: _ResumenFromAsync(
+                  ingresosAsync: ingresosAsync,
+                  gastosAsync: gastosAsync,
+                ),
               ),
             ),
-          ),
 
-          // Combina ingresos y gastos en una lista ordenada por fecha
-          ingresosAsync.when(
-            loading: () => const SliverToBoxAdapter(
-              child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-            ),
-            error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-            data: (ingresos) => gastosAsync.when(
-              loading: () => const SliverToBoxAdapter(
-                child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+            // ── Filtro por tipo (carril horizontal, como .rail-wrap) ──
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 56,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  children: [
+                    for (final (i, texto) in _filtros.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GChip(
+                          texto: texto,
+                          seleccionado: _filtroTipo == i,
+                          onTap: () => setState(() => _filtroTipo = i),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              error: (_, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-              data: (gastos) {
-                final items = _buildMovimientos(ingresos, gastos);
-                if (items.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: _EmptyState(periodo: _periodos[_periodoIndex].label),
-                  );
-                }
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) {
-                      final item = items[i];
-                      if (item is _DateHeader) {
-                        return _TxDateHeader(label: item.label);
-                      } else if (item is _TxItem) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _TransactionRow(tx: item),
-                        );
-                      }
-                      return const SizedBox.shrink();
-                    },
-                    childCount: items.length,
-                  ),
-                );
-              },
             ),
-          ),
 
-          const SliverToBoxAdapter(child: SizedBox(height: 32)),
-        ],
+            // ── Movimientos agrupados por día ─────────────────────
+            ...ingresosAsync.when<List<Widget>>(
+              loading: () => const <Widget>[SliverToBoxAdapter(child: _Cargando())],
+              error: (_, _) => const <Widget>[SliverToBoxAdapter(child: SizedBox.shrink())],
+              data: (ingresos) => gastosAsync.when<List<Widget>>(
+                loading: () => const <Widget>[SliverToBoxAdapter(child: _Cargando())],
+                error: (_, _) => const <Widget>[SliverToBoxAdapter(child: SizedBox.shrink())],
+                data: (gastos) => _slivers(context, ingresos, gastos),
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          ],
+        ),
       ),
     );
   }
 
-  void _mostrarFiltros(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.bgCanvas,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Filtrar Movimientos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
-              const SizedBox(height: 16),
-              ListTile(
-                title: Text('Todos', style: TextStyle(color: AppTheme.textPrimary)),
-                trailing: _filtroTipo == 0 ? const Icon(Icons.check, color: AppTheme.primary) : null,
-                onTap: () {
-                  setState(() => _filtroTipo = 0);
-                  Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                title: Text('Solo Ingresos', style: TextStyle(color: AppTheme.textPrimary)),
-                trailing: _filtroTipo == 1 ? const Icon(Icons.check, color: AppTheme.primary) : null,
-                onTap: () {
-                  setState(() => _filtroTipo = 1);
-                  Navigator.pop(context);
-                },
-              ),
-              ListTile(
-                title: Text('Solo Gastos', style: TextStyle(color: AppTheme.textPrimary)),
-                trailing: _filtroTipo == 2 ? const Icon(Icons.check, color: AppTheme.primary) : null,
-                onTap: () {
-                  setState(() => _filtroTipo = 2);
-                  Navigator.pop(context);
-                },
-              ),
-            ],
+  /// Lista agrupada por día: cada grupo es un encabezado y una lista de filas.
+  List<Widget> _slivers(BuildContext context, List<Ingreso> ingresos, List<GastoFijo> gastos) {
+    final items = _buildMovimientos(ingresos, gastos);
+    if (items.isEmpty) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverToBoxAdapter(child: _EmptyState(filtro: _filtros[_filtroTipo], tipo: _filtroTipo)),
+        ),
+      ];
+    }
+
+    final grupos = <(String, List<_TxItem>)>[];
+    for (final item in items) {
+      if (item is _DateHeader) {
+        grupos.add((item.label, <_TxItem>[]));
+      } else if (item is _TxItem && grupos.isNotEmpty) {
+        grupos.last.$2.add(item);
+      }
+    }
+
+    return [
+      for (final (i, (label, txs)) in grupos.indexed)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _TxDateHeader(label: label, primero: i == 0),
+                GLista(filas: [for (final tx in txs) _TransactionRow(tx: tx)]),
+              ],
+            ),
           ),
-        );
-      },
-    );
+        ),
+    ];
   }
 
-  /// Combina y ordena ingresos + gastos por fecha, agrupa por dia, filtra por periodo
+  /// Combina ingresos y gastos, filtra por tipo, ordena por fecha y agrupa por día.
   List<Object> _buildMovimientos(List<Ingreso> ingresos, List<GastoFijo> gastos) {
-    // Unificar en una lista tipada
     final all = <_TxItem>[
       ...ingresos.map((i) => _TxItem(
         id: 'i${i.id}',
@@ -241,44 +179,14 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
 
     if (all.isEmpty) return [];
 
-    // Filtrar en memoria para vistas específicas de Semana y Año
-    if (_periodoIndex == 0) { // Semana
-      final now = DateTime.now();
-      final monday = now.subtract(Duration(days: now.weekday - 1));
-      final sunday = monday.add(const Duration(days: 6));
-      final start = DateTime(monday.year, monday.month, monday.day);
-      final end = DateTime(sunday.year, sunday.month, sunday.day, 23, 59, 59);
+    // «Tarjetas» no tiene fuente en esta lista: el tablero muestra aquí los
+    // pagos de tarjeta, que la app registra en Finanzas.
+    if (_filtroTipo == 3) return [];
+    if (_filtroTipo == 1) all.removeWhere((item) => !item.isIngreso);
+    if (_filtroTipo == 2) all.removeWhere((item) => item.isIngreso);
 
-      all.removeWhere((item) {
-        try {
-          final dt = DateTime.parse(item.fecha);
-          return dt.isBefore(start) || dt.isAfter(end);
-        } catch (_) {
-          return true; // Excluir si la fecha no tiene formato válido de día en vista semanal (ej. '2026-08' sin pagar)
-        }
-      });
-    } else if (_periodoIndex == 2) { // Año
-      final currentYear = DateTime.now().year;
-      all.removeWhere((item) {
-        try {
-          final dt = DateTime.parse(item.fecha);
-          return dt.year != currentYear;
-        } catch (_) {
-          return !item.fecha.startsWith('$currentYear');
-        }
-      });
-    }
-
-    if (_filtroTipo == 1) { // Ingresos
-      all.removeWhere((item) => !item.isIngreso);
-    } else if (_filtroTipo == 2) { // Gastos
-      all.removeWhere((item) => item.isIngreso);
-    }
-
-    // Ordenar por fecha DESC
     all.sort((a, b) => b.fecha.compareTo(a.fecha));
 
-    // Agrupar por dia
     final result = <Object>[];
     String? lastDate;
     for (final item in all) {
@@ -292,6 +200,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
     return result;
   }
 
+  /// «Hoy», «Ayer» o fecha larga («Viernes, 18 de diciembre»), como el tablero.
   String _formatDayLabel(String isoDate) {
     try {
       final dt = DateTime.parse(isoDate);
@@ -301,9 +210,38 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
       final day = DateTime(dt.year, dt.month, dt.day);
       if (day == today) return 'Hoy';
       if (day == yesterday) return 'Ayer';
-      return formatFecha(isoDate);
+      return fechaLarga(day);
     } catch (_) {
       return isoDate;
     }
+  }
+}
+
+/// Resumen del mes a partir de los dos providers (ingresos y gastos).
+class _ResumenFromAsync extends StatelessWidget {
+  final AsyncValue<List<Ingreso>> ingresosAsync;
+  final AsyncValue<List<GastoFijo>> gastosAsync;
+
+  const _ResumenFromAsync({required this.ingresosAsync, required this.gastosAsync});
+
+  @override
+  Widget build(BuildContext context) {
+    final ingresos = ingresosAsync.value ?? [];
+    final gastos = gastosAsync.value ?? [];
+    final totalInc = ingresos.fold<double>(0, (s, i) => s + i.monto);
+    final totalExp = gastos.fold<double>(0, (s, g) => s + g.monto);
+    return _ResumenMovimientos(entradas: totalInc, salidas: totalExp);
+  }
+}
+
+class _Cargando extends StatelessWidget {
+  const _Cargando();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.all(24),
+      child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+    );
   }
 }

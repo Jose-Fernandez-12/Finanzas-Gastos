@@ -38,6 +38,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
   int? _cuentaId;
   Map<String, dynamic>? _parTransfer; // posible otra mitad de una transferencia propia
   bool _esTransfer = false;
+  Map<String, dynamic>? _duplicado; // mismo monto ya registrado hace poco (otra vía de aviso)
 
   @override
   void initState() {
@@ -98,6 +99,12 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       _parTransfer = par;
       _esTransfer = par != null;
     });
+    if (par == null) {
+      final dup = await CuentasDao.buscarDuplicadoAuto(esIngreso: _tipoSeleccionado == 'ingreso', monto: monto);
+      if (mounted) setState(() => _duplicado = dup);
+    } else if (_duplicado != null) {
+      setState(() => _duplicado = null);
+    }
   }
 
   @override
@@ -126,7 +133,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
     final monto = double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0.0;
     if (monto <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa un monto valido'), backgroundColor: AppTheme.colorGastos),
+        SnackBar(content: Text('Ingresa un monto valido'), backgroundColor: AppTheme.colorGastos),
       );
       return;
     }
@@ -236,7 +243,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       ),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -249,9 +256,9 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: AppTheme.primary.withAlpha(20),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
-                child: const Icon(Icons.notifications_active_rounded, color: AppTheme.primary, size: 20),
+                child: Icon(Icons.notifications_active_rounded, color: AppTheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -282,7 +289,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                     : tipoTarjeta.contains('credito')
                         ? AppTheme.primary.withAlpha(20)
                         : AppTheme.colorAlDia.withAlpha(20),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               ),
               child: Text(
                 tipoTarjeta == 'ingreso' ? 'Ingreso 💰'
@@ -307,8 +314,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           Center(
             child: Text(
               formatCOP(double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0),
-              style: const TextStyle(
-                color: AppTheme.colorGastos, fontSize: 32, fontWeight: FontWeight.w900,
+              style: TextStyle(
+                color: AppTheme.negColor, fontSize: 32, fontWeight: FontWeight.w900,
               ),
             ),
           ),
@@ -342,7 +349,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: AppTheme.surfaceColor,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,6 +432,33 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
             ),
           ],
 
+          if (_duplicado != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.warnColor.withAlpha(30),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(color: AppTheme.warnColor.withAlpha(110)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('¿Ya lo registraste?', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                const SizedBox(height: 4),
+                Text('Hace poco guardaste «${_duplicado!['nombre']}» por ${formatCOP((_duplicado!['monto'] as num).toDouble())} '
+                    '(${(_duplicado!['notas'] as String? ?? '').replaceFirst('Auto-detectado · ', '')}). '
+                    'Puede ser la misma compra avisada por otra vía.',
+                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _saving ? null : _discard,
+                    child: const Text('Es la misma, descartar'),
+                  ),
+                ),
+              ]),
+            ),
+          ],
+
           const SizedBox(height: 24),
 
           // Botones
@@ -452,8 +486,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                   ),
                   onPressed: _saving ? null : _save,
                   child: _saving
-                      ? const SizedBox(height: 20, width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? SizedBox(height: 20, width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                       : FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(_tipoSeleccionado == 'ingreso' ? 'Guardar ingreso' : 'Guardar gasto', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
@@ -485,7 +519,7 @@ class _TipoChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppTheme.primary.withAlpha(20) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(
             color: selected ? AppTheme.primary : AppTheme.borderLight,
             width: selected ? 1.5 : 1,

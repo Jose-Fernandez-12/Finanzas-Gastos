@@ -25,6 +25,8 @@ class NotificationListener : NotificationListenerService() {
         private const val PREFS_NAME = "gastos_notif_prefs"
         private const val KEY_LOGGING_ENABLED = "logging_enabled"
         private const val KEY_RAW_LOGS = "raw_logs"
+        private const val KEY_RECIENTES = "recent_transactions"
+        private const val VENTANA_DUPLICADO_MS = 10 * 60 * 1000L
         private const val KEY_PENDING_TRANSACTIONS = "pending_transactions"
         private const val MAX_LOGS = 100
         private const val KEY_PROCESSED = "processed_notification_keys"
@@ -60,7 +62,7 @@ class NotificationListener : NotificationListenerService() {
             Regex("""\bnu\b|nubank""", RegexOption.IGNORE_CASE) to "com.nu.production"
         )
         // Un SMS solo cuenta si parece una transaccion real (verbo de movimiento)...
-        val SMS_TRANSACCION = Regex("""recibiste|te\s+envi|compraste|compra\s+(?:por|en|aprobada)|pago\s+(?:de|por|recibido|exitoso)|transferiste|transferencia|retiro|retiraste|abono|consignaci|avance|debit""", RegexOption.IGNORE_CASE)
+        val SMS_TRANSACCION = Regex("""recibiste|te\s+envi|compraste|pagaste|compra\s+(?:por|en|aprobada)|pago\s+(?:de|por|recibido|exitoso)|transferiste|transferencia|retiro|retiraste|abono|consignaci|avance|debit""", RegexOption.IGNORE_CASE)
         // ...y no es publicidad (promos, recargas, enlaces, TyC)
         val SMS_PROMO = Regex("""aplican|\bTyC\b|t[eé]rminos|gratis|obsequio|promo|oferta|descuento|recarga\s+hoy|desde\s+\$|paquete|bit\.ly|https?://|\bwww\.|\d+\s*%|beneficio|cr[eé]dito\s+preaprobado|aprovecha""", RegexOption.IGNORE_CASE)
 
@@ -115,6 +117,12 @@ class NotificationListener : NotificationListenerService() {
                 )
             ),
             "com.bancolombia.smv" to listOf(
+                // "Pagaste $2,330,142.00 a CORPORACION UNIVERSITARIA IBER desde tu producto 2095"
+                Triple(
+                    Regex("""pagaste\s+(?:[\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
+                    Regex("""pagaste\s+\S+\s+a\s+(.+?)\s+desde""", RegexOption.IGNORE_CASE),
+                    "debito"
+                ),
                 // "Compra por $150,000 en EXITO con tu tarjeta"
                 Triple(
                     Regex("""(?:[\$\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
@@ -309,8 +317,48 @@ class NotificationListener : NotificationListenerService() {
         }
     }
 
+    /// Avisos de Nequi con forma fija: nombre claro en vez de un pedazo del mensaje.
+    private fun parseNequiEspecial(texto: String): Triple<Double, String, String>? {
+        // "FELIX CORDOBA ya recibió los $10.000 que le enviaste..."
+        Regex("""([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,}?)\s+ya\s+recibi[oó]\s+(?:los\s+)?\$\s*([\d.,]+)""").find(texto)?.let { m ->
+            val monto = parseAmount(m.groupValues[2].trimEnd('.', ',')) ?: return@let
+            return Triple(monto, "Envío a ${m.groupValues[1].trim()}", "debito")
+        }
+        // "Te contamos que el envío de plata por $10.900 fue exitoso"
+        Regex("""env[ií]o\s+de\s+plata\s+por\s+\$\s*([\d.,]+)""", RegexOption.IGNORE_CASE).find(texto)?.let { m ->
+            val monto = parseAmount(m.groupValues[1].trimEnd('.', ',')) ?: return@let
+            return Triple(monto, "Envío de plata Nequi", "debito")
+        }
+        // "Te enviaron $640.000" (Bre-B u otro banco)
+        Regex("""te\s+enviaron\s+(?:plata\s+)?\$\s*([\d.,]+)""", RegexOption.IGNORE_CASE).find(texto)?.let { m ->
+            val monto = parseAmount(m.groupValues[1].trimEnd('.', ',')) ?: return@let
+            val origen = if (texto.contains("Bre-B", ignoreCase = true)) "Transferencia Bre-B" else "Transferencia recibida"
+            return Triple(monto, origen, "ingreso")
+        }
+        // "Sacaste $60000" (retiro en cajero)
+        Regex("""sacaste\s+\$\s*([\d.,]+)""", RegexOption.IGNORE_CASE).find(texto)?.let { m ->
+            val monto = parseAmount(m.groupValues[1].trimEnd('.', ',')) ?: return@let
+            return Triple(monto, "Retiro en cajero", "debito")
+        }
+        return null
+    }
+
+    /// Un nombre de comercio que es en realidad un trozo del mensaje (lleva $, es muy largo
+    /// o empieza en minúscula) no sirve: se reemplaza por el título o un texto genérico.
+    private fun limpiarComercio(comercio: String, titulo: String): String {
+        val c = comercio.trim()
+        val basura = c.contains('$') || c.length > 40 || (c.isNotEmpty() && c[0].isLowerCase()) ||
+            Regex("""te\s+contamos|exitoso|recibi[oó]""", RegexOption.IGNORE_CASE).containsMatchIn(c)
+        if (!basura) return c
+        val t = titulo.trim()
+        return if (t.isNotEmpty() && t.length <= 40 && !t.contains('$') && !t.all { it.isDigit() }) t else ""
+    }
+
     private fun tryParse(pkg: String, titulo: String, cuerpo: String): Triple<Double, String, String>? {
         val texto = "$titulo $cuerpo"
+        if ((PACKAGE_ALIASES[pkg] ?: pkg) == "com.nequi.mobilebanking") {
+            parseNequiEspecial(texto)?.let { return it }
+        }
         
         // 1. Intentar con los parsers específicos del paquete
         val parsers = PARSERS[pkg] ?: PARSERS[PACKAGE_ALIASES[pkg]] ?: emptyList()
@@ -326,7 +374,7 @@ class NotificationListener : NotificationListenerService() {
 
             montoEncontrado = monto
             val comercioMatch = comercioRegex.find(texto)
-            comercioEncontrado = comercioMatch?.groupValues?.getOrNull(1)?.trim() ?: ""
+            comercioEncontrado = limpiarComercio(comercioMatch?.groupValues?.getOrNull(1)?.trim() ?: "", titulo)
             tipoEncontrado = tipo
             break
         }
@@ -387,7 +435,8 @@ class NotificationListener : NotificationListenerService() {
             texto.contains("debito", ignoreCase = true) ||
             texto.contains("debit", ignoreCase = true) ||
             Regex("""t\.?\s?deb""", RegexOption.IGNORE_CASE).containsMatchIn(texto) ||
-            texto.contains("retiro", ignoreCase = true) -> "debito"
+            texto.contains("retiro", ignoreCase = true) ||
+            tipoEncontrado == "debito" -> "debito"
             texto.contains("crédito", ignoreCase = true) ||
             texto.contains("credito", ignoreCase = true) ||
             texto.contains("credit", ignoreCase = true) ||
@@ -447,6 +496,26 @@ class NotificationListener : NotificationListenerService() {
                 return false
             }
         }
+
+        // Duplicado cruzado aunque el pendiente ya se haya confirmado/descartado:
+        // la misma compra suele avisarse por SMS del banco y por Google Pay con segundos
+        // o minutos de diferencia. Mismo monto, otra app y menos de 10 min = la misma compra.
+        val ahora = System.currentTimeMillis()
+        val recientes = JSONArray(prefs.getString(KEY_RECIENTES, "[]"))
+        val vigentes = JSONArray()
+        for (i in 0 until recientes.length()) {
+            val r = recientes.getJSONObject(i)
+            val t = r.optLong("t")
+            if (ahora - t > VENTANA_DUPLICADO_MS) continue
+            vigentes.put(r)
+            if (Math.abs(r.optDouble("monto") - monto) < 0.5 && r.optString("app") != appLabel) {
+                Log.d(TAG, "Misma compra avisada por ${r.optString("app")} y $appLabel: $monto ignorada")
+                prefs.edit().putString(KEY_RECIENTES, vigentes.toString()).apply()
+                return false
+            }
+        }
+        vigentes.put(JSONObject().apply { put("monto", monto); put("app", appLabel); put("t", ahora) })
+        prefs.edit().putString(KEY_RECIENTES, vigentes.toString()).apply()
 
         val entry = JSONObject().apply {
             put("app_label", appLabel)

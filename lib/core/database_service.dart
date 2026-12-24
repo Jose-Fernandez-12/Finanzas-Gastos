@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -19,14 +21,40 @@ class DatabaseService {
   ///      Se eliminaron los arreglos que corrían en cada arranque (recalcular
   ///      cuotas RappiCard y borrar compras "nubank"/"pago minimo"): ya se
   ///      habían aplicado en todas las bases existentes y podían pisar datos.
-  static const int _schemaVersion = 3;
+  /// - 4: tabla `aportes_ahorro` + triggers (abonar a una meta fallaba: no existía).
+  /// - 5: `suscripciones.tarjeta_id` (suscripción pagada con tarjeta de crédito).
+  static const int schemaVersion = 5;
+  static const int _schemaVersion = schemaVersion;
+  static const String dbFileName = 'finanzas.db';
+
+  /// Override opcional del directorio de documentos (usado en pruebas unitarias).
+  @visibleForTesting
+  Future<Directory> Function()? documentsDirectoryProvider;
+
+  /// Directorio donde vive `finanzas.db` y la subcarpeta `respaldos/`.
+  Future<Directory> getDocumentsDirectory() {
+    final override = documentsDirectoryProvider;
+    if (override != null) return override();
+    return getApplicationDocumentsDirectory();
+  }
+
+  /// Ruta absoluta al archivo SQLite principal (`finanzas.db`).
+  Future<String> getDatabasePath() async {
+    final dir = await getDocumentsDirectory();
+    return join(dir.path, dbFileName);
+  }
 
   /// Una sola apertura aunque varias pantallas pidan la base a la vez
   /// (p. ej. el dashboard y la agenda de notificaciones al arrancar).
-  Future<Database> get database => _dbFuture ??= _initDB('finanzas.db');
+  Future<Database> get database {
+    return _dbFuture ??= _initDB(dbFileName).catchError((Object e) {
+      _dbFuture = null;
+      throw e;
+    });
+  }
 
   Future<Database> _initDB(String filePath) async {
-    final documentsDirectory = await getApplicationDocumentsDirectory();
+    final documentsDirectory = await getDocumentsDirectory();
     final path = join(documentsDirectory.path, filePath);
 
     return await openDatabase(
@@ -281,6 +309,8 @@ class DatabaseService {
   
     // Columnas y tablas añadidas después del esquema base.
     await _runSafeMigrations(db);
+    await _ensureAhorrosSchema(db);
+    await _addColumnIfMissing(db, 'suscripciones', 'tarjeta_id', 'INTEGER');
     await _ensureCuentasSchema(db);
     await _seedCuentasPorDefecto(db);
   }
@@ -292,7 +322,40 @@ class DatabaseService {
       await _seedCuentasPorDefecto(db);
       await _normalizarCuentasV1(db);
     }
-    // Próximas migraciones: if (oldVersion < 4) { ... }
+    if (oldVersion < 4) {
+      await _ensureAhorrosSchema(db);
+    }
+    if (oldVersion < 5) {
+      await _addColumnIfMissing(db, 'suscripciones', 'tarjeta_id', 'INTEGER');
+    }
+    // Próximas migraciones: if (oldVersion < 6) { ... }
+  }
+
+  /// Aportes a las metas de ahorro. Los triggers mantienen `monto_actual` del
+  /// bolsillo al día (suma al aportar, resta al borrar un aporte).
+  Future<void> _ensureAhorrosSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS aportes_ahorro (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        bolsillo_id INTEGER NOT NULL,
+        monto       REAL NOT NULL,
+        descripcion TEXT,
+        fecha       TEXT NOT NULL,
+        creado_en   TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (bolsillo_id) REFERENCES bolsillos_ahorro(id) ON DELETE CASCADE
+      )''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_actualizar_monto_bolsillo
+      AFTER INSERT ON aportes_ahorro BEGIN
+        UPDATE bolsillos_ahorro SET monto_actual = monto_actual + NEW.monto,
+          actualizado_en = datetime('now') WHERE id = NEW.bolsillo_id;
+      END''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_restar_monto_bolsillo
+      AFTER DELETE ON aportes_ahorro BEGIN
+        UPDATE bolsillos_ahorro SET monto_actual = monto_actual - OLD.monto,
+          actualizado_en = datetime('now') WHERE id = OLD.bolsillo_id;
+      END''');
   }
 
   Future<void> _ensureCuentasSchema(Database db) async {
@@ -524,9 +587,27 @@ class DatabaseService {
     return await db.transaction(action);
   }
 
-  Future close() async {
-    final db = await instance.database;
+  /// Cierra la conexión activa si existe, sin abrir una nueva.
+  Future<void> cerrar() async {
+    final pending = _dbFuture;
     _dbFuture = null;
-    return db.close();
+    if (pending != null) {
+      try {
+        final db = await pending;
+        if (db.isOpen) {
+          await db.close();
+        }
+      } catch (_) {
+        // Si falló al abrir, igual limpiamos la referencia.
+      }
+    }
   }
+
+  /// Cierra cualquier conexión previa y vuelve a abrir la base (disparando migraciones).
+  Future<Database> reabrir() async {
+    await cerrar();
+    return database;
+  }
+
+  Future close() => cerrar();
 }

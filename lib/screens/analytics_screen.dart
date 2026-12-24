@@ -11,6 +11,11 @@ import 'dart:math' as math;
 import 'reporte_detallado_screen.dart';
 import '../widgets/common_widgets.dart';
 import '../providers/proyeccion_capacidad_provider.dart';
+import '../widgets/diseno_g.dart';
+import '../widgets/dialogo_g.dart';
+import '../widgets/modal_g.dart';
+import '../widgets/forma_g.dart';
+import 'analytics/analytics_tablero.dart';
 
 part 'analytics/analytics_tarjetas.dart';
 part 'analytics/analytics_categorias_perfiles.dart';
@@ -90,27 +95,34 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final isReloading = analyticsAsync.isLoading || advancedAsync.isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Analíticas Pro', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
-        backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        iconTheme: IconThemeData(color: AppTheme.textPrimary),
-        actions: [
-          // Selector de perfil
-          _buildProfileSelector(profileState),
-          // Botón personalizar
-          IconButton(
-            icon: const Icon(Icons.tune_rounded, color: AppTheme.primary),
-            tooltip: 'Personalizar Vista',
-            onPressed: () => _showCustomizeSheet(context, profileState),
+      backgroundColor: Colors.transparent,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── Cabecera de G: perfil activo y personalizar ───────
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 0),
+            child: GCabeceraSecundaria(
+              titulo: 'Analíticas Pro',
+              tooltipVolver: 'Volver',
+              onVolver: () => Navigator.maybePop(context),
+              accion: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildProfileSelector(profileState),
+                  GIconoBoton(
+                    icono: Icons.tune_rounded,
+                    tooltip: 'Personalizar vista',
+                    onTap: () => _showCustomizeSheet(context, profileState),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
-      backgroundColor: AppTheme.bgCanvas,
-      body: _loadingGastos
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+      Expanded(child: _loadingGastos
+          ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : providerData == null
-              ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+              ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
               : Column(
                   children: [
                     // Indicador de recarga discreto (sin destruir la UI)
@@ -127,6 +139,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     ),
                   ],
                 ),
+      ),
+        ],
+      ),
     );
   }
 
@@ -135,7 +150,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       onSelected: (id) {
         ref.read(analyticsProfileProvider.notifier).seleccionarPerfil(id);
       },
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusCc)),
       color: AppTheme.bgCard,
       itemBuilder: (context) => [
         ...profileState.perfiles.map((p) => PopupMenuItem<String>(
@@ -156,8 +171,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               if (p.esPorDefecto)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: AppTheme.secondary.withAlpha(30), borderRadius: BorderRadius.circular(6)),
-                  child: const Text('default', style: TextStyle(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.bold)),
+                  decoration: BoxDecoration(color: AppTheme.secondary.withAlpha(30), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                  child: Text('default', style: TextStyle(color: AppTheme.secondary, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
             ],
           ),
@@ -165,7 +180,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         const PopupMenuDivider(),
         PopupMenuItem<String>(
           value: '__manage__',
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.manage_accounts_rounded, color: AppTheme.primary, size: 18),
               SizedBox(width: 10),
@@ -180,20 +195,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: AppTheme.primary.withAlpha(15),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(color: AppTheme.primary.withAlpha(60)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.layers_rounded, color: AppTheme.primary, size: 15),
+            Icon(Icons.layers_rounded, color: AppTheme.primary, size: 15),
             const SizedBox(width: 5),
             Text(
               profileState.perfilActivo.nombre,
-              style: const TextStyle(color: AppTheme.primary, fontSize: 11, fontWeight: FontWeight.w700),
+              style: TextStyle(color: AppTheme.primaryTexto, fontSize: 12, fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 3),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.primary, size: 16),
+            Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.primary, size: 16),
           ],
         ),
       ),
@@ -221,6 +236,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         children: [
           _buildMonthSelector(),
           const SizedBox(height: 16),
+
+          // Módulos del tablero Open Design (solo lectura, datos derivados)
+          const BloqueAnaliticaTablero(),
+          const SizedBox(height: 20),
+          const _SectionTitle(title: 'Más análisis'),
+          const SizedBox(height: 10),
 
           // Alerta de estrés siempre visible (banner)
           if (adv != null && adv['estres'] != null) ...[
@@ -395,7 +416,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
@@ -405,7 +426,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, color: AppTheme.primary),
+                icon: Icon(Icons.chevron_left_rounded, color: AppTheme.primary),
                 onPressed: _proyeccionOffset > 1
                     ? () {
                         setState(() {
@@ -420,7 +441,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, color: AppTheme.primary),
+                icon: Icon(Icons.chevron_right_rounded, color: AppTheme.primary),
                 onPressed: _proyeccionOffset < 6
                     ? () {
                         setState(() {
@@ -439,9 +460,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 pct: data['porcentaje_endeudamiento'] as double,
                 nivel: data['nivel_riesgo'] as String,
                 liquidez: data['liquidez_disponible'] as double,
+                sinIngresos: data['sin_ingresos'] == true,
               );
             },
-            loading: () => const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary))),
+            loading: () => Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary))),
             error: (e, st) => Center(child: Padding(padding: EdgeInsets.all(20), child: Text('Error al cargar proyección.', style: TextStyle(color: AppTheme.colorGastos)))),
           ),
         ],
@@ -463,42 +485,47 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Selecciona un Mes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary)),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: monthsList.length,
-                  itemBuilder: (context, idx) {
-                    final mStr = monthsList[idx];
-                    final isSelected = mStr == _selectedMonth;
-                    return ListTile(
-                      title: Text(
-                        formatMes(mStr),
-                        style: TextStyle(
-                          color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        return FormaCaja(
+          clave: 'sheet',
+          fondo: AppTheme.bgCard,
+          radio: AppTheme.radiusSheet,
+          superiorSolo: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Selecciona un Mes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: monthsList.length,
+                    itemBuilder: (context, idx) {
+                      final mStr = monthsList[idx];
+                      final isSelected = mStr == _selectedMonth;
+                      return ListTile(
+                        title: Text(
+                          formatMes(mStr),
+                          style: TextStyle(
+                            color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
                         ),
-                      ),
-                      trailing: isSelected ? const Icon(Icons.check_rounded, color: AppTheme.primary) : null,
-                      onTap: () {
-                        Navigator.pop(context);
-                        setState(() { _selectedMonth = mStr; });
-                        _fetchGastosDelMes();
-                      },
-                    );
-                  },
+                        trailing: isSelected ? Icon(Icons.check_rounded, color: AppTheme.primary) : null,
+                        onTap: () {
+                          Navigator.pop(context);
+                          setState(() { _selectedMonth = mStr; });
+                          _fetchGastosDelMes();
+                        },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -510,12 +537,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       alignment: Alignment.centerLeft,
       child: InkWell(
         onTap: _showMonthPicker,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Row(
@@ -542,7 +569,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: alerta ? AppTheme.colorDeudas.withAlpha(20) : AppTheme.secondary.withAlpha(20),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: alerta ? AppTheme.colorDeudas : AppTheme.secondary, width: 1.2),
       ),
       child: Row(
@@ -569,7 +596,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight),
       ),
       child: Column(
@@ -630,7 +657,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget _buildEmptySimulador() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.borderLight)),
+      decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(AppTheme.radiusCc), border: Border.all(color: AppTheme.borderLight)),
       child: Row(
         children: [
           Icon(Icons.check_circle_outline_rounded, color: AppTheme.secondary, size: 24),
@@ -645,14 +672,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget _buildSimuladorTab(String label, bool active, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? AppTheme.primary.withAlpha(25) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(color: active ? AppTheme.primary : AppTheme.borderLight, width: active ? 1.5 : 1),
         ),
         child: Text(label, textAlign: TextAlign.center,
@@ -665,16 +692,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final active = _abonoSimulador == val;
     return InkWell(
       onTap: () => setState(() => _abonoSimulador = val),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: active ? AppTheme.primary : AppTheme.bgCanvas,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           border: Border.all(color: active ? AppTheme.primary : AppTheme.borderLight),
         ),
-        child: Text(label, style: TextStyle(color: active ? Colors.white : AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+        child: Text(label, style: TextStyle(color: active ? AppTheme.onPrimary : AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -682,7 +709,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget _buildSimuladorResultado({required String titulo, required String subtitulo, required String destacado, required String razon, required Color color}) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withAlpha(60))),
+      decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(AppTheme.radiusCc), border: Border.all(color: color.withAlpha(60))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -692,7 +719,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: color.withAlpha(25), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: color.withAlpha(25), borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
             child: Text(destacado, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
           ),
           const SizedBox(height: 8),
@@ -711,7 +738,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: AppTheme.bgCard,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radiusCc),
             border: Border.all(color: AppTheme.borderLight),
           ),
           child: Column(
@@ -721,7 +748,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Abono Extra (% de Liquidez)', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
-                  Text('${_pctAbonoExtra.toInt()}%', style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold)),
+                  Text('${_pctAbonoExtra.toInt()}%', style: TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold)),
                 ],
               ),
               SliderTheme(
@@ -770,9 +797,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: AppTheme.sombra(5), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -781,7 +808,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Proyección estimada', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-              Text('Libre de deuda: $mesLibre', style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('Libre de deuda: $mesLibre', style: TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12)),
             ],
           ),
           const SizedBox(height: 16),
@@ -794,8 +821,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 lineTouchData: LineTouchData(
                   enabled: true,
                   touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => AppTheme.textPrimary,
                     getTooltipItems: (touchedSpots) => touchedSpots.map((spot) =>
-                        LineTooltipItem(formatCOP(spot.y), const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))).toList(),
+                        LineTooltipItem(formatCOP(spot.y), TextStyle(color: AppTheme.bgCard, fontWeight: FontWeight.bold))).toList(),
                   ),
                 ),
                 titlesData: FlTitlesData(
@@ -821,7 +849,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                 ),
                 gridData: FlGridData(show: true, drawVerticalLine: false,
-                    getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.borderLight, strokeWidth: 1)),
+                    getDrawingHorizontalLine: (_) => FlLine(color: AppTheme.grid, strokeWidth: 1)),
                 borderData: FlBorderData(show: false),
                 lineBarsData: [
                   LineChartBarData(

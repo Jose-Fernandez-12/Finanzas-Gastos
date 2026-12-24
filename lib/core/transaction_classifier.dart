@@ -109,15 +109,23 @@ class TransactionClassifier {
   }
 
   /// Sugiere una categoria basada en el nombre del comercio.
+  /// IDs según el orden de la semilla de `categorias_gasto` en DatabaseService:
+  /// 1 Vivienda · 2 Alimentación · 3 Transporte · 4 Educación · 5 Entretenimiento
+  /// · 6 Salud · 7 Otros. (Antes los números no coincidían: lo desconocido caía en
+  /// Alimentación, el súper en Vivienda y Netflix en Educación.)
+  static const catVivienda = 1, catAlimentacion = 2, catTransporte = 3, catEducacion = 4,
+      catEntretenimiento = 5, catSalud = 6, catOtros = 7;
+
   static int suggestCategoryId(String comercio) {
     final c = comercio.toLowerCase();
-    if (_matchesAny(c, ['supermercado', 'exito', 'carulla', 'jumbo', 'olimpica', 'mercado', 'lider', 'd1', 'ara', 'metro'])) return 1; // Alimentacion
-    if (_matchesAny(c, ['restaurante', 'mcdonald', 'burger', 'pizza', 'subway', 'crepes', 'cafe', 'panaderia'])) return 1; // Alimentacion
-    if (_matchesAny(c, ['netflix', 'spotify', 'youtube', 'amazon', 'disney', 'hbo', 'streaming'])) return 4; // Entretenimiento
-    if (_matchesAny(c, ['uber', 'cabify', 'taxi', 'transporte', 'gasolina', 'combustible'])) return 5; // Transporte
-    if (_matchesAny(c, ['farmacia', 'drogueria', 'salud', 'clinica', 'medico', 'hospital'])) return 6; // Salud
-    if (_matchesAny(c, ['zara', 'h&m', 'ropa', 'falabella', 'ripley', 'liverpool'])) return 3; // Ropa
-    return 2; // General / Otros
+    if (_matchesAny(c, ['universi', 'corporacion universitaria', 'colegio', 'matricula', 'ibero', 'sena', 'curso', 'academia', 'udemy', 'platzi', 'icetex'])) return catEducacion;
+    if (_matchesAny(c, ['supermercado', 'exito', 'carulla', 'jumbo', 'olimpica', 'mercado', 'lider', 'd1', 'ara', 'metro', 'oxxo', 'isimo', 'tienda', 'minimercado', 'fruver'])) return catAlimentacion;
+    if (_matchesAny(c, ['restaurante', 'mcdonald', 'burger', 'pizza', 'subway', 'crepes', 'cafe', 'panaderia', 'rappi', 'comida', 'almuerzo'])) return catAlimentacion;
+    if (_matchesAny(c, ['netflix', 'spotify', 'youtube', 'amazon', 'disney', 'hbo', 'streaming', 'cine', 'steam', 'playstation'])) return catEntretenimiento;
+    if (_matchesAny(c, ['uber', 'cabify', 'didi', 'indriver', 'taxi', 'transporte', 'pasaje', 'bus', 'transmetro', 'sitp', 'gasolina', 'combustible', 'peaje'])) return catTransporte;
+    if (_matchesAny(c, ['farmacia', 'drogueria', 'salud', 'clinica', 'medico', 'hospital', 'eps', 'odontolog'])) return catSalud;
+    if (_matchesAny(c, ['arriendo', 'arrendamiento', 'internet', 'energia', 'acueducto', 'gases del caribe', 'gas natural', 'claro', 'tigo', 'wom', 'movistar', 'administracion'])) return catVivienda;
+    return catOtros;
   }
 
   /// Las palabras clave cortas (como 'ara' o 'd1') deben coincidir como

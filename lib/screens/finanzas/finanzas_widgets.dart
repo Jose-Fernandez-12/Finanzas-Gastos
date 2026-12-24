@@ -1,197 +1,180 @@
 part of '../finanzas_screen.dart';
 
-// ── Header ────────────────────────────────────────────────────────────────
+// ── Resumen (tablero: «Deuda total» / «Cupo disponible» + barra de uso) ──
 
-class _FinanzasHeader extends StatelessWidget {
+class _ResumenDeuda extends StatelessWidget {
+  final double enCuentas;
+  final double deuda;
+  final double cupoTotal;
+  final double cupoDisponible;
+  final int numTarjetas;
+
+  const _ResumenDeuda({
+    required this.enCuentas,
+    required this.deuda,
+    required this.cupoTotal,
+    required this.cupoDisponible,
+    required this.numTarjetas,
+  });
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 8,
-        left: 16,
-        right: 16,
-        bottom: 8,
-      ),
-      child: Text(
-        'Finanzas',
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-          color: AppTheme.textPrimary,
-        ),
+    final uso = cupoTotal > 0 ? (deuda / cupoTotal).clamp(0.0, 1.0) : 0.0;
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _Dato(etiqueta: 'Deuda total', valor: formatCOP(deuda), color: AppTheme.textPrimary)),
+              Expanded(child: _Dato(etiqueta: 'Cupo disponible', valor: formatCOP(cupoDisponible), color: AppTheme.textPrimary)),
+            ],
+          ),
+          if (numTarjetas > 0) ...[
+            const SizedBox(height: 14),
+            GBarra(valor: uso, color: AppTheme.primary, semantica: 'Uso del cupo'),
+            const SizedBox(height: 8),
+            Text(
+              'Usas ${(uso * 100).round()}% de ${formatCOP(cupoTotal)} entre $numTarjetas ${numTarjetas == 1 ? 'tarjeta' : 'tarjetas'}',
+              style: AppTheme.cuerpoSecundario,
+            ),
+          ],
+          // Lo que no está en el tablero: saldo de cuentas de débito, billeteras y efectivo.
+          const SizedBox(height: 12),
+          Divider(height: 1, color: AppTheme.borderSoft),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: Text('En tus cuentas', style: AppTheme.cuerpoSecundario)),
+              GCifra(formatCOP(enCuentas), color: AppTheme.posColor, tamano: 15, peso: FontWeight.w700),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _TarjetaCard extends StatelessWidget {
-  final TarjetaCredito tarjeta;
-  final VoidCallback onTap;
+// ── Deuda por tarjeta (tablero: donut «Reparto de la deuda por tarjeta») ──
 
-  const _TarjetaCard({required this.tarjeta, required this.onTap});
+class _DeudaPorTarjeta extends StatelessWidget {
+  final List<TarjetaCredito> tarjetas;
+  final double deuda;
 
-  LinearGradient _gradient() {
-    final hex = tarjeta.color.replaceAll('#', '');
-    try {
-      final base = Color(int.parse('FF$hex', radix: 16));
-      final dark = Color.fromARGB(
-        255,
-        (base.r * 255.0 * 0.6).round(),
-        (base.g * 255.0 * 0.6).round(),
-        (base.b * 255.0 * 0.6).round(),
-      );
-      return LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [dark, base],
-      );
-    } catch (_) {
-      return AppTheme.cardDefaultGradient;
-    }
-  }
+  const _DeudaPorTarjeta({required this.tarjetas, required this.deuda});
 
   @override
   Widget build(BuildContext context) {
-    final deuda = tarjeta.cupoTotal - tarjeta.cupoDisponible;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: _gradient(),
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(40),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(0),
-        child: Stack(
-          children: [
-            // Decorative background blob
-            Positioned(
-              top: -40,
-              right: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(15),
-                  shape: BoxShape.circle,
+    final items = <({String nombre, double valor, Color color})>[];
+    for (var i = 0; i < tarjetas.length; i++) {
+      final v = tarjetas[i].cupoTotal - tarjetas[i].cupoDisponible;
+      if (v > 0) items.add((nombre: tarjetas[i].nombreTarjeta, valor: v, color: AppTheme.chart(i + 1)));
+    }
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GEtiqueta('Deuda por tarjeta'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(
+                width: 104,
+                height: 104,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(PieChartData(
+                      sectionsSpace: 2,
+                      centerSpaceRadius: 36,
+                      startDegreeOffset: -90,
+                      sections: [
+                        for (final it in items)
+                          PieChartSectionData(color: it.color, value: it.valor, radius: 14, showTitle: false),
+                      ],
+                    )),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(formatCOP(deuda), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                        Text('deuda', style: AppTheme.etiqueta),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        tarjeta.nombreTarjeta.isNotEmpty ? tarjeta.nombreTarjeta : tarjeta.banco,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const Icon(Icons.credit_card_rounded, color: Colors.white70, size: 22),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white.withAlpha(36), borderRadius: BorderRadius.circular(8)),
-                    child: const Text('CRÉDITO', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-                  ),
-                  const Spacer(),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Disponible', style: TextStyle(color: Colors.white60, fontSize: 11)),
-                    Text(
-                      formatCOP(tarjeta.cupoDisponible),
-                      style: AppTheme.monoStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                    for (final it in items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Container(width: 10, height: 10, decoration: BoxDecoration(color: it.color, borderRadius: BorderRadius.circular(3))),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(it.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario),
+                                  Text(formatCOP(it.valor),
+                                      style: AppTheme.monoStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            Text('${deuda > 0 ? (it.valor / deuda * 100).round() : 0}%',
+                                style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text('Deuda', style: TextStyle(color: Colors.white60, fontSize: 11)),
-                    Text(
-                      formatCOP(deuda),
-                      style: AppTheme.monoStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
-    ],
-  ),
-),
-);
-  }
-}
-
-class _ResumenChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  const _ResumenChip({required this.label, required this.value, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.borderSoft),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(value, style: AppTheme.monoStyle(color: color, fontSize: 16, fontWeight: FontWeight.w800)),
-        ),
-      ]),
     );
   }
 }
 
-class _EmptyTarjetas extends StatelessWidget {
+class _Dato extends StatelessWidget {
+  final String etiqueta;
+  final String valor;
+  final Color color;
+
+  const _Dato({required this.etiqueta, required this.valor, required this.color});
+
   @override
-  Widget build(BuildContext context) => const _EmptySection(
-    icon: Icons.credit_card_off_rounded,
-    message: 'Sin tarjetas registradas. Agrégalas desde "+"',
-  );
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GEtiqueta(etiqueta),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: GCifra(valor, color: color, tamano: 18, peso: FontWeight.w700),
+        ),
+      ],
+    );
+  }
 }
 
-// ── Cuotas resumen ────────────────────────────────────────────────────────
-
-// ── Cuotas resumen ────────────────────────────────────────────────────────
+// ── Cuotas del mes ────────────────────────────────────────────────────────
 
 class _CuotasResumenCard extends StatelessWidget {
   final double totalCuotas;
@@ -206,64 +189,41 @@ class _CuotasResumenCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Tablero: `section.card` con etiqueta, cifra grande, texto y botón primario de bloque.
+    return GTarjeta(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderSoft),
-      ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppTheme.primary,
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          Text('Cuotas del mes', style: AppTheme.etiqueta),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatCOP(totalCuotas),
+              style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w700),
             ),
-            child: const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 20),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Cuotas Activas', style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
-                FittedBox(
-                  child: Text(
-                    '${formatCOP(totalCuotas)} / mes',
-                    style: AppTheme.monoStyle(
-                      color: AppTheme.danger,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  '$count compra${count != 1 ? 's' : ''} activa${count != 1 ? 's' : ''}',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                ),
-              ],
-            ),
+          const SizedBox(height: 4),
+          Text(
+            count == 0
+                ? 'No tienes cuotas pendientes este mes'
+                : '$count ${count == 1 ? 'compra con cuota este mes' : 'compras con cuota este mes'}',
+            style: AppTheme.cuerpoSecundario,
           ),
           if (count > 0 && onPagarCuotas != null) ...[
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                elevation: 0,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppTheme.onPrimary,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusBtn)),
               ),
-              icon: const Icon(Icons.flash_on_rounded, size: 14, color: Colors.white),
-              label: const Text(
-                'Pagar cuotas',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-              ),
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: const Text('Pagar cuotas', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               onPressed: onPagarCuotas,
             ),
           ],
@@ -273,7 +233,7 @@ class _CuotasResumenCard extends StatelessWidget {
   }
 }
 
-// ── SubTabBar ────────────────────────────────────────────────────────────
+// ── Filtro Activas / Pagadas ──────────────────────────────────────────────
 
 class _SubTabBar extends StatelessWidget {
   final int selected;
@@ -284,43 +244,17 @@ class _SubTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: List.generate(_labels.length, (i) {
-          final active = i == selected;
-          return Padding(
-            padding: EdgeInsets.only(right: i < _labels.length - 1 ? 8 : 0),
-            child: GestureDetector(
-              onTap: () => onSelect(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: active ? AppTheme.primary : AppTheme.bgCard,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-                  border: Border.all(
-                    color: active ? AppTheme.primary : AppTheme.borderLight,
-                  ),
-                ),
-                child: Text(
-                  _labels[i],
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: active ? Colors.white : AppTheme.textMuted,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (var i = 0; i < _labels.length; i++)
+          GChip(texto: _labels[i], seleccionado: i == selected, onTap: () => onSelect(i)),
+      ],
     );
   }
 }
 
-// ── Compras list ──────────────────────────────────────────────────────────
+// ── Compras en cuotas ─────────────────────────────────────────────────────
 
 class _ComprasList extends ConsumerWidget {
   final List<Map<String, dynamic>> compras;
@@ -345,131 +279,105 @@ class _ComprasList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: compras.length,
-      separatorBuilder: (_, _) => Divider(height: 1, color: AppTheme.borderLight),
-      itemBuilder: (_, i) {
-        final c = compras[i];
-        final cuotaActual = (c['cuota_actual'] as num?)?.toInt() ?? 1;
-        final numCuotas = (c['num_cuotas'] as num?)?.toInt() ?? 1;
-        final pct = (cuotaActual / numCuotas).clamp(0.0, 1.0);
-        final valorCuota = (c['valor_cuota'] as num?)?.toDouble() ?? 0.0;
-        final tarjetaNombre = c['nombre_tarjeta']?.toString() ?? '';
-        final color = _parseColor(c['tarjeta_color']?.toString());
-        final tasaMensual = (c['tasa_interes_mensual'] as num?)?.toDouble() ?? 0.0;
-        final tasaStr = (tasaMensual * 100).toStringAsFixed(0);
+    return GLista(
+      filas: [
+        for (final c in compras) _fila(context, ref, c),
+      ],
+    );
+  }
 
-        return GestureDetector(
-          onTap: () {
-            if (c['tarjeta_obj'] != null) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => TarjetaDetalleScreen(
-                    tarjeta: c['tarjeta_obj'],
-                    initialCompraId: c['id'],
+  Widget _fila(BuildContext context, WidgetRef ref, Map<String, dynamic> c) {
+    final cuotaActual = (c['cuota_actual'] as num?)?.toInt() ?? 1;
+    final numCuotas = (c['num_cuotas'] as num?)?.toInt() ?? 1;
+    final pct = (cuotaActual / numCuotas).clamp(0.0, 1.0);
+    final valorCuota = (c['valor_cuota'] as num?)?.toDouble() ?? 0.0;
+    final tarjetaNombre = c['nombre_tarjeta']?.toString() ?? '';
+    final color = AppTheme.legible(_parseColor(c['tarjeta_color']?.toString()));
+    final tasaMensual = (c['tasa_interes_mensual'] as num?)?.toDouble() ?? 0.0;
+    final tasaStr = (tasaMensual * 100).toStringAsFixed(0);
+
+    void abrir() {
+      if (c['tarjeta_obj'] == null) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TarjetaDetalleScreen(
+            tarjeta: c['tarjeta_obj'],
+            initialCompraId: c['id'],
+          ),
+        ),
+      ).then((_) => onRefresh?.call());
+    }
+
+    return InkWell(
+      onTap: abrir,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withAlpha(36),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              ),
+              child: Icon(Icons.credit_card_rounded, color: color, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c['descripcion']?.toString() ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
                   ),
-                ),
-              ).then((_) {
-                if (onRefresh != null) onRefresh!();
-              });
-            }
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-            decoration: const BoxDecoration(color: Colors.transparent),
-            child: Row(
+                  const SizedBox(height: 2),
+                  Text(
+                    '$tarjetaNombre · ${cuotaActual - 1} de $numCuotas cuotas · ${formatCOP(valorCuota)}/mes · $tasaStr% int.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.cuerpoSecundario,
+                  ),
+                  const SizedBox(height: 8),
+                  GBarra(valor: pct, color: color, semantica: 'Cuotas pagadas'),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: color.withAlpha(20),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.credit_card_rounded, color: color, size: 22),
+                // Tablero: saldo de la compra y cuotas que faltan.
+                GCifra(formatCOP((c['saldo_capital'] as num?)?.toDouble() ?? valorCuota), tamano: 15, peso: FontWeight.w700),
+                Text(
+                  (numCuotas - cuotaActual + 1) > 0 ? 'faltan ${numCuotas - cuotaActual + 1}' : 'saldada',
+                  style: AppTheme.cuerpoSecundario,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        c['descripcion']?.toString() ?? '',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '$tarjetaNombre · $numCuotas cuotas · $tasaStr% interés · Cuota $cuotaActual',
-                        style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '\$${formatCOP(valorCuota).replaceAll('\$', '').trim()}',
-                      style: AppTheme.monoStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
+                if (!isPagadas) ...[
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: AppTheme.onPrimary,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: const Size(44, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                     ),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      width: 50,
-                      height: 4,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: pct,
-                          backgroundColor: AppTheme.borderSoft,
-                          valueColor: AlwaysStoppedAnimation<Color>(color),
-                        ),
-                      ),
-                    ),
-                    if (!isPagadas) ...[
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.colorIngresos,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                          elevation: 0,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () => _promptPagoCuotaDirecta(context, ref, c, onRefresh),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.check_circle_outline_rounded, size: 12, color: Colors.white),
-                            SizedBox(width: 4),
-                            Text('Pagar', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                    onPressed: () => _promptPagoCuotaDirecta(context, ref, c, onRefresh),
+                    child: const Text('Pagar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
+                ],
               ],
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }
@@ -516,119 +424,92 @@ Future<void> _promptPagoCuotaDirecta(
   await showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withAlpha(25),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.payment_rounded, color: AppTheme.primary, size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Confirmar pago de cuota',
-                style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$desc (Cuota $cuotaActual de $numCuotas)',
-              style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.bgCanvas,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppTheme.borderLight),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Monto a pagar:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
-                  Text(
-                    formatCOP(montoCuota),
-                    style: AppTheme.monoStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                ],
-              ),
-            ),
-            if (sobres.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<int?>(
-                initialValue: sobreSeleccionadoId,
-                dropdownColor: AppTheme.bgCard,
-                style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
-                decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppTheme.borderLight)),
+      builder: (ctx, setDialogState) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.payment_rounded,
+          titulo: 'Confirmar pago de cuota',
+          detalle: '$desc (Cuota $cuotaActual de $numCuotas)',
+          contenido: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCanvas,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: AppTheme.borderLight),
                 ),
-                items: [
-                  const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
-                  ...sobres.map((s) => DropdownMenuItem<int?>(
-                    value: s.id,
-                    child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
-                  )),
-                ],
-                onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Monto a pagar:', style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+                    Text(
+                      formatCOP(montoCuota),
+                      style: AppTheme.monoStyle(color: AppTheme.colorIngresos, fontWeight: FontWeight.w800, fontSize: 16),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.colorIngresos,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId!);
-              if (sobreSeleccionadoId != null) {
-                await SobresRepository.registrarGastoDirecto(
-                  sobreSeleccionadoId!,
-                  montoCuota,
-                  'Pago Cuota Tarjeta - $desc',
-                );
-                ref.refrescarDatos();
-              }
-              ref.refrescarDatos();
-              if (onRefresh != null) onRefresh();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Cuota $cuotaActual de "$desc" pagada exitosamente.'),
-                    backgroundColor: AppTheme.success,
+              if (sobres.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int?>(
+                  initialValue: sobreSeleccionadoId,
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
                   ),
-                );
-              }
-            },
-            child: const Text('Confirmar Pago', style: TextStyle(fontWeight: FontWeight.bold)),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    ...sobres.map((s) => DropdownMenuItem<int?>(
+                      value: s.id,
+                      child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
+                ),
+              ],
+            ],
           ),
-        ],
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Confirmar pago',
+          colorPrincipal: AppTheme.colorIngresos,
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            Navigator.pop(ctx);
+            await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId!);
+            if (sobreSeleccionadoId != null) {
+              await SobresRepository.registrarGastoDirecto(
+                sobreSeleccionadoId!,
+                montoCuota,
+                'Pago Cuota Tarjeta - $desc',
+              );
+              ref.refrescarDatos();
+            }
+            ref.refrescarDatos();
+            if (onRefresh != null) onRefresh();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Cuota $cuotaActual de "$desc" pagada exitosamente.'),
+                  backgroundColor: AppTheme.success,
+                ),
+              );
+            }
+          },
+        ),
       ),
     ),
   );
 }
 
-
-// ── Metas list ────────────────────────────────────────────────────────────
+// ── Metas de ahorro ───────────────────────────────────────────────────────
 
 class _MetasList extends StatelessWidget {
   final List<BolsilloAhorro> ahorros;
@@ -636,98 +517,53 @@ class _MetasList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: ahorros.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (_, i) {
-        final a = ahorros[i];
-        final pct = a.metaMonto > 0
-            ? (a.montoActual / a.metaMonto).clamp(0.0, 1.0)
-            : 0.0;
-        return GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AhorrosScreen()),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.bgCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.borderSoft),
-            ),
-            child: Row(
+    return Column(
+      children: [
+        for (final a in ahorros) ...[
+          GTarjeta(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AhorrosScreen())),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppTheme.warn.withAlpha(25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.savings_rounded, color: AppTheme.warn, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
                         a.nombre,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimary,
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: LinearProgressIndicator(
-                                value: pct,
-                                minHeight: 6,
-                                backgroundColor: AppTheme.borderSoft,
-                                valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.warn),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${(pct * 100).toStringAsFixed(0)}%',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${formatCOP(a.montoActual)} / ${formatCOP(a.metaMonto)}',
-                        style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                      ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      '${((a.metaMonto > 0 ? (a.montoActual / a.metaMonto).clamp(0.0, 1.0) : 0.0) * 100).round()}%',
+                      style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${formatCOP(a.montoActual)} de ${formatCOP(a.metaMonto)}',
+                  style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                ),
+                const SizedBox(height: 10),
+                GBarra(
+                  valor: a.metaMonto > 0 ? a.montoActual / a.metaMonto : 0.0,
+                  color: AppTheme.posColor,
+                  semantica: 'Avance de la meta ${a.nombre}',
                 ),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(height: 8),
+        ],
+      ],
     );
   }
 }
 
-// ── Cuentas por cobrar card ────────────────────────────────────────────────
+// ── Cuentas por cobrar ────────────────────────────────────────────────────
 
 class _CuentasCobrarCard extends StatelessWidget {
   final double total;
@@ -736,43 +572,26 @@ class _CuentasCobrarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderSoft),
-      ),
+    return GTarjeta(
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppTheme.success.withAlpha(25),
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            ),
-            child: const Icon(Icons.people_rounded, color: AppTheme.success, size: 20),
-          ),
-          const SizedBox(width: 14),
+          GIcono(Icons.people_rounded, tono: GTono.entrada),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Total Pendiente', style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
+                GEtiqueta('Total pendiente'),
+                const SizedBox(height: 4),
                 FittedBox(
-                  child: Text(
-                    formatCOP(total),
-                    style: AppTheme.monoStyle(
-                      color: AppTheme.success,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: GCifra(formatCOP(total), color: AppTheme.posColor, tamano: 20, peso: FontWeight.w700),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  '$count deudor${count != 1 ? 'es' : ''} activo${count != 1 ? 's' : ''}',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  '$count ${count == 1 ? 'deudor activo' : 'deudores activos'}',
+                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
                 ),
               ],
             ),
@@ -784,10 +603,7 @@ class _CuentasCobrarCard extends StatelessWidget {
   }
 }
 
-// ── Section Header ────────────────────────────────────────────────────────
-
-
-// ── Empty Section ─────────────────────────────────────────────────────────
+// ── Estado vacío de sección ───────────────────────────────────────────────
 
 class _EmptySection extends StatelessWidget {
   final IconData icon;
@@ -796,27 +612,15 @@ class _EmptySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCardWarm,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.borderSoft),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: AppTheme.primary, size: 24),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
-              ),
-            ),
-          ],
-        ),
+    return GTarjeta(
+      child: Row(
+        children: [
+          Icon(icon, color: AppTheme.textMuted, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(message, style: TextStyle(fontSize: 14, color: AppTheme.textSecondary)),
+          ),
+        ],
       ),
     );
   }
