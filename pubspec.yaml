@@ -18,7 +18,7 @@ dependencies:
   path: ^1.8.3
 
   # Manejo de estado
-  provider: ^6.1.2
+  flutter_riverpod: ^3.3.2
 
   # Graficas para el dashboard
   fl_chart: ^0.68.0
@@ -26,15 +26,11 @@ dependencies:
   # Formato de moneda y fechas
   intl: ^0.19.0
 
-  # Almacenamiento local para la URL del servidor
+  # Preferencias locales (perfil de analítica)
   shared_preferences: ^2.2.3
-
-  # Iconos adicionales
-  flutter_svg: ^2.0.10+1
 
   # Tipografías oficiales del diseño (Inter y JetBrains Mono)
   google_fonts: ^6.2.1
-  flutter_riverpod: ^3.3.2
 
   # Notificaciones locales
   flutter_local_notifications: ^17.2.1
@@ -48,6 +44,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.13.1
+  sqflite_common_ffi: ^2.4.8
 
 flutter_icons:
   android: true

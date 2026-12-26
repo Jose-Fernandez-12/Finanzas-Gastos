@@ -1,24 +1,37 @@
 import 'package:flutter/material.dart';
+import '../../widgets/estados.dart';
+import '../../widgets/abrir_al_iniciar.dart';
+import '../../widgets/forma_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../providers/tarjetas_provider.dart';
-import '../../providers/dashboard_provider.dart';
 
 import 'tarjeta_detalle_screen.dart';
 import 'modal_adelantar_pago_tarjeta.dart';
 import 'forms.dart';
 
 class TarjetasScreen extends ConsumerWidget {
-  const TarjetasScreen({super.key});
+  /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
+  final bool abrirFormulario;
+
+  const TarjetasScreen({super.key, this.abrirFormulario = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tarjetasAsync = ref.watch(tarjetasProvider);
     final comprasAsync = ref.watch(comprasActivasProvider);
 
-    return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
+    return AbrirAlIniciar(
+      activo: abrirFormulario,
+      alIniciar: () async {
+        // Espera a que carguen las tarjetas antes de elegir una.
+        await ref.read(tarjetasProvider.future);
+        if (context.mounted) _onNuevaCompra(context, ref);
+      },
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [
@@ -29,7 +42,7 @@ class TarjetasScreen extends ConsumerWidget {
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text('Tarjetas', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.textPrimary, letterSpacing: -0.5)),
                       SizedBox(height: 2),
                       Text('Gestión y cuotas', style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
@@ -46,13 +59,13 @@ class TarjetasScreen extends ConsumerWidget {
                           foregroundColor: Colors.white,
                           elevation: 2,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                         ),
                       ),
                       const SizedBox(width: 4),
                       IconButton(
                         onPressed: () => _showFormTarjeta(context, ref),
-                        icon: const Icon(Icons.add_card_rounded, color: AppTheme.textSecondary),
+                        icon: Icon(Icons.add_card_rounded, color: AppTheme.textSecondary),
                         tooltip: 'Nueva tarjeta',
                       ),
                     ],
@@ -62,17 +75,17 @@ class TarjetasScreen extends ConsumerWidget {
             ),
             Expanded(
               child: tarjetasAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-                error: (err, _) => Center(child: Text('Error: ')),
+                loading: () => const EstadoCargando(),
+                error: (err, _) => EstadoError(error: err),
                 data: (tarjetas) {
                   if (tarjetas.isEmpty) {
                     return Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.credit_card_off_rounded, color: AppTheme.textMuted, size: 60),
+                          Icon(Icons.credit_card_off_rounded, color: AppTheme.textMuted, size: 60),
                           const SizedBox(height: 16),
-                          const Text('No tienes tarjetas registradas', style: TextStyle(color: AppTheme.textSecondary, fontSize: 15)),
+                          Text('No tienes tarjetas registradas', style: TextStyle(color: AppTheme.textSecondary, fontSize: 15)),
                           const SizedBox(height: 20),
                           ElevatedButton(onPressed: () => _showFormTarjeta(context, ref), child: const Text('Agregar primera tarjeta')),
                         ],
@@ -82,8 +95,7 @@ class TarjetasScreen extends ConsumerWidget {
                   return RefreshIndicator(
                     color: AppTheme.primary,
                     onRefresh: () async {
-                      ref.invalidate(tarjetasProvider);
-                      ref.invalidate(comprasActivasProvider);
+                      ref.refrescarDatos();
                     },
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
@@ -95,7 +107,7 @@ class TarjetasScreen extends ConsumerWidget {
                             loading: () => const SizedBox.shrink(),
                             error: (err, stack) => Padding(
                               padding: const EdgeInsets.all(20),
-                              child: Text('Error al cargar cuotas: $err', style: const TextStyle(color: Colors.red)),
+                              child: Text('Error al cargar cuotas: $err', style: TextStyle(color: AppTheme.negColor)),
                             ),
                             data: (compras) => _buildCuotasActivasSection(context, ref, tarjetas, compras),
                           ),
@@ -110,6 +122,7 @@ class TarjetasScreen extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -129,9 +142,7 @@ class TarjetasScreen extends ConsumerWidget {
               context,
               MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: t)),
             ).then((_) {
-              ref.invalidate(tarjetasProvider);
-              ref.invalidate(comprasActivasProvider);
-              ref.invalidate(dashboardProvider);
+              ref.refrescarDatos();
             }),
             onAdelantarPago: () {
               showModalBottomSheet(
@@ -141,9 +152,7 @@ class TarjetasScreen extends ConsumerWidget {
                 builder: (_) => ModalAdelantarPagoTarjeta(
                   tarjeta: t,
                   onCompletado: () {
-                    ref.invalidate(tarjetasProvider);
-                    ref.invalidate(comprasActivasProvider);
-                    ref.invalidate(dashboardProvider);
+                    ref.refrescarDatos();
                   },
                 ),
               );
@@ -174,7 +183,7 @@ class TarjetasScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Cuotas Activas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+              Text('Cuotas Activas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
               Text('Total: ${formatCOP(totalMes)} /mes', style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
             ],
           ),
@@ -185,10 +194,10 @@ class TarjetasScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: AppTheme.bgCard,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCc),
                 border: Border.all(color: AppTheme.borderLight),
               ),
-              child: const Center(
+              child: Center(
                 child: Text('No tienes cuotas activas este mes.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 14)),
               ),
             )
@@ -209,9 +218,7 @@ class TarjetasScreen extends ConsumerWidget {
                     context,
                     MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: tarjeta, initialCompraId: c['id'] as int?)),
                   ).then((_) {
-                    ref.invalidate(tarjetasProvider);
-                    ref.invalidate(comprasActivasProvider);
-                    ref.invalidate(dashboardProvider);
+                    ref.refrescarDatos();
                   });
                 }
               },
@@ -225,7 +232,7 @@ class TarjetasScreen extends ConsumerWidget {
     final tarjetasOpt = ref.read(tarjetasProvider).value;
     if (tarjetasOpt == null || tarjetasOpt.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Debes registrar al menos una tarjeta primero.'), backgroundColor: AppTheme.colorGastos),
+        SnackBar(content: Text('Debes registrar al menos una tarjeta primero.'), backgroundColor: AppTheme.colorGastos),
       );
       return;
     }
@@ -235,29 +242,34 @@ class TarjetasScreen extends ConsumerWidget {
     }
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Selecciona una tarjeta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-            const SizedBox(height: 16),
-            ...tarjetasOpt.map((t) {
-              final color = getTarjetaColor(t.toMap());
-              return ListTile(
-                leading: CircleAvatar(backgroundColor: color.withAlpha(40), child: Icon(Icons.credit_card_rounded, color: color)),
-                title: Text(t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                subtitle: Text('Cupo dispo: ${formatCOP(t.cupoDisponible)}', style: const TextStyle(color: AppTheme.textSecondary)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showFormCompra(context, ref, tarjeta: t);
-                },
-              );
-            }),
-          ],
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => FormaCaja(
+        clave: 'sheet',
+        fondo: AppTheme.bgCard,
+        radio: AppTheme.radiusSheet,
+        superiorSolo: true,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Selecciona una tarjeta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+              const SizedBox(height: 16),
+              ...tarjetasOpt.map((t) {
+                final color = AppTheme.legible(getTarjetaColor(t.toMap()));
+                return ListTile(
+                  leading: CircleAvatar(backgroundColor: color.withAlpha(40), child: Icon(Icons.credit_card_rounded, color: color)),
+                  title: Text(t.nombreTarjeta.isNotEmpty ? t.nombreTarjeta : t.banco, style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  subtitle: Text('Cupo dispo: ${formatCOP(t.cupoDisponible)}', style: TextStyle(color: AppTheme.textSecondary)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showFormCompra(context, ref, tarjeta: t);
+                  },
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );
@@ -267,11 +279,9 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormTarjeta(onSave: () {
-        ref.invalidate(tarjetasProvider);
-        ref.invalidate(dashboardProvider);
+        ref.refrescarDatos();
       }),
     );
   }
@@ -280,16 +290,13 @@ class TarjetasScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.bgCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      backgroundColor: Colors.transparent,
       builder: (_) => FormCompra(
         tarjetaId: tarjeta.id,
         compra: compra,
         tasaDefecto: tarjeta.tasaInteresMensual ?? 0,
         onSave: () {
-          ref.invalidate(tarjetasProvider);
-          ref.invalidate(comprasActivasProvider);
-          ref.invalidate(dashboardProvider);
+          ref.refrescarDatos();
         },
       ),
     );
@@ -326,7 +333,7 @@ class _TarjetaCarouselCard extends StatelessWidget {
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: [color, color.withAlpha(210)],
           ),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSheet),
           boxShadow: [
             BoxShadow(color: color.withAlpha(70), blurRadius: 20, offset: const Offset(0, 10)),
           ],
@@ -385,12 +392,12 @@ class _TarjetaCarouselCard extends StatelessWidget {
                     ),
                     InkWell(
                       onTap: onAdelantarPago,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: Colors.white.withAlpha(40),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           border: Border.all(color: Colors.white.withAlpha(80)),
                         ),
                         child: const Row(
@@ -469,10 +476,10 @@ class _CuotaActivaCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCc),
           border: Border.all(color: AppTheme.borderLight),
           boxShadow: [
-            BoxShadow(color: Colors.black.withAlpha(6), blurRadius: 6, offset: const Offset(0, 2)),
+            BoxShadow(color: AppTheme.sombra(6), blurRadius: 6, offset: const Offset(0, 2)),
           ],
         ),
         child: Column(
@@ -486,9 +493,9 @@ class _CuotaActivaCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(desc, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                      Text(desc, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
                       const SizedBox(height: 4),
-                      Text(tarjetaNombre, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                      Text(tarjetaNombre, style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
                     ],
                   ),
                 ),
@@ -500,7 +507,7 @@ class _CuotaActivaCard extends StatelessWidget {
                       style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                     const SizedBox(height: 2),
-                    const Text('/ mes', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                    Text('/ mes', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                   ],
                 ),
               ],

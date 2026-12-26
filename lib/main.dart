@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme.dart';
+import 'core/importar_bd_channel.dart';
 import 'core/notification_listener_channel.dart';
 import 'core/transaction_classifier.dart';
+import 'screens/importar_bd_dialog.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/movimientos_screen.dart';
 import 'screens/finanzas_screen.dart';
@@ -12,53 +17,78 @@ import 'screens/mas_screen.dart';
 import 'screens/ingresos_screen.dart';
 import 'screens/gastos_screen.dart';
 import 'screens/tarjetas/tarjetas_screen.dart';
-import 'screens/tarjetas/forms.dart';
 import 'screens/ahorros_screen.dart';
 import 'screens/suscripciones_screen.dart';
 import 'screens/cuentas_cobrar_screen.dart';
 import 'screens/notificaciones/gasto_detectado_dialog.dart';
 import 'widgets/custom_bottom_nav.dart';
+import 'widgets/forma_g.dart';
 import 'widgets/quick_add_sheet.dart';
 
 import 'core/notification_service.dart';
+import 'providers/tema_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es', null);
 
   // Inicializar notificaciones locales (alertas de pago)
-  final notifService = NotificationService.instance;
-  await notifService.init();
-  await notifService.requestPermissions();
-  await notifService.checkAndNotifyUpcomingPayments();
+  await NotificationService.instance.init();
+  await TemaNotifier.cargar();
+  await TemaVisualNotifier.cargar();
 
+  // Mostrar la app cuanto antes; permisos y agenda de alertas van después,
+  // para no dejar la pantalla en blanco mientras se consulta la base de datos.
   runApp(
     const ProviderScope(
       child: FinanzasApp(),
     ),
   );
+  unawaited(_tareasDeArranque());
 }
 
-class FinanzasApp extends StatelessWidget {
+Future<void> _tareasDeArranque() async {
+  final notifService = NotificationService.instance;
+  await notifService.requestPermissions();
+  await notifService.checkAndNotifyUpcomingPayments();
+}
+
+/// Último modo pintado: si cambia (preferencia, sistema o sistema de diseño),
+/// hay que repintar el árbol entero (ver [repintarTodo]).
+bool? _oscuroPintado;
+
+class FinanzasApp extends ConsumerWidget {
   const FinanzasApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Observa paleta/sistema: al cambiar, MaterialApp recibe los temas nuevos.
+    ref.watch(temaVisualProvider);
     return MaterialApp(
       title: 'Mis Finanzas',
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ref.watch(temaModoEfectivoProvider),
       debugShowCheckedModeBanner: false,
       home: const MainNavigation(),
       // Rutas para el QuickAddSheet
       routes: {
-        '/ingresos/nuevo':         (_) => const IngresosScreen(),
-        '/gastos/nuevo':           (_) => const GastosScreen(),
-        '/tarjetas/nueva-compra':  (_) => const TarjetasScreen(),
-        '/suscripciones/nueva':    (_) => const SuscripcionesScreen(),
-        '/ahorros/nueva':          (_) => const AhorrosScreen(),
-        '/cuentas-cobrar/nuevo':   (_) => const CuentasCobrarScreen(),
+        '/ingresos/nuevo':         (_) => const IngresosScreen(abrirFormulario: true),
+        '/gastos/nuevo':           (_) => const GastosScreen(abrirFormulario: true),
+        '/tarjetas/nueva-compra':  (_) => const TarjetasScreen(abrirFormulario: true),
+        '/suscripciones/nueva':    (_) => const SuscripcionesScreen(abrirFormulario: true),
+        '/ahorros/nueva':          (_) => const AhorrosScreen(abrirFormulario: true),
+        '/cuentas-cobrar/nuevo':   (_) => const CuentasCobrarScreen(abrirFormulario: true),
       },
-      builder: (context, child) => child ?? const SizedBox.shrink(),
+      builder: (context, child) {
+        // Los colores de AppTheme leen este valor. Si cambia, se repinta el
+        // árbol sin remontarlo (así no se pierde la pila de rutas).
+        final oscuro = Theme.of(context).brightness == Brightness.dark;
+        AppTheme.oscuro = oscuro;
+        if (_oscuroPintado != null && _oscuroPintado != oscuro) repintarTodo();
+        _oscuroPintado = oscuro;
+        return FondoRaiz(child: child ?? const SizedBox.shrink());
+      },
     );
   }
 }
@@ -83,8 +113,6 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     const MasScreen(),
   ];
 
-  static const _viewNames = ['inicio', 'movimientos', 'finanzas', 'mas'];
-
   // ── Mapeo index de pantalla → contexto del FAB ─────────────
   static const _fabContexts = [
     QuickAddContext.inicio,
@@ -95,23 +123,46 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
 
   // ── Transacciones detectadas ─────────────────────────────────
   bool _isShowingDialog = false;
+  StreamSubscription<Map<String, dynamic>>? _transaccionesSub;
+
+  // ── Importación de BD por "Abrir con" ────────────────────────
+  bool _isShowingImportDialog = false;
+  StreamSubscription<void>? _importSub;
+
+  static const _prefBateriaPedida = 'bateria_exencion_pedida';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await NotificationListenerChannel.instance.fetchActiveNotifications();
-      if (!await NotificationListenerChannel.instance.isIgnoringBatteryOptimizations()) {
-        await NotificationListenerChannel.instance.requestIgnoreBatteryOptimizations();
-      }
+      _listenForPendingImports();
+      await _checkPendingImportFile();
+      final canal = NotificationListenerChannel.instance;
+      if (!canal.disponible) return;
+      await canal.fetchActiveNotifications();
+      await _pedirExencionBateriaUnaVez();
       _checkPendingTransactions();
       _listenForRealTimeTransactions();
     });
   }
 
+  /// Pide la exención de optimización de batería solo la primera vez;
+  /// antes se pedía en cada arranque mientras el usuario no la aceptara.
+  Future<void> _pedirExencionBateriaUnaVez() async {
+    final canal = NotificationListenerChannel.instance;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_prefBateriaPedida) ?? false) return;
+    if (!await canal.isIgnoringBatteryOptimizations()) {
+      await canal.requestIgnoreBatteryOptimizations();
+    }
+    await prefs.setBool(_prefBateriaPedida, true);
+  }
+
   @override
   void dispose() {
+    _importSub?.cancel();
+    _transaccionesSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -119,7 +170,42 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _checkPendingTransactions();
+      _checkPendingImportFile();
+      if (NotificationListenerChannel.instance.disponible) {
+        _checkPendingTransactions();
+      }
+    }
+  }
+
+  void _listenForPendingImports() {
+    if (!ImportarBdChannel.instance.disponible) return;
+    _importSub = ImportarBdChannel.instance.onArchivoRecibido.listen((_) {
+      if (mounted) _checkPendingImportFile();
+    });
+  }
+
+  Future<void> _checkPendingImportFile() async {
+    if (_isShowingImportDialog || !ImportarBdChannel.instance.disponible) return;
+    final pendiente = await ImportarBdChannel.instance.getPendingImportFile();
+    if (!mounted || pendiente == null) return;
+    _isShowingImportDialog = true;
+    try {
+      if (pendiente.tieneError) {
+        await mostrarErrorLecturaImportacion(
+          context,
+          mensaje: pendiente.error!,
+          nombreArchivo: pendiente.nombreMostrar,
+        );
+      } else if (pendiente.tieneArchivo) {
+        await mostrarDialogoImportarBd(
+          context,
+          rutaArchivo: pendiente.ruta!,
+          nombreArchivo: pendiente.nombreMostrar,
+          esArchivoTemporal: true,
+        );
+      }
+    } finally {
+      _isShowingImportDialog = false;
     }
   }
 
@@ -132,7 +218,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   }
 
   void _listenForRealTimeTransactions() {
-    NotificationListenerChannel.instance.transactionStream.listen((data) {
+    _transaccionesSub = NotificationListenerChannel.instance.transactionStream.listen((data) {
       if (mounted) _checkPendingTransactions();
     });
   }
@@ -169,11 +255,15 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   // ── Build ────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    final importVersion = ref.watch(bdImportadaVersionProvider);
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
+      backgroundColor: Colors.transparent,
+      body: KeyedSubtree(
+        key: ValueKey(importVersion),
+        child: IndexedStack(
+          index: _currentIndex,
+          children: _screens,
+        ),
       ),
       bottomNavigationBar: CustomBottomNav(
         currentIndex: _currentIndex,

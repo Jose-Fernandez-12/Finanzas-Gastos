@@ -71,6 +71,8 @@ class GastosDao {
 
   Future<void> deleteGastoFijo(int id) async {
     await DatabaseService.instance.update('gastos_fijos', {'activo': 0}, where: 'id = ?', whereArgs: [id]);
+    // El saldo de la cuenta debe volver atrás: borrar también su movimiento.
+    await DatabaseService.instance.delete('movimientos_cuenta', where: "ref_tabla = 'gastos_fijos' AND ref_id = ?", whereArgs: [id]);
   }
 
   Future<void> pagarGastoFijo(int id) async {

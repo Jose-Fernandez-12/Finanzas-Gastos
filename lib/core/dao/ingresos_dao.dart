@@ -57,6 +57,7 @@ class IngresosDao {
 
   Future<void> deleteIngreso(int id) async {
     await DatabaseService.instance.delete('ingresos', where: 'id = ?', whereArgs: [id]);
+    await DatabaseService.instance.delete('movimientos_cuenta', where: "ref_tabla = 'ingresos' AND ref_id = ?", whereArgs: [id]);
   }
 
   Future<List<Categoria>> getCategoriasIngreso() async {

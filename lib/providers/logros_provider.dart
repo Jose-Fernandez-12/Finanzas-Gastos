@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'datos_version_provider.dart';
 import '../core/database_service.dart';
 import 'dashboard_provider.dart';
 
@@ -250,6 +251,7 @@ final List<LogroDefinicion> catalogoLogros = [
 
 // Provider que evalúa y gestiona el estado de los logros.
 final logrosProvider = FutureProvider<List<LogroEstado>>((ref) async {
+  ref.watch(datosVersionProvider);
   final db = DatabaseService.instance;
 
   // Asegurar que todos los logros del catálogo existen en la BD

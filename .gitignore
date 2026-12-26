@@ -64,4 +64,7 @@ devtools_options.yaml
 refactorizacionvisual/
 
 # HTML preview files
-*.html
+*.html
+
+# Diferencias de goldens (artefactos de ejecucion)
+test/**/failures/

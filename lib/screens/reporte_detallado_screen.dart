@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
+import '../widgets/diseno_g.dart';
+import '../widgets/g_donut.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fl_chart/fl_chart.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../providers/dashboard_provider.dart';
 import '../core/pdf_report_generator.dart';
+import '../core/analitica_tablero.dart' show porcentaje;
 
+const _mesesAbrev = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/// Reporte detallado · sistema G, con el orden del tablero: descargar PDF, ingresos frente a
+/// egresos (donut), tarjetas, metas de ahorro, deudores en mora y cuotas de 45 días.
+/// La liquidez a fin de mes se conserva como resumen propio de la app.
 class ReporteDetalladoView extends ConsumerWidget {
   const ReporteDetalladoView({super.key});
 
@@ -13,13 +21,15 @@ class ReporteDetalladoView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboardAsync = ref.watch(dashboardProvider);
 
-    return dashboardAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-      error: (err, stack) => Center(child: Text('Error: $err')),
-      data: (response) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: dashboardAsync.when(
+        loading: () => const EstadoCargando(),
+        error: (err, _) => EstadoError(error: err),
+        data: (response) {
           final data = response['data'] as Map<String, dynamic>;
           final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
-          
+
           final ingresos = (cap['ingresos_mes'] as num).toDouble();
           final gastosFijos = (cap['total_gastos_fijos'] as num).toDouble();
           final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num).toDouble();
@@ -28,401 +38,297 @@ class ReporteDetalladoView extends ConsumerWidget {
           final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
 
           final totales = data['totales'] as Map<String, dynamic>;
-          final totalAhorros = (totales['total_ahorros'] as num).toDouble();
-          final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
-          final deudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
+          final totalDeudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
 
           final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
           final ahorros = data['ahorros'] as List<dynamic>;
           final cuentasMora = data['cuentas_en_mora'] as List<dynamic>;
           final tarjetasData = data['tarjetas'] as List<dynamic>;
+          final libre = liquidez > 0 ? liquidez : 0.0;
 
-          return Stack(
+          return ListView(
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 100),
             children: [
-              ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  // 1. Resumen Ejecutivo (Hero)
-                  _buildResumenEjecutivo(ingresos, totalEgresos, liquidez, pctEndeudamiento),
-                  const SizedBox(height: 24),
-
-                  // 2. Gráfico Ingresos vs Egresos
-                  if (ingresos > 0 || totalEgresos > 0)
-                    _buildGraficoBalance(ingresos, totalEgresos),
-                  const SizedBox(height: 24),
-
-                  // 3. Desglose Detallado de Tarjetas de Crédito y Deuda
-                  if (tarjetasData.isNotEmpty)
-                    _buildDesgloseTarjetas(tarjetasData, deudaTarjetas),
-                  const SizedBox(height: 24),
-
-                  // 4. Próximas Cuotas Detalladas
-                  if (proximasCuotas.isNotEmpty)
-                    _buildDetalleCuotas(proximasCuotas),
-                  const SizedBox(height: 24),
-
-                  // 5. Ahorros
-                  if (ahorros.isNotEmpty)
-                    _buildDetalleAhorros(ahorros, totalAhorros),
-                  const SizedBox(height: 24),
-
-                  // 6. Cuentas por Cobrar
-                  _buildCuentasCobrar(totalCuentasCobrar, cuentasMora),
-                  
-                  const SizedBox(height: 80),
-                ],
+              GCabeceraSecundaria(
+                titulo: 'Reporte detallado',
+                tooltipVolver: 'Volver',
+                onVolver: () => Navigator.maybePop(context),
               ),
-              Positioned(
-                bottom: 16,
-                right: 16,
-                child: FloatingActionButton.extended(
-                  heroTag: 'pdfDownload',
-                  onPressed: () => PdfReportGenerator.generateAndSaveReport(context, data),
-                  icon: const Icon(Icons.picture_as_pdf),
-                  label: const Text('Descargar PDF'),
+              const SizedBox(height: 8),
+
+              // Descargar PDF (bloque arriba, como el tablero)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: AppTheme.onPrimary,
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                ),
+                onPressed: () => PdfReportGenerator.generateAndSaveReport(context, data),
+                icon: const Icon(Icons.picture_as_pdf_rounded),
+                label: const Text('Descargar PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+
+              // 1. Ingresos frente a egresos (donut: gastos, cuotas y libre)
+              _Seccion(titulo: 'Ingresos frente a egresos'),
+              GTarjeta(
+                child: ingresos > 0
+                    ? GDonut(
+                        centro: '${porcentaje(libre, ingresos)}%',
+                        etiquetaCentro: 'libre',
+                        items: [
+                          ('Gastos', gastosFijos, AppTheme.chart(3)),
+                          ('Cuotas y abonos', cuotasTarj, AppTheme.chart(4)),
+                          ('Libre', libre, AppTheme.chartHi),
+                        ],
+                      )
+                    : Text('Aún no hay ingresos este mes.', style: AppTheme.cuerpoSecundario),
+              ),
+
+              // 2. Liquidez a fin de mes (resumen propio de la app)
+              const SizedBox(height: 12),
+              GHero(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const GEtiqueta('Liquidez a fin de mes'),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formatCOP(liquidez),
+                        style: AppTheme.monoStyle(
+                          color: liquidez < 0 ? AppTheme.negColor : AppTheme.heroFg,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(child: _Dato(etiqueta: 'Ingresos', valor: formatCOP(ingresos), color: AppTheme.posColor)),
+                        Expanded(child: _Dato(etiqueta: 'Egresos', valor: formatCOP(totalEgresos), color: AppTheme.negColor)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    GPildora(
+                      'Endeudamiento ${pctEndeudamiento.toStringAsFixed(1)}%',
+                      tono: pctEndeudamiento > 60
+                          ? GTono.salida
+                          : pctEndeudamiento > 40
+                              ? GTono.alerta
+                              : GTono.entrada,
+                      icono: Icons.analytics_outlined,
+                    ),
+                  ],
                 ),
               ),
+
+              // 3. Análisis de tarjetas
+              if (tarjetasData.isNotEmpty) ...[
+                _Seccion(titulo: 'Análisis de tarjetas', meta: 'Deuda ${formatCOP(totalDeudaTarjetas)}'),
+                for (final t in tarjetasData)
+                  _FilaTarjeta(mapa: Map<String, dynamic>.from(t)),
+              ],
+
+              // 4. Metas de ahorro (con barra, como el tablero)
+              if (ahorros.isNotEmpty) ...[
+                _Seccion(titulo: 'Metas de ahorro'),
+                for (final a in ahorros)
+                  _FilaMeta(mapa: Map<String, dynamic>.from(a)),
+              ],
+
+              // 5. Atención: deudores en mora (solo si hay)
+              if (cuentasMora.isNotEmpty) ...[
+                _Seccion(titulo: 'Atención: deudores en mora'),
+                GLista(filas: [
+                  for (final m in cuentasMora)
+                    GFila(
+                      leading: const GIcono(Icons.warning_amber_rounded, tono: GTono.alerta),
+                      titulo: '${Map<String, dynamic>.from(m)['nombre_deudor']}',
+                      meta: 'En mora',
+                      trailing: GCifra(
+                        formatCOP((Map<String, dynamic>.from(m)['saldo_pendiente'] as num).toDouble()),
+                        color: AppTheme.negColor,
+                        tamano: 15,
+                        peso: FontWeight.w700,
+                      ),
+                    ),
+                ]),
+              ],
+
+              // 6. Cuotas · próximos 45 días
+              _Seccion(
+                titulo: 'Cuotas · próximos 45 días',
+                meta: formatCOP(proximasCuotas.fold<double>(
+                    0, (s, c) => s + (Map<String, dynamic>.from(c)['valor_cuota'] as num).toDouble())),
+              ),
+              if (proximasCuotas.isEmpty)
+                Text('No hay cuotas en los próximos 45 días.', style: AppTheme.cuerpoSecundario)
+              else
+                GLista(filas: [
+                  for (final c in proximasCuotas) _FilaCuota(mapa: Map<String, dynamic>.from(c)),
+                ]),
             ],
           );
         },
-    );
-  }
-
-  Widget _buildResumenEjecutivo(double ingresos, double egresos, double liquidez, double pctEndeudamiento) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: AppTheme.heroGradient,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withAlpha(80),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Liquidez a Fin de Mes', style: TextStyle(color: Colors.white70, fontSize: 14)),
-          const SizedBox(height: 4),
-          Text(formatCOP(liquidez), style: AppTheme.monoStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _MiniStat(label: 'Ingresos Totales', value: ingresos, color: Colors.greenAccent),
-              _MiniStat(label: 'Egresos Totales', value: egresos, color: Colors.redAccent),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: Colors.white.withAlpha(30), borderRadius: BorderRadius.circular(8)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.analytics, color: Colors.white, size: 16),
-                const SizedBox(width: 8),
-                Text('Nivel de Endeudamiento: ${pctEndeudamiento.toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildGraficoBalance(double ingresos, double egresos) {
-    final double total = ingresos + egresos;
-    if (total == 0) return const SizedBox();
-
-    final pctIngreso = (ingresos / total) * 100;
-    final pctEgreso = (egresos / total) * 100;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Proporción: Ingresos vs Egresos', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 200,
-            child: PieChart(
-              PieChartData(
-                sectionsSpace: 4,
-                centerSpaceRadius: 50,
-                sections: [
-                  PieChartSectionData(
-                    color: AppTheme.colorIngresos,
-                    value: ingresos,
-                    title: '${pctIngreso.toStringAsFixed(0)}%',
-                    radius: 40,
-                    titleStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                  PieChartSectionData(
-                    color: AppTheme.colorGastos,
-                    value: egresos,
-                    title: '${pctEgreso.toStringAsFixed(0)}%',
-                    radius: 40,
-                    titleStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _Indicator(color: AppTheme.colorIngresos, text: 'Ingresos'),
-              const SizedBox(width: 16),
-              _Indicator(color: AppTheme.colorGastos, text: 'Egresos'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDesgloseTarjetas(List<dynamic> tarjetas, double deudaTotal) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.credit_card, color: AppTheme.colorDeudas),
-              const SizedBox(width: 8),
-              const Text('Análisis de Tarjetas', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('Deuda Total: ${formatCOP(deudaTotal)}', style: AppTheme.monoStyle(color: AppTheme.colorDeudas, fontSize: 16)),
-          const Divider(height: 32),
-          ...tarjetas.map((t) {
-            final mapa = Map<String, dynamic>.from(t);
-            final cupoTotal = (mapa['cupo_total'] as num).toDouble();
-            final cupoDispo = (mapa['cupo_disponible'] as num).toDouble();
-            final deuda = cupoTotal - cupoDispo;
-            final pctUtilizado = cupoTotal > 0 ? (deuda / cupoTotal) : 0.0;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(mapa['nombre_tarjeta'], style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Deuda: ${formatCOP(deuda)}', style: AppTheme.monoStyle(color: AppTheme.colorDeudas, fontSize: 12)),
-                      Text('Disp: ${formatCOP(cupoDispo)}', style: AppTheme.monoStyle(color: AppTheme.colorIngresos, fontSize: 12)),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  LinearProgressIndicator(
-                    value: pctUtilizado,
-                    backgroundColor: AppTheme.borderLight,
-                    color: AppTheme.colorDeudas,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetalleCuotas(List<dynamic> cuotas) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Próximas Cuotas Detalladas (45 Días)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          ...cuotas.map((c) {
-            final cuota = Map<String, dynamic>.from(c);
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.bgCardLight,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Icon(Icons.receipt_long, color: AppTheme.textSecondary, size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(cuota['compra_descripcion'] ?? 'Cuota', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        Text('${cuota['nombre_tarjeta']} - Cuota ${cuota['numero_cuota']}', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-                        Text('Vence: ${formatFecha(cuota['fecha_vencimiento']?.toString())}', style: const TextStyle(fontSize: 12, color: AppTheme.colorGastos, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
-                  Text(formatCOP((cuota['valor_cuota'] as num).toDouble()), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetalleAhorros(List<dynamic> ahorros, double totalAhorros) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.savings, color: AppTheme.colorAhorros),
-              const SizedBox(width: 8),
-              const Text('Respaldo Financiero (Ahorros)', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('Total: ${formatCOP(totalAhorros)}', style: AppTheme.monoStyle(color: AppTheme.colorAhorros, fontSize: 16)),
-          const Divider(height: 32),
-          ...ahorros.map((a) {
-            final map = Map<String, dynamic>.from(a);
-            final actual = (map['monto_actual'] as num).toDouble();
-            final meta = (map['meta'] as num?)?.toDouble();
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppTheme.bgCardLight, borderRadius: BorderRadius.circular(10)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(map['nombre_bolsillo'] ?? 'Ahorro', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(formatCOP(actual), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
-                      if (meta != null && meta > 0)
-                        Text('Meta: ${formatCOP(meta)}', style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 10)),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCuentasCobrar(double totalCuentas, List<dynamic> mora) {
-    if (totalCuentas == 0 && mora.isEmpty) return const SizedBox();
-    
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.people, color: AppTheme.primary),
-              const SizedBox(width: 8),
-              const Text('Cuentas por Cobrar', style: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('Total Pendiente: ${formatCOP(totalCuentas)}', style: AppTheme.monoStyle(color: AppTheme.primary, fontSize: 16)),
-          if (mora.isNotEmpty) ...[
-            const Divider(height: 32),
-            const Text('Atención: Deudores en Mora', style: TextStyle(color: AppTheme.colorMora, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ...mora.map((m) {
-              final map = Map<String, dynamic>.from(m);
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('• ${map['nombre_deudor']}', style: const TextStyle(fontWeight: FontWeight.w500)),
-                  Text(formatCOP((map['saldo_pendiente'] as num).toDouble()), style: AppTheme.monoStyle(color: AppTheme.colorMora, fontSize: 14)),
-                ],
-              );
-            }),
-          ]
-        ],
-      ),
-    );
-  }
-
-  BoxDecoration _cardDecoration() {
-    return BoxDecoration(
-      color: AppTheme.bgCard,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppTheme.borderLight),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withAlpha(5),
-          blurRadius: 10,
-          offset: const Offset(0, 4),
-        ),
-      ],
     );
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  final String label;
-  final double value;
+class _Seccion extends StatelessWidget {
+  final String titulo;
+  final String? meta;
+  const _Seccion({required this.titulo, this.meta});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(child: GSeccion(titulo: titulo)),
+          if (meta != null)
+            Text(meta!, style: AppTheme.monoStyle(fontSize: 14, color: AppTheme.textMuted)),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilaTarjeta extends StatelessWidget {
+  final Map<String, dynamic> mapa;
+  const _FilaTarjeta({required this.mapa});
+
+  @override
+  Widget build(BuildContext context) {
+    final cupoTotal = (mapa['cupo_total'] as num).toDouble();
+    final cupoDispo = (mapa['cupo_disponible'] as num).toDouble();
+    final deuda = cupoTotal - cupoDispo;
+    final pct = cupoTotal > 0 ? (deuda / cupoTotal).clamp(0.0, 1.0) : 0.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GTarjeta(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${mapa['nombre_tarjeta']}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                ),
+                Text('${(pct * 100).round()}%', style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GBarra(valor: pct, color: pct > 0.5 ? AppTheme.warnColor : AppTheme.primary, semantica: 'Uso del cupo'),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(child: Text('Deuda ${formatCOP(deuda)}', style: AppTheme.cuerpoSecundario)),
+                Text('Disponible ${formatCOP(cupoDispo)}', style: AppTheme.cuerpoSecundario),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Meta de ahorro con barra de avance y su monto (`.li` de metas del tablero).
+class _FilaMeta extends StatelessWidget {
+  final Map<String, dynamic> mapa;
+  const _FilaMeta({required this.mapa});
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = (mapa['meta'] as num?)?.toDouble() ?? 0;
+    final actual = (mapa['monto_actual'] as num?)?.toDouble() ?? 0;
+    final pct = meta > 0 ? (actual / meta) : 0.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GTarjeta(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${mapa['nombre_bolsillo'] ?? 'Ahorro'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                ),
+                Text('${(pct * 100).round()}%', style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GBarra(valor: pct.clamp(0.0, 1.0), color: AppTheme.posColor, semantica: 'Avance de la meta'),
+            const SizedBox(height: 6),
+            Text(meta > 0 ? 'Meta ${formatCOP(meta)}' : 'Sin meta', style: AppTheme.cuerpoSecundario),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Cuota de los próximos 45 días con el día del vencimiento en bloque (`.date` del tablero).
+class _FilaCuota extends StatelessWidget {
+  final Map<String, dynamic> mapa;
+  const _FilaCuota({required this.mapa});
+
+  @override
+  Widget build(BuildContext context) {
+    final fecha = DateTime.tryParse(mapa['fecha_vencimiento']?.toString() ?? '');
+    final valor = (mapa['valor_cuota'] as num).toDouble();
+    return GFila(
+      leading: SizedBox(
+        width: 36,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(fecha != null ? '${fecha.day}' : '–', style: AppTheme.monoStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            Text(fecha != null ? _mesesAbrev[fecha.month - 1] : '', style: AppTheme.etiqueta),
+          ],
+        ),
+      ),
+      titulo: '${mapa['compra_descripcion'] ?? 'Cuota'}',
+      meta: '${mapa['nombre_tarjeta']} · cuota ${mapa['numero_cuota']}',
+      trailing: GCifra(formatCOP(valor), tamano: 15, peso: FontWeight.w700),
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  final String etiqueta;
+  final String valor;
   final Color color;
-  const _MiniStat({required this.label, required this.value, required this.color});
+  const _Dato({required this.etiqueta, required this.valor, required this.color});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 2),
-        Text(formatCOP(value), style: AppTheme.monoStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold)),
-      ],
-    );
-  }
-}
-
-class _Indicator extends StatelessWidget {
-  final Color color;
-  final String text;
-
-  const _Indicator({required this.color, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        GEtiqueta(etiqueta),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: GCifra(valor, color: color, tamano: 17, peso: FontWeight.w700),
         ),
-        const SizedBox(width: 8),
-        Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary)),
       ],
     );
   }

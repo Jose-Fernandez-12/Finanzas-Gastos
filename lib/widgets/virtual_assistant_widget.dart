@@ -86,7 +86,7 @@ class _GlobalVirtualAssistantState extends ConsumerState<GlobalVirtualAssistant>
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.smart_toy_rounded, color: AppTheme.primary, size: 14),
+                                Icon(Icons.smart_toy_rounded, color: AppTheme.primary, size: 14),
                                 const SizedBox(width: 6),
                                 Text('Rocky', style: AppTheme.monoStyle(color: AppTheme.primary, fontSize: 11)),
                               ],
@@ -238,10 +238,10 @@ class _ClawdWidgetState extends State<ClawdWidget> with TickerProviderStateMixin
   bool _disposed = false;
   final _random = math.Random();
   AssistantAnimation _currentIdleAnim = AssistantAnimation.idle;
-  
-  // Parametros para vuelo aleatorio
-  double _flyTargetX = 0;
-  double _flyPeakY = 0;
+
+  /// Ajuste de accesibilidad del sistema "reducir movimiento".
+  bool _reducirMovimiento = false;
+
 
   @override
   void initState() {
@@ -258,12 +258,25 @@ class _ClawdWidgetState extends State<ClawdWidget> with TickerProviderStateMixin
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Respeta "reducir movimiento": la mascota queda quieta (sigue visible).
+    _reducirMovimiento = MediaQuery.disableAnimationsOf(context);
+    if (_reducirMovimiento) {
+      _bounceController.stop();
+      _actionController.stop();
+    } else if (!_bounceController.isAnimating) {
+      _bounceController.repeat(reverse: true);
+    }
+  }
+
+  @override
   void didUpdateWidget(ClawdWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.animation != oldWidget.animation || widget.actionId != oldWidget.actionId) {
       _actionController.stop();
       
-      if (widget.animation != AssistantAnimation.idle) {
+      if (widget.animation != AssistantAnimation.idle && !_reducirMovimiento) {
         final spec = rockyAnimations[widget.animation.name];
         if (spec != null) {
           _actionController.duration = spec.duration;
@@ -274,8 +287,6 @@ class _ClawdWidgetState extends State<ClawdWidget> with TickerProviderStateMixin
           }
         } else if (widget.animation == AssistantAnimation.flyingStars) {
           _actionController.duration = const Duration(milliseconds: 4000);
-          _flyTargetX = (_random.nextDouble() > 0.5 ? 1 : -1) * (80.0 + _random.nextDouble() * 80.0);
-          _flyPeakY = -150.0 - _random.nextDouble() * 100.0;
           _actionController.forward(from: 0.0);
         } else {
           _actionController.duration = const Duration(milliseconds: 800);
@@ -308,7 +319,7 @@ class _ClawdWidgetState extends State<ClawdWidget> with TickerProviderStateMixin
     final waitMs = 4000 + _random.nextInt(6000);
     Future.delayed(Duration(milliseconds: waitMs), () {
       if (_disposed || !mounted) return;
-      if (widget.animation == AssistantAnimation.idle && !_actionController.isAnimating) {
+      if (!_reducirMovimiento && widget.animation == AssistantAnimation.idle && !_actionController.isAnimating) {
         final options = [AssistantAnimation.nod, AssistantAnimation.stretch, AssistantAnimation.shrink];
         _currentIdleAnim = options[_random.nextInt(options.length)];
         _actionController.forward(from: 0.0);
@@ -387,9 +398,9 @@ class _ClawdWidgetState extends State<ClawdWidget> with TickerProviderStateMixin
           return Transform(
             alignment: Alignment.bottomCenter,
             transform: Matrix4.identity()
-              ..translate(dx, dy)
+              ..translateByDouble(dx, dy, 0, 1)
               ..rotateZ(rotation)
-              ..scale(scaleX, scaleY),
+              ..scaleByDouble(scaleX, scaleY, 1, 1),
             child: CustomPaint(
               size: Size.infinite,
               painter: _ClawdPainter(
@@ -417,7 +428,6 @@ class _ClawdWidgetState extends State<ClawdWidget> with TickerProviderStateMixin
 
 class _ClawdPainter extends CustomPainter {
   static const Color body = Color(0xFF6C63FF);
-  static const Color eye = Color(0xFF111111);
 
   final double blink; 
   final Color? glowColor;
@@ -450,7 +460,6 @@ class _ClawdPainter extends CustomPainter {
   });
 
   void _drawEyes(Canvas canvas, Paint paint, String style, double blink) {
-    const px = 3.0;
     const eyeColor = Color(0xFF111111);
     switch (style) {
       case 'happy':
@@ -565,25 +574,6 @@ class _ClawdPainter extends CustomPainter {
       default:
         break;
     }
-  }
-
-  void _drawMiniStar(Canvas canvas, Paint paint, double cx, double cy, Color c) {
-    const px = 3.0;
-    paint.color = c;
-    canvas.drawRect(Rect.fromLTWH(cx, cy - px, px, px), paint);
-    canvas.drawRect(Rect.fromLTWH(cx - px, cy, px, px), paint);
-    canvas.drawRect(Rect.fromLTWH(cx, cy, px, px), paint);
-    canvas.drawRect(Rect.fromLTWH(cx + px, cy, px, px), paint);
-    canvas.drawRect(Rect.fromLTWH(cx, cy + px, px, px), paint);
-  }
-
-  void _drawMiniHeart(Canvas canvas, Paint paint, double cx, double cy, Color c) {
-    paint.color = c;
-    canvas.drawRect(Rect.fromLTWH(cx + 1, cy, 2, 2), paint);
-    canvas.drawRect(Rect.fromLTWH(cx + 5, cy, 2, 2), paint);
-    canvas.drawRect(Rect.fromLTWH(cx, cy + 2, 8, 3), paint);
-    canvas.drawRect(Rect.fromLTWH(cx + 2, cy + 5, 4, 2), paint);
-    canvas.drawRect(Rect.fromLTWH(cx + 3, cy + 7, 2, 1), paint);
   }
 
   @override

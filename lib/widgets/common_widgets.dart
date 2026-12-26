@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/nivel_riesgo.dart';
 import '../core/formatters.dart';
 import '../models/bolsillo_ahorro.dart';
+import 'diseno_g.dart';
 
 /// Tarjeta resumen reutilizable para el dashboard (estilo Finanzas Light Impeccable)
 class SummaryCard extends StatelessWidget {
@@ -27,16 +29,16 @@ class SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(color: AppTheme.borderLight, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withAlpha(6),
+              color: AppTheme.sombra(6),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -53,19 +55,14 @@ class SummaryCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label.toUpperCase(),
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
+                    style: AppTheme.etiqueta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (subtitulo != null) ...[
                   const SizedBox(width: 4),
-                  Text(subtitulo!, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
+                  Text(subtitulo!, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
                 ],
               ],
             ),
@@ -94,12 +91,15 @@ class CapacidadCrediticiaCard extends StatefulWidget {
   final double pct;
   final String nivel;
   final double liquidez;
+  /// El mes no tiene ingresos registrados (la liquidez solo resta egresos).
+  final bool sinIngresos;
 
   const CapacidadCrediticiaCard({
     super.key,
     required this.pct,
     required this.nivel,
     required this.liquidez,
+    this.sinIngresos = false,
   });
 
   @override
@@ -145,11 +145,11 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(color: AppTheme.borderLight, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(8),
+            color: AppTheme.sombra(8),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -161,7 +161,7 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'CAPACIDAD CREDITICIA',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
@@ -214,7 +214,7 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
             children: [
               Text(
                 'Endeudado: ${widget.pct.toStringAsFixed(1)}%',
-                style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
               ),
               Text(
                 'Liquidez: ${formatCOP(widget.liquidez)}',
@@ -222,6 +222,13 @@ class _CapacidadCrediticiaCardState extends State<CapacidadCrediticiaCard> with 
               ),
             ],
           ),
+          if (widget.sinIngresos) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Este mes aún no tiene ingresos registrados: la liquidez solo descuenta cuotas y gastos.',
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
+            ),
+          ],
         ],
       ),
     );
@@ -274,14 +281,14 @@ class _RiesgoBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color:        color.withAlpha(25),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
           const SizedBox(width: 6),
-          Text('Riesgo $nivel', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text('Riesgo ${NivelRiesgo.parse(nivel).label}', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -304,77 +311,49 @@ class CuotaRow extends StatelessWidget {
                  : estado == 'MORA'     ? AppTheme.colorMora
                  : AppTheme.textPrimary;
 
-    return GestureDetector(
+    final numero = '${cuota['numero_cuota']}';
+    final valor = formatCOP((cuota['valor_cuota'] as num).toDouble());
+    return GFila(
       onTap: onTapCuota,
-      child: Container(
-        margin:  const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      leading: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color:        AppTheme.surfaceColor,
-          borderRadius: BorderRadius.circular(12),
-          border:       Border.all(
-            color: estado == 'MORA' ? AppTheme.colorMora.withAlpha(80) : AppTheme.borderLight,
-          ),
+          color: color == AppTheme.textPrimary ? AppTheme.bgCardWarm : color.withAlpha(36),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         ),
-        child: Row(
+        child: Text(numero, style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14)),
+      ),
+      titulo: 'Cuota $numero · ${formatFecha(cuota['fecha_vencimiento'].toString())}',
+      meta: 'Capital ${formatCOP((cuota['valor_capital'] as num).toDouble())} · '
+          'Interés ${formatCOP((cuota['valor_interes'] as num).toDouble())}',
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Container(
-            width: 32, height: 32,
-            decoration: BoxDecoration(
-              color:        color.withAlpha(20),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Center(
-              child: Text(
-                '${cuota['numero_cuota']}',
-                style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
+          Text(valor, style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 14)),
+          if (estado == 'PENDIENTE' && onPagar != null)
+            GestureDetector(
+              onTap: onPagar,
+              child: Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioSm + 2, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppTheme.primary,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                ),
+                child: Text('Pagar', style: TextStyle(color: AppTheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(formatFecha(cuota['fecha_vencimiento'].toString()), style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 3),
-                Row(
-                  children: [
-                    Text('Cap: ${formatCOP((cuota['valor_capital'] as num).toDouble())}',
-                        style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w500)),
-                    const SizedBox(width: 8),
-                    Text('Int: ${formatCOP((cuota['valor_interes'] as num).toDouble())}',
-                        style: AppTheme.monoStyle(color: AppTheme.colorDeudas, fontSize: 11, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ],
+          if (estado == 'PAGADA')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Icon(Icons.check_circle_rounded, color: AppTheme.posColor, size: 18),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(formatCOP((cuota['valor_cuota'] as num).toDouble()),
-                  style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w700, fontSize: 13)),
-              if (estado == 'PENDIENTE' && onPagar != null)
-                GestureDetector(
-                  onTap: onPagar,
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text('Pagar', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-                  ),
-                ),
-              if (estado == 'PAGADA')
-                const Icon(Icons.check_circle_rounded, color: AppTheme.colorAlDia, size: 18),
-            ],
-          ),
         ],
       ),
-    ));
+    );
   }
 }
 
@@ -395,11 +374,11 @@ class ProgresoAhorroBar extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCc),
         border: Border.all(color: AppTheme.borderLight),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(6),
+            color: AppTheme.sombra(6),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -414,12 +393,12 @@ class ProgresoAhorroBar extends StatelessWidget {
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: color.withAlpha(20),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: Icon(Icons.savings_rounded, color: color, size: 18),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(bolsillo.nombre, style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14))),
+              Expanded(child: Text(bolsillo.nombre, style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 14))),
               Text('${pct.toStringAsFixed(0)}%', style: AppTheme.monoStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
             ],
           ),

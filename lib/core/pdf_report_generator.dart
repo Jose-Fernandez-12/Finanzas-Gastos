@@ -10,10 +10,10 @@ class PdfReportGenerator {
   // Colores corporativos basados en AppTheme
   static const primaryColor = PdfColor.fromInt(0xFF6C63FF);
   static const primaryDarkColor = PdfColor.fromInt(0xFF4F46E5);
-  static const ingresosColor = PdfColor.fromInt(0xFF10B981);
-  static const gastosColor = PdfColor.fromInt(0xFFEF4444);
+  static const ingresosColor = PdfColor.fromInt(0xFF00916C);
+  static const gastosColor = PdfColor.fromInt(0xFFF0325C);
   static const ahorrosColor = PdfColor.fromInt(0xFF3B82F6);
-  static const deudaColor = PdfColor.fromInt(0xFFF59E0B);
+  static const deudaColor = PdfColor.fromInt(0xFFE8A100);
   static const bgLight = PdfColor.fromInt(0xFFF3F4F6);
 
   static Future<void> generateAndSaveReport(material.BuildContext context, Map<String, dynamic> data) async {

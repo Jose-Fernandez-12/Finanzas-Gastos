@@ -2,6 +2,8 @@ import 'dart:math';
 import 'package:intl/intl.dart';
 import 'database_service.dart';
 import 'amortization_calculator.dart';
+import 'resumen_mensual.dart';
+import 'transaction_classifier.dart';
 
 class LocalRepository {
   static LocalRepository? _instance;
@@ -14,97 +16,21 @@ class LocalRepository {
   }
 
   // ---- Dashboard ----
+  /// Mantiene el formato antiguo `{'ok': true, 'data': ...}`; el cálculo vive
+  /// en [ResumenMensual] para que dashboard y notificaciones coincidan.
   Future<Map<String, dynamic>> getDashboard() async {
-    await _facturarCuotasManejo();
-    final now = DateTime.now();
-    final mesActual = "${now.year}-${now.month.toString().padLeft(2, '0')}";
+    return {'ok': true, 'data': await ResumenMensual.instance.dashboard()};
+  }
 
-    final ingresos = await DatabaseService.instance.query(
-      "SELECT SUM(monto) as total FROM ingresos WHERE mes_referencia = ? OR es_fijo = 1",
-      [mesActual]
-    );
-    final ingresosMes = (ingresos.first['total'] as num?)?.toDouble() ?? 0.0;
+  Future<void>? _facturacionEnCurso;
 
-    final gastos = await DatabaseService.instance.query(
-      "SELECT SUM(monto) as total FROM gastos_fijos WHERE activo = 1 AND (es_fijo = 1 OR mes_referencia = ?)",
-      [mesActual]
-    );
-    final totalGastosFijos = (gastos.first['total'] as num?)?.toDouble() ?? 0.0;
-
-    final tarjetasData = await DatabaseService.instance.query("SELECT * FROM tarjetas_credito WHERE activa = 1");
-    double deudaTarjetas = 0.0;
-    double cuotasTarjetasMes = 0.0;
-    for (var t in tarjetasData) {
-      final cupoTotal = (t['cupo_total'] as num?)?.toDouble() ?? 0.0;
-      final cupoDispo = (t['cupo_disponible'] as num?)?.toDouble() ?? 0.0;
-      deudaTarjetas += (cupoTotal - cupoDispo);
-      final cuotas = await DatabaseService.instance.query(
-        "SELECT SUM(c.valor_cuota) as total FROM cuotas_amortizacion c JOIN compras_tarjeta cp ON c.compra_id = cp.id WHERE c.tarjeta_id = ? AND c.numero_cuota = cp.cuota_actual AND c.estado = 'PENDIENTE' AND strftime('%Y-%m', c.fecha_vencimiento) = ?",
-        [t['id'], mesActual]
-      );
-      cuotasTarjetasMes += (cuotas.first['total'] as num?)?.toDouble() ?? 0.0;
-    }
-
-    final cuentasCobrarData = await DatabaseService.instance.query("SELECT SUM(saldo_pendiente) as total FROM cuentas_cobrar WHERE estado IN ('AL_DIA', 'MORA')");
-    final cuentasCobrar = (cuentasCobrarData.first['total'] as num?)?.toDouble() ?? 0.0;
-
-    final cuentasEnMora = await DatabaseService.instance.query("SELECT * FROM cuentas_cobrar WHERE estado = 'MORA'");
-
-    final ahorrosData = await DatabaseService.instance.query("SELECT * FROM bolsillos_ahorro WHERE activo = 1");
-    double totalAhorros = 0.0;
-    for (var a in ahorrosData) {
-      totalAhorros += (a['monto_actual'] as num?)?.toDouble() ?? 0.0;
-    }
-
-    final subsRow = await DatabaseService.instance.query(
-      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1"
-    );
-    final totalSuscripciones = (subsRow.first['total'] as num?)?.toDouble() ?? 0.0;
-    final totalEgresos = totalGastosFijos + cuotasTarjetasMes + totalSuscripciones;
-    final liquidezDisponible = ingresosMes - totalEgresos;
-    final porcentajeEndeudamiento = ingresosMes > 0 ? (totalEgresos / ingresosMes) * 100 : 0.0;
-    
-    String nivelRiesgo = 'BAJO';
-    if (porcentajeEndeudamiento > 60) nivelRiesgo = 'ALTO';
-    else if (porcentajeEndeudamiento > 40) nivelRiesgo = 'MEDIO';
-
-    final proximasCuotasQuery = await DatabaseService.instance.query('''
-      SELECT 
-        c.id as cuota_id, c.numero_cuota, c.fecha_vencimiento, c.valor_cuota, c.estado,
-        comp.id as compra_id, comp.descripcion as compra_descripcion,
-        t.id as tarjeta_id, t.nombre_tarjeta, t.banco, t.color
-      FROM cuotas_amortizacion c
-      JOIN compras_tarjeta comp ON c.compra_id = comp.id
-      JOIN tarjetas_credito t ON c.tarjeta_id = t.id
-      WHERE c.estado = 'PENDIENTE' 
-        AND date(c.fecha_vencimiento) BETWEEN date('now') AND date('now', '+45 days')
-      ORDER BY date(c.fecha_vencimiento) ASC
-      LIMIT 10
-    ''');
-
-    return {
-      'ok': true,
-      'data': {
-        'capacidad_crediticia': {
-          'ingresos_mes': ingresosMes,
-          'total_gastos_fijos': totalGastosFijos,
-          'cuotas_tarjetas_mes': cuotasTarjetasMes,
-          'total_suscripciones': totalSuscripciones,
-          'liquidez_disponible': liquidezDisponible,
-          'porcentaje_endeudamiento': porcentajeEndeudamiento,
-          'nivel_riesgo': nivelRiesgo
-        },
-        'totales': {
-          'deuda_tarjetas': deudaTarjetas,
-          'cuentas_cobrar': cuentasCobrar,
-          'total_ahorros': totalAhorros
-        },
-        'tarjetas': tarjetasData,
-        'proximas_cuotas': proximasCuotasQuery,
-        'cuentas_en_mora': cuentasEnMora,
-        'ahorros': ahorrosData
-      }
-    };
+  /// Factura la cuota de manejo del mes de cada tarjeta activa (idempotente:
+  /// no la duplica si ya existe la compra del mes).
+  Future<void> facturarCuotasManejo() {
+    // Evita que dos llamadas simultáneas (dashboard y notificaciones)
+    // pasen el chequeo de "ya existe" a la vez y dupliquen el cobro.
+    return _facturacionEnCurso ??=
+        _facturarCuotasManejo().whenComplete(() => _facturacionEnCurso = null);
   }
 
   Future<void> _facturarCuotasManejo() async {
@@ -257,8 +183,9 @@ class LocalRepository {
     return {'ok': true, 'data': rows};
   }
 
-  Future<void> createIngreso(Map<String, dynamic> data) async {
-    await DatabaseService.instance.insert('ingresos', {
+  /// Devuelve el id del ingreso creado.
+  Future<int> createIngreso(Map<String, dynamic> data) async {
+    return await DatabaseService.instance.insert('ingresos', {
       'categoria_id': data['categoria_id'],
       'descripcion': data['descripcion'],
       'monto': data['monto'],
@@ -284,6 +211,7 @@ class LocalRepository {
 
   Future<void> deleteIngreso(int id) async {
     await DatabaseService.instance.delete('ingresos', where: 'id = ?', whereArgs: [id]);
+    await DatabaseService.instance.delete('movimientos_cuenta', where: "ref_tabla = 'ingresos' AND ref_id = ?", whereArgs: [id]);
   }
 
 
@@ -308,9 +236,10 @@ class LocalRepository {
     return {'ok': true, 'data': rows};
   }
 
-  Future<void> createGastoFijo(Map<String, dynamic> data) async {
+  /// Devuelve el id del gasto creado.
+  Future<int> createGastoFijo(Map<String, dynamic> data) async {
     final now = DateTime.now();
-    await DatabaseService.instance.insert('gastos_fijos', {
+    return await DatabaseService.instance.insert('gastos_fijos', {
       'categoria_id': data['categoria_id'],
       'nombre': data['nombre'],
       'monto': data['monto'],
@@ -339,6 +268,8 @@ class LocalRepository {
 
   Future<void> deleteGastoFijo(int id) async {
     await DatabaseService.instance.update('gastos_fijos', {'activo': 0}, where: 'id = ?', whereArgs: [id]);
+    // El saldo de la cuenta debe volver atrás: borrar también su movimiento.
+    await DatabaseService.instance.delete('movimientos_cuenta', where: "ref_tabla = 'gastos_fijos' AND ref_id = ?", whereArgs: [id]);
   }
 
   Future<void> pagarGastoFijo(int id) async {
@@ -976,9 +907,11 @@ class LocalRepository {
       'meta_monto': data['meta_monto'],
       'monto_actual': 0,
       'fecha_meta': data['fecha_meta'],
-      'icono': data['icono'] ?? 'savings',
       'color': data['color'] ?? '#4CAF50',
-      'notas': data['notas']
+      'notas': data['notas'],
+      'cuota_monto': data['cuota_monto'] ?? 0.0,
+      'frecuencia_cuota': data['frecuencia_cuota'] ?? 'Mensual',
+      'meses_meta': data['meses_meta'],
     });
   }
 
@@ -1029,6 +962,7 @@ class LocalRepository {
       'recordatorio_dias': data['recordatorio_dias'] ?? 1,
       'color':             data['color'] ?? '#4F46E5',
       'notas':             data['notas'],
+      'tarjeta_id':        data['tarjeta_id'],
     });
   }
 
@@ -1041,6 +975,7 @@ class LocalRepository {
       'recordatorio_dias': data['recordatorio_dias'] ?? 1,
       'color':             data['color'] ?? '#4F46E5',
       'notas':             data['notas'],
+      'tarjeta_id':        data['tarjeta_id'],
       'actualizado_en':    DateTime.now().toIso8601String(),
     }, where: 'id = ?', whereArgs: [id]);
   }
@@ -1049,10 +984,38 @@ class LocalRepository {
     await DatabaseService.instance.update('suscripciones', {'activa': 0}, where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Marca la suscripción como cobrada. Si se paga con tarjeta, registra el cobro
+  /// como compra a 1 cuota en esa tarjeta (una sola vez por mes): así sube la deuda
+  /// y la cuota aparece en el mes en que se paga el extracto.
   Future<void> registrarCobroSuscripcion(int id) async {
+    final hoy = DateTime.now();
+    final fecha = hoy.toIso8601String().split('T')[0];
+    final sub = await DatabaseService.instance.getOne('SELECT * FROM suscripciones WHERE id = ?', [id]);
+    final tarjetaId = sub?['tarjeta_id'] as int?;
+    if (sub != null && tarjetaId != null) {
+      final mes = fecha.substring(0, 7);
+      final desc = 'Suscripción ${sub['nombre']} $mes';
+      final ya = await DatabaseService.instance.query(
+        'SELECT id FROM compras_tarjeta WHERE tarjeta_id = ? AND descripcion = ?', [tarjetaId, desc]);
+      if (ya.isEmpty) {
+        final r = await createCompra(tarjetaId, {
+          'descripcion': desc,
+          'comercio': sub['nombre'],
+          'monto_total': (sub['monto'] as num).toDouble(),
+          'num_cuotas': 1,
+          'tasa_ingresada': 0.0,
+          'tipo_tasa': 'MENSUAL',
+          'fecha_compra': fecha,
+          'es_avance': false,
+          'categoria_id': TransactionClassifier.suggestCategoryId(sub['nombre'] as String? ?? ''),
+          'notas': 'Cobro de suscripción',
+        });
+        if (r['ok'] != true) throw Exception(r['error'] ?? 'No se pudo cargar a la tarjeta');
+      }
+    }
     await DatabaseService.instance.update('suscripciones', {
-      'fecha_ultimo_cobro': DateTime.now().toIso8601String().split('T')[0],
-      'actualizado_en':     DateTime.now().toIso8601String(),
+      'fecha_ultimo_cobro': fecha,
+      'actualizado_en':     hoy.toIso8601String(),
     }, where: 'id = ?', whereArgs: [id]);
   }
 

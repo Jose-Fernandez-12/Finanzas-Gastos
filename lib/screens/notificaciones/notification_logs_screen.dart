@@ -4,10 +4,12 @@ import '../../core/notification_listener_channel.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/transaction_classifier.dart';
+import '../../widgets/diseno_g.dart';
+import '../../widgets/dialogo_g.dart';
 import 'gasto_detectado_dialog.dart';
 
-/// Pantalla de logs de notificaciones capturadas por el NotificationListenerService.
-/// Util para depuracion: muestra el texto crudo de cada notificacion y si fue parseada.
+/// Log de notificaciones · sistema G (tablero Open Design): lista de capturas
+/// crudas con su estado y acciones para registrar, copiar o limpiar.
 class NotificationLogsScreen extends StatefulWidget {
   const NotificationLogsScreen({super.key});
 
@@ -34,19 +36,19 @@ class _NotificationLogsScreenState extends State<NotificationLogsScreen> {
   Future<void> _clearLogs() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCard,
-        title: const Text('Limpiar logs', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold)),
-        content: const Text('Se eliminaran todos los registros de notificaciones capturadas.',
-            style: TextStyle(color: AppTheme.textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.colorGastos, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Limpiar'),
-          ),
-        ],
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.delete_sweep_rounded,
+          peligro: true,
+          titulo: 'Limpiar logs',
+          detalle: 'Se eliminarán todos los registros de notificaciones capturadas.',
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Limpiar',
+          onSecundario: () => Navigator.pop(ctx, false),
+          onPrincipal: () => Navigator.pop(ctx, true),
+        ),
       ),
     );
     if (confirmed == true) {
@@ -67,7 +69,7 @@ Fecha: ${log['timestamp'] ?? ''}
 ''';
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Log copiado al portapapeles'), backgroundColor: AppTheme.colorAlDia),
+      SnackBar(content: const Text('Log copiado al portapapeles'), backgroundColor: AppTheme.posColor),
     );
   }
 
@@ -119,9 +121,11 @@ Fecha: ${log['timestamp'] ?? ''}
     final classification = await TransactionClassifier.classify(rawData);
     if (!mounted) return;
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      barrierDismissible: false,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => GastoDetectadoDialog(
         rawData: rawData,
         classification: classification,
@@ -134,87 +138,68 @@ Fecha: ${log['timestamp'] ?? ''}
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Log de Notificaciones',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppTheme.textPrimary)),
-        backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
-        actions: [
-          if (_logs.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete_sweep_rounded, color: AppTheme.colorGastos),
-              tooltip: 'Limpiar logs',
-              onPressed: _clearLogs,
-            ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
-            tooltip: 'Refrescar',
-            onPressed: _loadLogs,
-          ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
-          : _logs.isEmpty
-              ? _buildEmpty()
-              : _buildList(),
-    );
-  }
-
-  Widget _buildEmpty() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      backgroundColor: Colors.transparent,
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
         children: [
-          Icon(Icons.history_rounded, size: 56, color: AppTheme.textMuted.withAlpha(80)),
-          const SizedBox(height: 12),
-          const Text('No hay logs capturados',
-              style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          const Text('Las notificaciones recibidas apareceran aqui.',
-              style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildList() {
-    return Column(
-      children: [
-        Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppTheme.primary.withAlpha(15),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded, color: AppTheme.primary, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${_logs.length} notificaciones capturadas. Toca el icono de registro (+) para procesar o copiar.',
-                  style: const TextStyle(color: AppTheme.primary, fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: _logs.length,
-            itemBuilder: (context, i) => _LogCard(
-              log: _logs[i],
-              onCopy: () => _copyLog(_logs[i]),
-              onRegister: () => _registerFromLog(_logs[i]),
+          GCabeceraSecundaria(
+            titulo: 'Log de notificaciones',
+            tooltipVolver: 'Volver',
+            onVolver: () => Navigator.maybePop(context),
+            accion: GIconoBoton(
+              icono: Icons.refresh_rounded,
+              tooltip: 'Refrescar',
+              onTap: _loadLogs,
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          if (_loading)
+            Padding(
+              padding: EdgeInsets.only(top: 60),
+              child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+            )
+          else if (_logs.isEmpty)
+            GTarjeta(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.inbox_rounded, size: 40, color: AppTheme.textMuted),
+                  const SizedBox(height: 12),
+                  Text('No hay logs capturados',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                  const SizedBox(height: 6),
+                  Text('Las notificaciones de tus bancos aparecerán aquí cuando lleguen.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
+                ],
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${_logs.length} notificaciones capturadas',
+                      style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
+                ),
+                TextButton(
+                  onPressed: _clearLogs,
+                  child: Text('Limpiar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.negColor)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            for (final log in _logs) ...[
+              _LogCard(
+                log: log,
+                onCopy: () => _copyLog(log),
+                onRegister: () => _registerFromLog(log),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -236,155 +221,78 @@ class _LogCard extends StatelessWidget {
     final comercio    = log['comercio_detectado'] as String?;
     final tipoTarjeta = log['tipo_tarjeta']       as String?;
     final timestamp   = log['timestamp']           as String? ?? '';
+    final ingreso     = tipoTarjeta == 'ingreso';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: parseado ? AppTheme.colorAlDia.withAlpha(60) : AppTheme.borderLight),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 6, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: parseado ? AppTheme.colorAlDia.withAlpha(20) : AppTheme.surfaceColor,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        parseado ? Icons.check_circle_rounded : Icons.help_outline_rounded,
-                        size: 12,
-                        color: parseado ? AppTheme.colorAlDia : AppTheme.textMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        parseado ? 'Parseada' : 'No reconocida',
-                        style: TextStyle(
-                          fontSize: 10, fontWeight: FontWeight.w600,
-                          color: parseado ? AppTheme.colorAlDia : AppTheme.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(appLabel, style: const TextStyle(
-                    color: AppTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w600)),
-                const Spacer(),
-                Text(timestamp.length > 16 ? timestamp.substring(5, 16) : timestamp,
-                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 10)),
-                const SizedBox(width: 4),
-                InkWell(
-                  onTap: onRegister,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withAlpha(25),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.add_circle_outline_rounded, size: 14, color: AppTheme.primary),
-                        SizedBox(width: 3),
-                        Text('Registrar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.primary)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                InkWell(
-                  onTap: onCopy,
-                  borderRadius: BorderRadius.circular(6),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.copy_rounded, size: 14, color: AppTheme.textMuted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Titulo y cuerpo (texto crudo)
-            if (titulo.isNotEmpty)
-              Text(titulo, style: const TextStyle(
-                  color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 13)),
-            if (cuerpo.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(cuerpo, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-            ],
-            // Datos detectados
-            if (parseado) ...[
-              const SizedBox(height: 8),
-              const Divider(color: AppTheme.borderLight, height: 1),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (monto != null)
-                    _Chip(
-                      icon: Icons.attach_money_rounded,
-                      label: formatCOP((monto as num).toDouble()),
-                      color: tipoTarjeta == 'ingreso' ? AppTheme.colorIngresos : AppTheme.colorGastos,
-                    ),
-                  if (comercio != null && comercio.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    _Chip(
-                      icon: tipoTarjeta == 'ingreso' ? Icons.person_rounded : Icons.store_rounded,
-                      label: comercio,
-                      color: AppTheme.primary,
-                    ),
-                  ],
-                  if (tipoTarjeta != null && tipoTarjeta.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    _Chip(
-                      icon: tipoTarjeta == 'ingreso' ? Icons.savings_rounded : Icons.credit_card_rounded,
-                      label: tipoTarjeta,
-                      color: tipoTarjeta == 'ingreso' ? AppTheme.colorIngresos : AppTheme.colorDeudas,
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  const _Chip({required this.icon, required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withAlpha(15),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
+    return GTarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 3),
-          Text(label, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600)),
+          Row(
+            children: [
+              GPildora(parseado ? 'Parseada' : 'No reconocida',
+                  tono: parseado ? GTono.entrada : GTono.neutral,
+                  icono: parseado ? Icons.check_circle_rounded : Icons.help_outline_rounded),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(appLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              Text(timestamp.length > 16 ? timestamp.substring(5, 16) : timestamp,
+                  style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (titulo.isNotEmpty)
+            Text(titulo, style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600, fontSize: 15)),
+          if (cuerpo.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(cuerpo, style: TextStyle(color: AppTheme.textSecondary, fontSize: 14)),
+          ],
+          if (parseado) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (monto != null)
+                  GPildora(formatCOP((monto as num).toDouble()), tono: ingreso ? GTono.entrada : GTono.salida),
+                if (comercio != null && comercio.isNotEmpty)
+                  GPildora(comercio, tono: GTono.neutral, icono: ingreso ? Icons.person_rounded : Icons.store_rounded),
+                if (tipoTarjeta != null && tipoTarjeta.isNotEmpty)
+                  GPildora(tipoTarjeta, tono: GTono.tarjeta),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onRegister,
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                  label: const Text('Registrar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.textPrimary,
+                    minimumSize: const Size(0, 44),
+                    side: BorderSide(color: AppTheme.borderStrong),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Copiar log',
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded, size: 20),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppTheme.bgCardWarm,
+                  minimumSize: const Size(44, 44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

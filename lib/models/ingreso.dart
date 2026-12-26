@@ -1,4 +1,3 @@
-import 'categoria.dart';
 
 class Ingreso {
   final int id;

@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
+import '../widgets/estados.dart';
+import '../widgets/diseno_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/dao/ingresos_dao.dart';
 import '../core/dao/gastos_dao.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
-import '../providers/ingresos_provider.dart';
-import '../providers/gastos_provider.dart';
-import '../providers/dashboard_provider.dart';
 import 'ingresos_screen.dart';
 import 'gastos_screen.dart';
 
 final allIngresosProvider = FutureProvider<List<Ingreso>>((ref) async {
+  ref.watch(datosVersionProvider);
   return await IngresosDao.instance.getIngresos(mes: 'all');
 });
 
 final allGastosProvider = FutureProvider<List<GastoFijo>>((ref) async {
+  ref.watch(datosVersionProvider);
   return await GastosDao.instance.getGastosFijos(mes: 'all');
 });
 
+const _mesesLargos = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
+/// Historial de movimientos · sistema G: buscador, filtro por mes, resumen del
+/// resultado y filas agrupadas por día.
 class HistorialMovimientosScreen extends ConsumerStatefulWidget {
   const HistorialMovimientosScreen({super.key});
 
@@ -30,6 +39,7 @@ class HistorialMovimientosScreen extends ConsumerStatefulWidget {
 class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimientosScreen> {
   final _searchCtrl = TextEditingController();
   String _searchQuery = '';
+  String? _mesSel; // 'yyyy-MM' o null = todos
 
   @override
   void initState() {
@@ -53,106 +63,181 @@ class _HistorialMovimientosScreenState extends ConsumerState<HistorialMovimiento
     final gastosAsync = ref.watch(allGastosProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.bgCanvas,
-      appBar: AppBar(
-        title: const Text('Historial de Movimientos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20, color: AppTheme.textPrimary)),
-        backgroundColor: AppTheme.bgCanvas,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textPrimary),
-      ),
-      body: Column(
-        children: [
-          // Buscador premium
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: 'Buscar por concepto o categoría...',
-                prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.textMuted),
-                suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, color: AppTheme.textMuted),
-                        onPressed: () => _searchCtrl.clear(),
-                      )
-                    : null,
-                filled: true,
-                fillColor: AppTheme.bgCard,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.borderSoft),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
-                ),
-              ),
-            ),
-          ),
+      backgroundColor: Colors.transparent,
+      body: ingresosAsync.when(
+        loading: () => const EstadoCargando(),
+        error: (err, _) => EstadoError(error: err),
+        data: (ingresos) => gastosAsync.when(
+          loading: () => const EstadoCargando(),
+          error: (err, _) => EstadoError(error: err),
+          data: (gastos) {
+            final meses = _mesesDisponibles(ingresos, gastos);
+            final items = _buildAndFilterMovimientos(ingresos, gastos);
+            final txs = items.whereType<_TxItem>().toList();
+            final entradas = txs.where((t) => t.isIngreso).fold<double>(0, (s, t) => s + t.monto);
+            final salidas = txs.where((t) => !t.isIngreso).fold<double>(0, (s, t) => s + t.monto);
 
-          // Lista de movimientos unificada
-          Expanded(
-            child: ingresosAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-              error: (err, _) => Center(child: Text('Error al cargar ingresos: $err')),
-              data: (ingresos) => gastosAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.primary)),
-                error: (err, _) => Center(child: Text('Error al cargar gastos: $err')),
-                data: (gastos) {
-                  final items = _buildAndFilterMovimientos(ingresos, gastos);
+            return ListView(
+              padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
+              children: [
+                GCabeceraSecundaria(
+                  titulo: 'Historial de movimientos',
+                  tooltipVolver: 'Volver',
+                  onVolver: () => Navigator.maybePop(context),
+                ),
+                const SizedBox(height: 8),
 
-                  if (items.isEmpty) {
-                    return Center(
+                // ── Buscador ───────────────────────────────────────
+                TextField(
+                  controller: _searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Buscar por concepto o categoría',
+                    prefixIcon: Icon(Icons.search_rounded, color: AppTheme.textMuted),
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Limpiar búsqueda',
+                            icon: Icon(Icons.clear_rounded, color: AppTheme.textMuted),
+                            onPressed: () => _searchCtrl.clear(),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: AppTheme.bgCard,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2),
+                      borderSide: BorderSide(color: AppTheme.borderLight),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2),
+                      borderSide: BorderSide(color: AppTheme.borderLight),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2),
+                      borderSide: BorderSide(color: AppTheme.primary, width: 1.5),
+                    ),
+                  ),
+                ),
+
+                // ── Filtro por mes ─────────────────────────────────
+                if (meses.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        GChip(texto: 'Todos', seleccionado: _mesSel == null, onTap: () => setState(() => _mesSel = null)),
+                        for (final m in meses) ...[
+                          const SizedBox(width: 8),
+                          GChip(
+                            texto: _etiquetaMes(m),
+                            seleccionado: _mesSel == m,
+                            onTap: () => setState(() => _mesSel = m),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+
+                // ── Resumen del resultado ──────────────────────────
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    '${txs.length} ${txs.length == 1 ? 'movimiento' : 'movimientos'} · '
+                    '+${formatCOP(entradas)} · −${formatCOP(salidas)}',
+                    style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                  ),
+                ),
+
+                // ── Lista ──────────────────────────────────────────
+                if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: GTarjeta(
+                      padding: const EdgeInsets.all(24),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.search_off_rounded, size: 48, color: AppTheme.textMuted.withAlpha(120)),
+                          Icon(Icons.search_off_rounded, size: 40, color: AppTheme.textMuted),
                           const SizedBox(height: 12),
-                          const Text('No se encontraron movimientos', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          Text('No se encontraron movimientos',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                          const SizedBox(height: 6),
+                          Text(
+                            _searchQuery.isNotEmpty ? 'Nada coincide con «${_searchCtrl.text.trim()}». Prueba otra palabra.' : 'Este periodo no tiene movimientos.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                          ),
                         ],
                       ),
-                    );
-                  }
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: items.length,
-                    itemBuilder: (ctx, i) {
-                      final item = items[i];
-                      if (item is _DateHeader) {
-                        return _TxDateHeader(label: item.label);
-                      } else if (item is _TxItem) {
-                        return _TransactionRow(tx: item);
-                      }
-                      return const SizedBox.shrink();
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+                    ),
+                  )
+                else
+                  for (final grupo in _agrupar(items)) ...[
+                    GSeccion(titulo: grupo.$1, padding: const EdgeInsets.fromLTRB(4, 16, 4, 8)),
+                    GLista(filas: [for (final tx in grupo.$2) _TransactionRow(tx: tx)]),
+                  ],
+              ],
+            );
+          },
+        ),
       ),
     );
+  }
+
+  List<String> _mesesDisponibles(List<Ingreso> ingresos, List<GastoFijo> gastos) {
+    final set = <String>{};
+    for (final i in ingresos) {
+      if (i.fecha.length >= 7) set.add(i.fecha.substring(0, 7));
+    }
+    for (final g in gastos) {
+      final f = g.fechaUltimoPago ?? g.mesReferencia;
+      if (f.length >= 7) set.add(f.substring(0, 7));
+    }
+    final lista = set.toList()..sort((a, b) => b.compareTo(a));
+    return lista;
+  }
+
+  String _etiquetaMes(String ym) {
+    final mes = int.tryParse(ym.substring(5, 7)) ?? 1;
+    return _mesesLargos[mes - 1].substring(0, 3);
+  }
+
+  /// Agrupa las filas por día manteniendo el orden (ya viene ordenado por fecha).
+  List<(String, List<_TxItem>)> _agrupar(List<Object> items) {
+    final grupos = <(String, List<_TxItem>)>[];
+    for (final it in items) {
+      if (it is _DateHeader) {
+        grupos.add((it.label, <_TxItem>[]));
+      } else if (it is _TxItem && grupos.isNotEmpty) {
+        grupos.last.$2.add(it);
+      }
+    }
+    return grupos;
   }
 
   List<Object> _buildAndFilterMovimientos(List<Ingreso> ingresos, List<GastoFijo> gastos) {
     var filteredIngresos = ingresos;
     var filteredGastos = gastos;
 
+    if (_mesSel != null) {
+      filteredIngresos = filteredIngresos.where((i) => i.fecha.startsWith(_mesSel!)).toList();
+      filteredGastos = filteredGastos
+          .where((g) => (g.fechaUltimoPago ?? g.mesReferencia).startsWith(_mesSel!))
+          .toList();
+    }
+
     if (_searchQuery.isNotEmpty) {
-      filteredIngresos = ingresos.where((i) {
+      filteredIngresos = filteredIngresos.where((i) {
         final desc = (i.descripcion ?? '').toLowerCase();
         final cat = (i.categoriaNombre ?? '').toLowerCase();
         return desc.contains(_searchQuery) || cat.contains(_searchQuery);
       }).toList();
 
-      filteredGastos = gastos.where((g) {
+      filteredGastos = filteredGastos.where((g) {
         final name = g.nombre.toLowerCase();
         final cat = (g.categoriaNombre ?? '').toLowerCase();
         return name.contains(_searchQuery) || cat.contains(_searchQuery);
@@ -244,60 +329,37 @@ class _TxItem {
   });
 }
 
-class _TxDateHeader extends StatelessWidget {
-  final String label;
-  const _TxDateHeader({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-      child: Text(
-        label.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppTheme.textMuted,
-          letterSpacing: 0.6,
-        ),
-      ),
-    );
-  }
-}
-
 class _TransactionRow extends ConsumerWidget {
   final _TxItem tx;
   const _TransactionRow({required this.tx});
 
-  Color _parseCat() {
-    if (tx.color == null) return tx.isIngreso ? AppTheme.success : AppTheme.danger;
-    try {
-      final hex = tx.color!.replaceAll('#', '');
-      return Color(int.parse('FF$hex', radix: 16));
-    } catch (_) {
-      return tx.isIngreso ? AppTheme.success : AppTheme.danger;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = _parseCat();
-    final bgColor = color.withAlpha(25);
+    final color = tx.isIngreso ? AppTheme.posColor : AppTheme.textPrimary;
 
-    return InkWell(
+    return GFila(
+      leading: GIcono(
+        tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+        tono: tx.isIngreso ? GTono.entrada : GTono.neutral,
+      ),
+      titulo: tx.nombre,
+      meta: '${tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
+      trailing: GCifra(
+        '${tx.isIngreso ? '+' : '−'}${formatCOP(tx.monto)}',
+        color: color,
+        tamano: 14,
+        peso: FontWeight.w700,
+      ),
       onTap: () {
         if (tx.isIngreso && tx.ingreso != null) {
           showModalBottomSheet(
             context: context,
             isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+            backgroundColor: Colors.transparent,
             builder: (_) => FormIngreso(
               ingreso: tx.ingreso,
               onSave: (_) {
-                ref.invalidate(allIngresosProvider);
-                ref.invalidate(ingresosProvider);
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
               },
             ),
           );
@@ -305,76 +367,16 @@ class _TransactionRow extends ConsumerWidget {
           showModalBottomSheet(
             context: context,
             isScrollControlled: true,
-            backgroundColor: AppTheme.bgCard,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+            backgroundColor: Colors.transparent,
             builder: (_) => FormGasto(
               gastoExistente: tx.gasto,
               onSave: (_) {
-                ref.invalidate(allGastosProvider);
-                ref.invalidate(gastosProvider);
-                ref.invalidate(dashboardProvider);
+                ref.refrescarDatos();
               },
             ),
           );
         }
       },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.borderSoft),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                color: color,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx.nombre,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '${tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '${tx.isIngreso ? '+' : '-'}${formatCOP(tx.monto)}',
-              style: AppTheme.monoStyle(
-                color: color,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

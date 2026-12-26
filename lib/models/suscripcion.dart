@@ -9,6 +9,8 @@ class Suscripcion {
   final String? notas;
   final int activa;
   final String? fechaUltimoCobro;
+  /// Tarjeta de crédito con la que se paga (null = débito/efectivo).
+  final int? tarjetaId;
 
   Suscripcion({
     required this.id,
@@ -21,6 +23,7 @@ class Suscripcion {
     this.notas,
     this.activa = 1,
     this.fechaUltimoCobro,
+    this.tarjetaId,
   });
 
   factory Suscripcion.fromMap(Map<String, dynamic> map) {
@@ -35,6 +38,7 @@ class Suscripcion {
       notas: map['notas'],
       activa: map['activa'] ?? 1,
       fechaUltimoCobro: map['fecha_ultimo_cobro'],
+      tarjetaId: map['tarjeta_id'] as int?,
     );
   }
 
@@ -50,6 +54,7 @@ class Suscripcion {
       'notas': notas,
       'activa': activa,
       'fecha_ultimo_cobro': fechaUltimoCobro,
+      'tarjeta_id': tarjetaId,
     };
   }
 

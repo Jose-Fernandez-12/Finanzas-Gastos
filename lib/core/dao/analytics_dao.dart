@@ -4,6 +4,10 @@ class AnalyticsDao {
   static final AnalyticsDao instance = AnalyticsDao._();
   AnalyticsDao._();
 
+  /// Tasa mensual en %: las compras la guardan como fracción (0,021) y las
+  /// tarjetas como porcentaje (2,13).
+  static double _tasaPct(double t) => (t > 0 && t < 1) ? t * 100 : t;
+
   Future<Map<String, dynamic>> getAnalytics({double pctAbonoExtra = 0.0}) async {
     final tarjetasData = await DatabaseService.instance.query("SELECT SUM(cupo_total - cupo_disponible) as total FROM tarjetas_credito WHERE activa = 1");
     final deudaTarjetas = (tarjetasData.first['total'] as num?)?.toDouble() ?? 0.0;
@@ -124,9 +128,11 @@ class AnalyticsDao {
     );
     final double gastosFijos = (gfRes.first['total'] as num?)?.toDouble() ?? 0.0;
 
+    // Cuotas que vencen en el mes, pagadas o no: las pagadas también salieron de
+    // los ingresos del mes (antes se ignoraban y el superávit salía inflado).
     final ctRes = await DatabaseService.instance.query(
-      "SELECT COALESCE(SUM(valor_cuota), 0) as total FROM cuotas_amortizacion WHERE (strftime('%Y-%m', fecha_vencimiento) = ? AND ? IS NOT NULL) AND estado = 'PENDIENTE'",
-      [mesStr, mesStr]
+      "SELECT COALESCE(SUM(valor_cuota), 0) as total FROM cuotas_amortizacion WHERE strftime('%Y-%m', fecha_vencimiento) = ?",
+      [mesStr]
     );
     final double cuotasTarjetas = (ctRes.first['total'] as num?)?.toDouble() ?? 0.0;
 
@@ -136,7 +142,9 @@ class AnalyticsDao {
     final double cuentasEnMora = (morasRes.first['total'] as num?)?.toDouble() ?? 0.0;
 
     final subsRes = await DatabaseService.instance.query(
-      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1"
+      // Las pagadas con tarjeta ya cuentan como cuota de la tarjeta (sin doble conteo).
+      "SELECT COALESCE(SUM(CASE frecuencia WHEN 'Anual' THEN monto / 12.0 WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END), 0) AS total FROM suscripciones WHERE activa = 1 AND (tarjeta_id IS NULL OR ? > ?)",
+      [mesStr, "${now.year}-${now.month.toString().padLeft(2, '0')}"]
     );
     final double suscripcionesMes = (subsRes.first['total'] as num?)?.toDouble() ?? 0.0;
     final double saldoComprometido = gastosFijos + cuotasTarjetas + suscripcionesMes;
@@ -168,11 +176,17 @@ class AnalyticsDao {
     };
 
     // 2. Radar de Gastos Hormiga & Suscripciones menores a $45.000
+    // Recurrente = gasto fijo pequeño (se repite cada mes). Lo puntual solo cuenta
+    // si se repite en los últimos 90 días; un retiro o una compra suelta no es fuga.
+    // Antes todo gasto <= 45.000 se trataba como mensual y se multiplicaba por 12.
     final hormigaGF = await DatabaseService.instance.query(
-      "SELECT nombre as descripcion, monto as valor, 1 as recurrente FROM gastos_fijos WHERE activo = 1 AND monto <= 45000"
+      "SELECT nombre as descripcion, monto as valor, es_fijo as recurrente FROM gastos_fijos "
+      "WHERE activo = 1 AND monto <= 45000 AND (es_fijo = 1 OR date(creado_en) >= date('now', '-90 days')) "
+      "AND lower(nombre) NOT LIKE '%retiro%' AND lower(nombre) NOT LIKE '%cajero%'"
     );
     final hormigaTC = await DatabaseService.instance.query(
-      "SELECT descripcion, monto_total as valor, 0 as recurrente FROM compras_tarjeta WHERE monto_total <= 45000 AND num_cuotas <= 1"
+      "SELECT descripcion, monto_total as valor, 0 as recurrente FROM compras_tarjeta "
+      "WHERE monto_total <= 45000 AND num_cuotas <= 1 AND es_avance = 0 AND date(fecha_compra) >= date('now', '-90 days')"
     );
 
     final Map<String, Map<String, dynamic>> hormigaAgrupada = {};
@@ -193,8 +207,13 @@ class AnalyticsDao {
       actual['cantidad'] = (actual['cantidad'] as int) + 1;
       actual['total'] = (actual['total'] as double) + val;
       hormigaAgrupada[key] = actual;
-
-      totalMensualHormiga += rec ? val : (val / 3); // si es compra puntual asumimos promedio mensual en 3 meses
+    }
+    // Puntuales que no se repiten no son hábito.
+    hormigaAgrupada.removeWhere((_, e) => !(e['recurrente'] as bool) && (e['cantidad'] as int) < 2);
+    for (final e in hormigaAgrupada.values) {
+      final tot = e['total'] as double;
+      // Recurrente: monto mensual. Puntual: total de 90 días / 3 = promedio mensual.
+      totalMensualHormiga += (e['recurrente'] as bool) ? tot : tot / 3;
     }
 
     final listaHormiga = hormigaAgrupada.values.map((e) {
@@ -234,7 +253,7 @@ class AnalyticsDao {
         'banco': e['banco'] ?? '',
         'color': e['color'] ?? '#1976D2',
         'saldo_capital': (e['saldo_capital'] as num?)?.toDouble() ?? 0.0,
-        'tasa_interes': (e['tasa_interes_mensual'] as num?)?.toDouble() ?? 0.0,
+        'tasa_interes': _tasaPct((e['tasa_interes_mensual'] as num?)?.toDouble() ?? 0.0),
         'cuotas_pendientes': pend,
       };
     }).toList();
@@ -326,18 +345,28 @@ class AnalyticsDao {
     };
 
     // 5. Interés Quemado (dinero puro de intereses pagado al banco este mes)
-    final comprasActivasRes = await DatabaseService.instance.query(
-      "SELECT c.saldo_capital, c.tasa_interes_mensual, t.banco, t.color FROM compras_tarjeta c JOIN tarjetas_credito t ON c.tarjeta_id = t.id WHERE c.saldo_capital > 0 AND c.cuota_actual <= c.num_cuotas"
-    );
+    // Interés real: el `valor_interes` de las cuotas del próximo mes con pagos
+    // pendientes de cada tarjeta (sale del extracto/amortización). Antes se usaba
+    // saldo × tasa / 100, pero las compras guardan la tasa como fracción (0,021),
+    // así que el interés salía 100 veces menor ($799 en vez de ~$46.000).
+    final comprasActivasRes = await DatabaseService.instance.query('''
+      SELECT t.id, t.banco, t.color,
+        (SELECT COALESCE(SUM(c.saldo_capital), 0) FROM compras_tarjeta c WHERE c.tarjeta_id = t.id AND c.saldo_capital > 0) AS saldo_capital,
+        (SELECT COALESCE(SUM(q.valor_interes), 0) FROM cuotas_amortizacion q
+           WHERE q.tarjeta_id = t.id AND q.estado = 'PENDIENTE'
+             AND strftime('%Y-%m', q.fecha_vencimiento) = (
+               SELECT MIN(strftime('%Y-%m', q2.fecha_vencimiento)) FROM cuotas_amortizacion q2
+               WHERE q2.tarjeta_id = t.id AND q2.estado = 'PENDIENTE')) AS interes_mes
+      FROM tarjetas_credito t WHERE t.activa = 1''');
 
     double totalInteresMensual = 0.0;
     final Map<String, Map<String, dynamic>> interesPorBanco = {};
     for (var r in comprasActivasRes) {
       final saldo = (r['saldo_capital'] as num?)?.toDouble() ?? 0.0;
-      final tasa = (r['tasa_interes_mensual'] as num?)?.toDouble() ?? 0.0;
       final banco = r['banco'] as String? ?? 'Otro';
       final color = r['color'] as String? ?? '#9CA3AF';
-      final interesMes = saldo * (tasa / 100);
+      final interesMes = (r['interes_mes'] as num?)?.toDouble() ?? 0.0;
+      if (saldo <= 0 && interesMes <= 0) continue;
       totalInteresMensual += interesMes;
       final prev = interesPorBanco[banco] ?? {'banco': banco, 'color': color, 'interes_mes': 0.0, 'saldo': 0.0};
       prev['interes_mes'] = (prev['interes_mes'] as double) + interesMes;
@@ -368,10 +397,21 @@ class AnalyticsDao {
     };
 
     // 7. Dependencia por Tarjeta (carga de cada banco sobre ingresos)
-    final cuotasPorBancoRes = await DatabaseService.instance.query(
-      "SELECT t.banco, t.color, COALESCE(SUM(ca.valor_cuota), 0) as cuota_mes, COALESCE(SUM(ct.saldo_capital), 0) as saldo_total FROM tarjetas_credito t LEFT JOIN compras_tarjeta ct ON ct.tarjeta_id = t.id AND ct.saldo_capital > 0 LEFT JOIN cuotas_amortizacion ca ON ca.compra_id = ct.id AND (strftime('%Y-%m', ca.fecha_vencimiento) = ? OR strftime('%Y-%m', ca.fecha_pago_real) = ?) WHERE t.activa = 1 GROUP BY t.id, t.banco, t.color",
-      [mesStr, mesStr]
-    );
+    // Cuota = lo que vence en el próximo mes con pagos pendientes de cada tarjeta
+    // (antes: la cuota del mes en curso aunque ya estuviera pagada, y 0 si la
+    // tarjeta no tenía cuota este mes, como Nu en diciembre).
+    final cuotasPorBancoRes = await DatabaseService.instance.query('''
+      SELECT t.banco, t.color,
+        (SELECT MIN(strftime('%Y-%m', q2.fecha_vencimiento)) FROM cuotas_amortizacion q2
+           WHERE q2.tarjeta_id = t.id AND q2.estado = 'PENDIENTE') AS mes_cuota,
+        (SELECT COALESCE(SUM(q.valor_cuota), 0) FROM cuotas_amortizacion q
+           WHERE q.tarjeta_id = t.id AND q.estado = 'PENDIENTE'
+             AND strftime('%Y-%m', q.fecha_vencimiento) = (
+               SELECT MIN(strftime('%Y-%m', q3.fecha_vencimiento)) FROM cuotas_amortizacion q3
+               WHERE q3.tarjeta_id = t.id AND q3.estado = 'PENDIENTE')) AS cuota_mes,
+        (SELECT COALESCE(SUM(c.saldo_capital), 0) FROM compras_tarjeta c
+           WHERE c.tarjeta_id = t.id AND c.saldo_capital > 0) AS saldo_total
+      FROM tarjetas_credito t WHERE t.activa = 1''');
 
     final List<Map<String, dynamic>> dependenciaLista = [];
     double totalDeudaGeneral = 0.0;
@@ -389,6 +429,7 @@ class AnalyticsDao {
           'banco': banco,
           'color': color,
           'cuota_mes': cuotaMes,
+          'mes_cuota': r['mes_cuota'],
           'saldo_total': saldo,
           'pct_ingresos': ingresos > 0 ? (cuotaMes / ingresos * 100) : 0.0,
           'pct_deuda_total': totalDeudaGeneral > 0 ? (saldo / totalDeudaGeneral * 100) : 0.0,
@@ -398,9 +439,11 @@ class AnalyticsDao {
     dependenciaLista.sort((a, b) => (b['pct_deuda_total'] as double).compareTo(a['pct_deuda_total'] as double));
     final dependenciaTarjetas = {
       'lista': dependenciaLista,
-      'total_cuotas_mes': cuotasTarjetas,
+      'total_cuotas_mes': dependenciaLista.fold<double>(0.0, (s, e) => s + (e['cuota_mes'] as double)),
       'total_deuda': totalDeudaGeneral,
-      'pct_ingresos_cuotas': ingresos > 0 ? (cuotasTarjetas / ingresos * 100) : 0.0,
+      'pct_ingresos_cuotas': ingresos > 0
+          ? (dependenciaLista.fold<double>(0.0, (s, e) => s + (e['cuota_mes'] as double)) / ingresos * 100)
+          : 0.0,
     };
 
     // 8. Eficiencia de Ahorro (Plata Libre estimada vs egresos reales registrados en el mes)
