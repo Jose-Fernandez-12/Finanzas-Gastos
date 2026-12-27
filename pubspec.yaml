@@ -1,0 +1,93 @@
+name: gastos_e_ingresos
+description: "App de Finanzas Personales — Ingresos, Gastos, Tarjetas, Ahorros y Cuentas por Cobrar."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Manejo de base de datos local SQLite
+  sqflite: ^2.3.0
+  path_provider: ^2.1.2
+  path: ^1.8.3
+
+  # Manejo de estado
+  flutter_riverpod: ^3.3.2
+
+  # Graficas para el dashboard
+  fl_chart: ^0.68.0
+
+  # Formato de moneda y fechas
+  intl: ^0.19.0
+
+  # Preferencias locales (perfil de analítica)
+  shared_preferences: ^2.2.3
+
+  # Tipografías oficiales del diseño (Inter y JetBrains Mono)
+  google_fonts: ^6.2.1
+
+  # Notificaciones locales
+  flutter_local_notifications: ^17.2.1
+  timezone: ^0.9.4
+  share_plus: ^10.0.0
+  file_picker: ^8.1.4
+  pdf: ^3.12.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
+  sqflite_common_ffi: ^2.4.8
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo.png"
+  min_sdk_android: 21
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/logo.png
+
+  # Fuentes de Vidrio (licencia OFL, incluida junto a cada una).
+  fonts:
+    - family: Sora
+      fonts:
+        - asset: assets/google_fonts/Sora-Regular.ttf
+        - asset: assets/google_fonts/Sora-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/Sora-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/Sora-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/Sora-ExtraBold.ttf
+          weight: 800
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/google_fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/google_fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/google_fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/google_fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/google_fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
+    - family: Geist Mono
+      fonts:
+        - asset: assets/fonts/GeistMono-Regular.ttf
+        - asset: assets/fonts/GeistMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GeistMono-Bold.ttf
+          weight: 700
