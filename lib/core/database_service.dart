@@ -26,7 +26,9 @@ class DatabaseService {
   /// - 6: `presupuesto_sobres.categoria_id` (los gastos descuentan solos del sobre
   ///      de su categoría), `gastos_fijos.extraordinario` e `ingresos_esperados`
   ///      (nómina prevista para el flujo de caja).
-  static const int schemaVersion = 6;
+  /// - 7: `compras_tarjeta.actualizado_en` (en instalaciones nuevas faltaba y
+  ///      pagar una cuota fallaba).
+  static const int schemaVersion = 7;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -317,6 +319,7 @@ class DatabaseService {
     await _ensureCuentasSchema(db);
     await _seedCuentasPorDefecto(db);
     await _migrarV6(db);
+    await _addColumnIfMissing(db, 'compras_tarjeta', 'actualizado_en', 'TEXT');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -335,7 +338,10 @@ class DatabaseService {
     if (oldVersion < 6) {
       await _migrarV6(db);
     }
-    // Próximas migraciones: if (oldVersion < 7) { ... }
+    if (oldVersion < 7) {
+      await _addColumnIfMissing(db, 'compras_tarjeta', 'actualizado_en', 'TEXT');
+    }
+    // Próximas migraciones: if (oldVersion < 8) { ... }
   }
 
   Future<void> _migrarV6(Database db) async {

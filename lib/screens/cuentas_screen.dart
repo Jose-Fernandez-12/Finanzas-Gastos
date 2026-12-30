@@ -163,6 +163,7 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
               obligatorio: true,
               child: TextField(
                 controller: monto,
+                onChanged: (_) => set(() {}), // activa «Transferir» al escribir
                 keyboardType: TextInputType.number,
                 style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
                 decoration: GEntrada.importe(),

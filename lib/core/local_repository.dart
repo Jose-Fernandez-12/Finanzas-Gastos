@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'package:intl/intl.dart';
-import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor, Transaction;
 import 'dao/cuentas_dao.dart';
 import 'database_service.dart';
 import 'amortization_calculator.dart';
@@ -461,7 +461,7 @@ class LocalRepository {
   Future<void> pagarCuota(int tarjetaId, int compraId, int cuotaId) async {
     await DatabaseService.instance.transaction((txn) async {
       await txn.rawUpdate(
-        "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now') WHERE id = ? AND compra_id = ? AND estado = 'PENDIENTE'",
+        "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ? AND compra_id = ? AND estado = 'PENDIENTE'",
         [cuotaId, compraId]
       );
       final cuota = (await txn.rawQuery("SELECT * FROM cuotas_amortizacion WHERE id = ?", [cuotaId])).firstOrNull;
@@ -512,7 +512,7 @@ class LocalRepository {
         interesAhorrado += interes;
 
         await txn.rawUpdate(
-          "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now') WHERE id = ?",
+          "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ?",
           [id]
         );
       }
@@ -570,8 +570,22 @@ class LocalRepository {
     if (monto <= 0) {
       return {'ok': false, 'error': 'El monto a abonar debe ser mayor a cero.'};
     }
+    return DatabaseService.instance.transaction(
+        (txn) => _abonarATarjeta(txn, tarjetaId: tarjetaId, monto: monto, sobreId: sobreId, concepto: concepto));
+  }
 
-    return await DatabaseService.instance.transaction((txn) async {
+  /// [facturadoHasta] ('yyyy-MM-dd'): las cuotas que vencen hasta ese día ya
+  /// están en el extracto, así que se pagan con su interés aunque venzan el mes
+  /// que viene. [tolerancia] absorbe los centavos que el banco redondea.
+  Future<Map<String, dynamic>> _abonarATarjeta(
+    Transaction txn, {
+    required int tarjetaId,
+    required double monto,
+    int? sobreId,
+    String? concepto,
+    String? facturadoHasta,
+    double tolerancia = 0.001,
+  }) async {
       // 1. Obtener la tarjeta
       final tarjeta = (await txn.rawQuery("SELECT * FROM tarjetas_credito WHERE id = ?", [tarjetaId])).firstOrNull;
       if (tarjeta == null) {
@@ -607,22 +621,23 @@ class LocalRepository {
         final String mesActual = "${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}";
         
         // Si la cuota vence este mes o antes, el interés ya se causó y debe pagarse.
-        final bool isCurrentOrPastMonth = fechaVenc.substring(0, 7).compareTo(mesActual) <= 0;
+        final bool isCurrentOrPastMonth = fechaVenc.substring(0, 7).compareTo(mesActual) <= 0 ||
+            (facturadoHasta != null && fechaVenc.compareTo(facturadoHasta) <= 0);
         final double valorRequerido = isCurrentOrPastMonth ? (cap + interes) : cap;
         final double interesAhorradoEstaCuota = isCurrentOrPastMonth ? 0.0 : interes;
 
         comprasModificadas.add(compraId);
 
-        if (saldoRestante >= valorRequerido - 0.001) {
+        if (saldoRestante >= valorRequerido - tolerancia) {
           // Liquidar cuota completa
           await txn.rawUpdate(
-            "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now') WHERE id = ?",
+            "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ?",
             [cuotaId]
           );
 
           capitalAmortizadoTotal += cap;
           interesAhorradoTotal += interesAhorradoEstaCuota;
-          saldoRestante -= valorRequerido;
+          saldoRestante = max(0.0, saldoRestante - valorRequerido);
           cuotasLiquidadas++;
 
           reduccionCapitalPorCompra[compraId] = (reduccionCapitalPorCompra[compraId] ?? 0.0) + cap;
@@ -714,8 +729,99 @@ class LocalRepository {
         'cuotasLiquidadas': cuotasLiquidadas,
         'comprasImpactadas': comprasModificadas.length,
       };
+  }
+
+  /// Registra que se pagó [monto] a una tarjeta: el dinero sale de la cuenta y
+  /// las cuotas quedan pagadas. No crea un gasto: las compras ya cuentan como
+  /// cuotas y se sumarían dos veces.
+  ///
+  /// - Si las cuotas ya se marcaron pagadas a mano estos días por el mismo valor,
+  ///   solo descuenta la cuenta.
+  /// - [reemplazaGastoId]: gasto que en realidad era este pago; se quita y su
+  ///   salida de la cuenta pasa a ser la del pago.
+  Future<Map<String, dynamic>> registrarPagoTarjeta({
+    required int tarjetaId,
+    required double monto,
+    int? cuentaId,
+    int? reemplazaGastoId,
+  }) async {
+    if (monto <= 0) return {'ok': false, 'error': 'El monto debe ser mayor a cero.'};
+    return DatabaseService.instance.transaction((txn) async {
+      final tarjeta = (await txn.query('tarjetas_credito', where: 'id = ?', whereArgs: [tarjetaId])).firstOrNull;
+      if (tarjeta == null) return {'ok': false, 'error': 'Tarjeta no encontrada.'};
+
+      final desde = DateTime.now().subtract(const Duration(days: 3)).toIso8601String();
+      final repetido = await txn.rawQuery(
+          "SELECT 1 FROM movimientos_cuenta WHERE ref_tabla = 'tarjetas_credito' AND ref_id = ? "
+          "AND ABS(monto - ?) < 1 AND fecha >= ? LIMIT 1",
+          [tarjetaId, monto, desde]);
+      if (repetido.isNotEmpty) {
+        return {'ok': false, 'error': 'Ya registraste este pago hace poco. Descarta este aviso.'};
+      }
+
+      // Pudo marcar a mano esta cuota y otras: basta con que algunas sumen el pago.
+      final aMano = await txn.rawQuery(
+          "SELECT valor_cuota FROM cuotas_amortizacion "
+          "WHERE tarjeta_id = ? AND UPPER(estado) = 'PAGADA' AND fecha_pago_real >= ? "
+          "ORDER BY valor_cuota DESC LIMIT 16",
+          [tarjetaId, desde.substring(0, 10)]);
+      final yaMarcadas = _algunasSuman([for (final q in aMano) (q['valor_cuota'] as num).toDouble()], monto);
+      var cuotas = 0;
+      if (!yaMarcadas) {
+        final proxima = (await txn.rawQuery(
+                "SELECT MIN(fecha_vencimiento) AS f FROM cuotas_amortizacion "
+                "WHERE tarjeta_id = ? AND UPPER(estado) = 'PENDIENTE'",
+                [tarjetaId]))
+            .first['f'] as String?;
+        final res =
+            await _abonarATarjeta(txn, tarjetaId: tarjetaId, monto: monto, facturadoHasta: proxima, tolerancia: 1);
+        cuotas = res['cuotasLiquidadas'] as int;
+      }
+
+      final movimiento = <String, dynamic>{
+        'monto': monto,
+        'descripcion': 'Pago ${tarjeta['nombre_tarjeta']}',
+        // Ni 'notificacion' ni par: no es la mitad de una transferencia propia.
+        'origen': 'pago_tarjeta',
+        'ref_tabla': 'tarjetas_credito',
+        'ref_id': tarjetaId,
+      };
+      var movido = 0;
+      if (reemplazaGastoId != null) {
+        await txn.update('gastos_fijos', {'activo': 0}, where: 'id = ?', whereArgs: [reemplazaGastoId]);
+        movido = await txn.update('movimientos_cuenta', movimiento,
+            where: "ref_tabla = 'gastos_fijos' AND ref_id = ?", whereArgs: [reemplazaGastoId]);
+      }
+      if (movido == 0 && cuentaId != null) {
+        await txn.insert('movimientos_cuenta', {
+          ...movimiento,
+          'cuenta_id': cuentaId,
+          'tipo': CuentasDao.gasto,
+          'fecha': DateTime.now().toIso8601String(),
+        });
+      }
+      return {'ok': true, 'cuotasLiquidadas': cuotas, 'yaMarcadas': yaMarcadas};
     });
   }
+
+  /// ¿Algún grupo de [valores] suma [objetivo], con menos de un peso de diferencia?
+  static bool _algunasSuman(List<double> valores, double objetivo, [int desde = 0]) {
+    if (objetivo.abs() < 1) return true;
+    if (objetivo < 0) return false;
+    for (var i = desde; i < valores.length; i++) {
+      if (_algunasSuman(valores, objetivo - valores[i], i + 1)) return true;
+    }
+    return false;
+  }
+
+  /// Cuotas pagadas en [mes] ('yyyy-MM'), sumadas por tarjeta y día de pago.
+  Future<List<Map<String, dynamic>>> getPagosTarjeta(String mes) => DatabaseService.instance.query('''
+      SELECT t.id AS tarjeta_id, t.nombre_tarjeta, substr(q.fecha_pago_real, 1, 10) AS fecha,
+             SUM(q.valor_cuota) AS monto, COUNT(*) AS cuotas
+      FROM cuotas_amortizacion q JOIN tarjetas_credito t ON t.id = q.tarjeta_id
+      WHERE UPPER(q.estado) = 'PAGADA' AND substr(q.fecha_pago_real, 1, 7) = ?
+      GROUP BY t.id, substr(q.fecha_pago_real, 1, 10) HAVING SUM(q.valor_cuota) > 0
+      ORDER BY 3 DESC''', [mes]);
 
   /// Realiza un abono libre en dinero a una compra puntual
   Future<Map<String, dynamic>> abonarACompra({
@@ -752,7 +858,7 @@ class LocalRepository {
 
         if (saldoRestante >= cap - 0.001) {
           await txn.rawUpdate(
-            "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now') WHERE id = ?",
+            "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ?",
             [cuotaId]
           );
           capitalAmortizado += cap;
