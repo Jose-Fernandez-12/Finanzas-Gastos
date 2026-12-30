@@ -1,5 +1,6 @@
 import 'database_service.dart';
 import '../models/tarjeta_credito.dart';
+import 'pago_tarjeta.dart';
 
 /// Resultado de clasificar una transaccion detectada desde una notificacion.
 enum TransactionRoute {
@@ -7,6 +8,8 @@ enum TransactionRoute {
   creditCard,
   /// Pago con debito, efectivo u otro → crear gasto_fijo simple
   simpleExpense,
+  /// Pago de la cuota o el extracto de una tarjeta: no es un gasto nuevo
+  cardPayment,
   /// Ingreso de dinero, consignacion o transferencia recibida
   income,
   /// No se puede determinar el tipo → preguntar al usuario
@@ -17,7 +20,7 @@ class ClassifiedTransaction {
   final TransactionRoute route;
   final Map<String, dynamic> rawData;
 
-  /// Solo presente si route == creditCard: la tarjeta registrada que coincide
+  /// La tarjeta registrada que coincide, en creditCard y (si se reconoce) cardPayment
   final TarjetaCredito? tarjetaMatch;
 
   const ClassifiedTransaction({
@@ -56,6 +59,19 @@ class TransactionClassifier {
     final titulo = (rawData['titulo'] as String? ?? '').toLowerCase();
     final cuerpo = (rawData['cuerpo'] as String? ?? '').toLowerCase();
     final pkg = rawData['package_name'] as String? ?? '';
+
+    // Antes que nada: «Recibimos tu pago» de la tarjeta no es ingreso ni compra.
+    try {
+      final tarjetas = await DatabaseService.instance.query('SELECT * FROM tarjetas_credito WHERE activa = 1');
+      final pago = PagoTarjeta.detectar(rawData, tarjetas);
+      if (pago.esPago && tarjetas.isNotEmpty) {
+        return ClassifiedTransaction(
+          route: TransactionRoute.cardPayment,
+          rawData: rawData,
+          tarjetaMatch: pago.tarjeta == null ? null : TarjetaCredito.fromMap(pago.tarjeta!),
+        );
+      }
+    } catch (_) {}
 
     // 0. Si es ingreso (transferencia recibida, abono, consignacion)
     if (_incomeTypes.contains(tipoTarjeta) || titulo.contains('recibiste') || cuerpo.contains('recibiste') || titulo.contains('llegó dinero') || cuerpo.contains('llegó dinero') || cuerpo.contains('te envió') || cuerpo.contains('te enviaron') || titulo.contains('te enviaron')) {

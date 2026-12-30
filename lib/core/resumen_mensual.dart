@@ -1,8 +1,10 @@
+import 'balance_mes.dart';
 import 'database_service.dart';
 import 'formatters.dart';
 import 'health_score_calculator.dart';
 import 'local_repository.dart';
 import 'nivel_riesgo.dart';
+import 'reglas_extracto.dart';
 import 'reglas_mes.dart';
 
 /// Cálculo único del resumen financiero de un mes.
@@ -31,19 +33,16 @@ class ResumenMensual {
     final ingresosMes = _num(ingresosRow.first['total']);
 
     final gastos = await gastosDelMes(mes);
-    final totalGastosFijos = gastos.total;
-
-    // Todas las cuotas que vencen en el mes, pagadas o no (las pagadas también
-    // salieron de los ingresos de ese mes). Antes se exigía
-    // `numero_cuota = cuota_actual`, así que los meses futuros (cuota 3, 4…) salían en 0.
-    final cuotasRow = await _db.query(
-      "SELECT COALESCE(SUM(c.valor_cuota), 0) AS total "
-      "FROM cuotas_amortizacion c "
-      "JOIN tarjetas_credito t ON c.tarjeta_id = t.id "
-      "WHERE t.activa = 1 AND strftime('%Y-%m', c.fecha_vencimiento) = ?",
-      [mes],
+    // Lo comprado con tarjeta ya entra con el pago de la tarjeta.
+    final conTarjeta = await _db.query(
+      "SELECT COALESCE(SUM(monto), 0) AS total FROM gastos_fijos WHERE ${ReglasMes.gastos()} AND ${ReglasMes.conTarjeta()}",
+      [mes, mes],
     );
-    final cuotasTarjetasMes = _num(cuotasRow.first['total']);
+    final totalGastosFijos = gastos.total - _num(conTarjeta.first['total']);
+
+    // Cada cuota cuenta en el mes de su extracto, no en el de la fecha límite: la
+    // que se paga hasta el 1 de enero es de diciembre.
+    final cuotasTarjetasMes = (await cargarCuotasPorExtracto())[mes] ?? 0;
 
     // Las suscripciones pagadas con tarjeta ya llegan como cuota de la tarjeta en
     // el mes del extracto: solo se estiman en meses futuros (cobros aún no hechos).
@@ -119,6 +118,7 @@ class ResumenMensual {
 
     final data = <String, dynamic>{
       'capacidad_crediticia': cap,
+      'balance': await BalanceMes.cargar(mesActual()),
       'totales': await totales(),
       'tarjetas': tarjetas,
       'proximas_cuotas': proximasCuotas,
@@ -139,36 +139,63 @@ class ResumenMensual {
     };
   }
 
-  /// Detalle de los egresos del mes para la pantalla "Gastos del mes".
-  /// Usa los mismos filtros que [capacidad] para que la suma coincida.
-  Future<Map<String, List<Map<String, dynamic>>>> detalleGastos(String mes) async {
-    final gastos = await gastosDelMes(mes);
+  /// Salidas del mes por grupo, para la pantalla «Salidas del mes». Lo de [grupos]
+  /// suma lo mismo que en Inicio; lo de [aparte] todavía no ha salido de las cuentas.
+  Future<({Map<String, List<Map<String, dynamic>>> grupos, Map<String, List<Map<String, dynamic>>> aparte})>
+      detalleSalidas(String mes) async {
     Map<String, dynamic> fila(Map<String, dynamic> g) => {
           'nombre': g['nombre'],
           'monto': g['monto'],
           'detalle': '${g['es_fijo'] == 1 ? 'Fijo · día ${g['dia_pago']}' : 'Día ${g['dia_pago']}'} · ${g['categoria_nombre']}',
         };
-    final cuotas = await _db.query(
-      "SELECT cp.descripcion AS nombre, c.valor_cuota AS monto, "
-      "t.banco || ' · cuota ' || c.numero_cuota || '/' || cp.num_cuotas || ' · vence ' || c.fecha_vencimiento AS detalle "
-      "FROM cuotas_amortizacion c JOIN compras_tarjeta cp ON c.compra_id = cp.id "
-      "JOIN tarjetas_credito t ON t.id = c.tarjeta_id "
-      "WHERE t.activa = 1 "
-      "AND strftime('%Y-%m', c.fecha_vencimiento) = ? ORDER BY c.fecha_vencimiento",
-      [mes],
+    Map<String, dynamic> cuota(Map<String, dynamic> q) => {
+          'nombre': q['nombre'],
+          'monto': q['monto'],
+          'detalle': '${q['nombre_tarjeta']} · vence ${q['fecha_vencimiento']}',
+        };
+    final todos = (await gastosDelMes(mes)).filas;
+    final pagados = await BalanceMes.gastosPagados(mes);
+    final fijos = await BalanceMes.fijosPorPagar(mes);
+    final pendientes = await BalanceMes.cuotasPorPagar(mes);
+    final fuera = {for (final g in [...pagados, ...fijos]) g['id']};
+    final identificados = GastosClasificados.desde([for (final g in pagados) if (g['nombre'] != sinIdentificar) g]);
+    final sinNombre = [for (final g in pagados) if (g['nombre'] == sinIdentificar) fila(g)];
+    final pagos = [
+      for (final p in await LocalRepository.instance.getPagosTarjeta(mes))
+        if (p['sin_cuenta'] != 1)
+          {'nombre': 'Pago ${p['nombre_tarjeta']}', 'monto': p['monto'], 'detalle': 'Día ${'${p['fecha']}'.substring(8, 10)}'},
+    ];
+    final balance = await BalanceMes.cargar(mes);
+    if (balance != null) {
+      if (balance.antes <= -1) {
+        sinNombre.add({
+          'nombre': 'Antes de empezar a registrar',
+          'monto': -balance.antes,
+          'detalle': 'Lo que faltaba cuando anotaste el saldo de tus cuentas',
+        });
+      }
+      if (balance.porClasificar.abs() >= 1) {
+        sinNombre.add({
+          'nombre': balance.porClasificar < 0 ? 'Por aclarar en tus cuentas' : 'Anotado sin elegir cuenta',
+          'monto': -balance.porClasificar,
+          'detalle': balance.porClasificar < 0 ? 'Toca para decir qué fue' : 'Todavía no se descuenta de tus saldos',
+          'por_aclarar': true,
+        });
+      }
+    }
+    final conTarjeta = [for (final g in todos) if (!fuera.contains(g['id'])) fila(g)];
+    return (
+      grupos: {
+        'Gastos habituales': identificados.habituales.map(fila).toList(),
+        if (identificados.extraordinarios.isNotEmpty) 'Extraordinarios': identificados.extraordinarios.map(fila).toList(),
+        if (sinNombre.isNotEmpty) sinIdentificar: sinNombre,
+        'Pagos de tarjeta': pagos,
+      },
+      aparte: {
+        if (fijos.isNotEmpty || pendientes.isNotEmpty) 'Por pagar': [...fijos.map(fila), ...pendientes.map(cuota)],
+        if (conTarjeta.isNotEmpty) 'Comprado con tarjeta': conTarjeta,
+      },
     );
-    final subs = await _db.query(
-      "SELECT nombre, CASE frecuencia WHEN 'Anual' THEN monto / 12.0 "
-      "WHEN 'Semanal' THEN monto * 52.0 / 12.0 ELSE monto END AS monto, frecuencia AS detalle "
-      "FROM suscripciones WHERE activa = 1 AND (tarjeta_id IS NULL OR ? > ?) ORDER BY dia_cobro",
-      [mes, mesActual()],
-    );
-    return {
-      'Gastos habituales': gastos.habituales.map(fila).toList(),
-      if (gastos.extraordinarios.isNotEmpty) 'Extraordinarios': gastos.extraordinarios.map(fila).toList(),
-      'Cuotas de tarjeta del mes': cuotas,
-      'Suscripciones': subs,
-    };
   }
 
   static double _num(Object? v) => (v as num?)?.toDouble() ?? 0.0;

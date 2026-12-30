@@ -17,11 +17,11 @@ void main() {
   for (final p in AppTheme.todasLasPaletas) {
     for (final oscuro in [false, true]) {
       test('${p.nombre} se lee sobre Vidrio (${oscuro ? 'oscuro' : 'claro'})', () {
-        AppTheme.activar(p.id, 'l');
+        AppTheme.activar(p.id);
         AppTheme.oscuro = oscuro;
         addTearDown(() => AppTheme.oscuro = false);
 
-        final app = FormaSistema.activa!.fondoApp!;
+        final app = FormaSistema.activa.fondoApp;
         final base = FormaSistema.color(ColorRef.token(app.baseToken));
         final cristal = FormaSistema.color(FormaSistema.superficie('card')!.fondo!);
         final fondos = [

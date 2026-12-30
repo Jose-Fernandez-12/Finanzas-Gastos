@@ -34,7 +34,7 @@ void main() async {
   await initializeDateFormatting('es', null);
 
   await TemaNotifier.cargar();
-  await TemaVisualNotifier.cargar();
+  await PaletaNotifier.cargar();
 
   // Mostrar la app cuanto antes; notificaciones, permisos y agenda de alertas van después,
   // para no dejar la pantalla en blanco mientras se consulta la base de datos.
@@ -62,13 +62,13 @@ class FinanzasApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Observa paleta/sistema: al cambiar, MaterialApp recibe los temas nuevos.
-    ref.watch(temaVisualProvider);
+    // Observa la paleta: al cambiar, MaterialApp recibe los temas nuevos.
+    ref.watch(paletaProvider);
     return MaterialApp(
       title: 'Mis Finanzas',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ref.watch(temaModoEfectivoProvider),
+      themeMode: ref.watch(temaProvider),
       debugShowCheckedModeBanner: false,
       home: const MainNavigation(),
       // Rutas para el QuickAddSheet

@@ -6,6 +6,9 @@ import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../providers/ingresos_provider.dart';
 import '../providers/gastos_provider.dart';
+import '../providers/balance_provider.dart';
+import '../providers/pagos_tarjeta_provider.dart';
+import '../core/balance_mes.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
 import '../widgets/diseno_g.dart';
@@ -44,6 +47,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
     final mes = _mesActual();
     final ingresosAsync = ref.watch(ingresosProvider(mes));
     final gastosAsync   = ref.watch(gastosProvider(mes));
+    final pagosTarjeta  = ref.watch(pagosTarjetaProvider(mes)).value ?? const [];
     final ahora = DateTime.now();
 
     return Scaffold(
@@ -70,6 +74,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 child: _ResumenFromAsync(
                   ingresosAsync: ingresosAsync,
                   gastosAsync: gastosAsync,
+                  balance: ref.watch(balanceProvider).value,
                 ),
               ),
             ),
@@ -105,7 +110,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 skipLoadingOnReload: true,
                 loading: () => const <Widget>[SliverToBoxAdapter(child: _Cargando())],
                 error: (_, _) => const <Widget>[SliverToBoxAdapter(child: SizedBox.shrink())],
-                data: (gastos) => _slivers(context, ingresos, gastos),
+                data: (gastos) => _slivers(context, ingresos, gastos, pagosTarjeta),
               ),
             ),
 
@@ -117,8 +122,8 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
   }
 
   /// Lista agrupada por día: cada grupo es un encabezado y una lista de filas.
-  List<Widget> _slivers(BuildContext context, List<Ingreso> ingresos, List<GastoFijo> gastos) {
-    final items = _buildMovimientos(ingresos, gastos);
+  List<Widget> _slivers(BuildContext context, List<Ingreso> ingresos, List<GastoFijo> gastos, List<Map<String, dynamic>> pagos) {
+    final items = _buildMovimientos(ingresos, gastos, pagos);
     if (items.isEmpty) {
       return [
         SliverPadding(
@@ -155,7 +160,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
   }
 
   /// Combina ingresos y gastos, filtra por tipo, ordena por fecha y agrupa por día.
-  List<Object> _buildMovimientos(List<Ingreso> ingresos, List<GastoFijo> gastos) {
+  List<Object> _buildMovimientos(List<Ingreso> ingresos, List<GastoFijo> gastos, List<Map<String, dynamic>> pagos) {
     final all = <_TxItem>[
       ...ingresos.map((i) => _TxItem(
         id: 'i${i.id}',
@@ -170,22 +175,36 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
       ...gastos.map((g) => _TxItem(
         id: 'g${g.id}',
         nombre: g.nombre,
-        categoria: g.categoriaNombre ?? 'Gasto',
+        categoria: g.conTarjeta
+            ? 'Con tarjeta, se resta al pagarla'
+            : g.esFijo == 1 && !(g.fechaUltimoPago ?? '').startsWith(_mesActual())
+                ? 'Por pagar'
+                : g.categoriaNombre ?? 'Gasto',
         monto: g.monto,
         fecha: g.fechaUltimoPago ?? g.mesReferencia,
         isIngreso: false,
         color: g.categoriaColor,
         gasto: g,
       )),
+      ...pagos.map((p) => _TxItem(
+        id: 'p${p['tarjeta_id']}-${p['fecha']}-${p['monto']}',
+        nombre: 'Pago ${p['nombre_tarjeta']}',
+        categoria: [
+          if (p['cuotas'] > 0) p['cuotas'] == 1 ? '1 cuota' : '${p['cuotas']} cuotas' else 'Abono',
+          if (p['sin_cuenta'] == 1) 'no salió de una cuenta',
+        ].join(' · '),
+        monto: (p['monto'] as num).toDouble(),
+        fecha: '${p['fecha']}',
+        isIngreso: false,
+        esPagoTarjeta: true,
+      )),
     ];
 
     if (all.isEmpty) return [];
 
-    // «Tarjetas» no tiene fuente en esta lista: el tablero muestra aquí los
-    // pagos de tarjeta, que la app registra en Finanzas.
-    if (_filtroTipo == 3) return [];
+    if (_filtroTipo == 3) all.removeWhere((item) => !item.esPagoTarjeta);
     if (_filtroTipo == 1) all.removeWhere((item) => !item.isIngreso);
-    if (_filtroTipo == 2) all.removeWhere((item) => item.isIngreso);
+    if (_filtroTipo == 2) all.removeWhere((item) => item.isIngreso || item.esPagoTarjeta);
 
     all.sort((a, b) => b.fecha.compareTo(a.fecha));
 
@@ -224,10 +243,15 @@ class _ResumenFromAsync extends StatelessWidget {
   final AsyncValue<List<Ingreso>> ingresosAsync;
   final AsyncValue<List<GastoFijo>> gastosAsync;
 
-  const _ResumenFromAsync({required this.ingresosAsync, required this.gastosAsync});
+  /// Con cuentas en uso, las cifras son las mismas de Inicio.
+  final BalanceMes? balance;
+
+  const _ResumenFromAsync({required this.ingresosAsync, required this.gastosAsync, this.balance});
 
   @override
   Widget build(BuildContext context) {
+    final b = balance;
+    if (b != null) return _ResumenMovimientos(entradas: b.entradas, salidas: b.salidas);
     final ingresos = ingresosAsync.value ?? [];
     final gastos = gastosAsync.value ?? [];
     final totalInc = ingresos.fold<double>(0, (s, i) => s + i.monto);

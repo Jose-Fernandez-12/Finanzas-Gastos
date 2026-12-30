@@ -80,6 +80,25 @@ class NotificationListener : NotificationListenerService() {
             RegexOption.IGNORE_CASE
         )
 
+        // Pago de la tarjeta de credito: sale dinero de la cuenta pero no es una compra.
+        // Mismas palabras que lib/core/pago_tarjeta.dart; si cambias una lista, cambia la otra.
+        private val PAGO_TARJETA_HECHO = Regex(
+            """pagaste\s+(?:tu|la)\s+tarjeta|recibimos\s+(?:tu|el|un)\s+pago.{0,60}tarjeta""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        // Puede ser el pago o su recordatorio ("Tu pago de tarjeta de credito vence manana")
+        private val PAGO_TARJETA_AMBIGUO = Regex(
+            """pago\s+(?:de|a)\s+(?:(?:tu|la|su)\s+)?(?:tarjeta\s+de\s+cr[eé]dito|rappicard)""",
+            RegexOption.IGNORE_CASE
+        )
+        private val RECORDATORIO_PAGO = Regex(
+            """\bvence|vencimiento|recuerda|fecha\s+l[ií]mite|pr[oó]xim[ao]|pendiente|\bpaga\s""",
+            RegexOption.IGNORE_CASE
+        )
+
+        fun esPagoTarjeta(texto: String) = PAGO_TARJETA_HECHO.containsMatchIn(texto) ||
+            (PAGO_TARJETA_AMBIGUO.containsMatchIn(texto) && !RECORDATORIO_PAGO.containsMatchIn(texto))
+
         // Paquete real -> paquete cuyo parser se reutiliza
         val PACKAGE_ALIASES = mapOf(
             "co.com.bancolombia.personas.superapp" to "com.bancolombia.smv",
@@ -181,7 +200,9 @@ class NotificationListener : NotificationListenerService() {
         )
 
         fun parseAmount(raw: String): Double? {
-            val trimmed = raw.trim()
+            // El punto que cierra la frase ("\$1.000,50. En") no es del numero: con el, se
+            // perdian los decimales y el monto quedaba 100 veces mayor.
+            val trimmed = raw.trim().trimEnd('.', ',')
             // Si termina en decimales exactos (.XX o .X, por ejemplo 3,500.00)
             if (trimmed.matches(Regex("""^.*\.\d{1,2}$"""))) {
                 val idx = trimmed.lastIndexOf('.')
@@ -434,7 +455,10 @@ class NotificationListener : NotificationListenerService() {
         }
 
         // 4. Detectar tipo según keywords en el texto (tanto español como inglés)
+        val pagoTarjeta = esPagoTarjeta(texto)
+        if (pagoTarjeta) comercioEncontrado = "Pago tarjeta ${SUPPORTED_PACKAGES[pkg] ?: ""}".trim()
         val tipoFinal = when {
+            pagoTarjeta -> "pago_tarjeta"
             texto.contains("recibiste", ignoreCase = true) ||
             texto.contains("llegó dinero", ignoreCase = true) ||
             texto.contains("llego dinero", ignoreCase = true) ||
@@ -590,6 +614,7 @@ class NotificationListener : NotificationListenerService() {
 
             val tipoTexto = when (tipoTarjeta) {
                 "ingreso" -> "Ingreso detectado"
+                "pago_tarjeta" -> "Pago de tarjeta detectado"
                 "credito_avance" -> "Avance detectado"
                 "credito" -> "Compra detectada"
                 "debito" -> "Gasto débito detectado"

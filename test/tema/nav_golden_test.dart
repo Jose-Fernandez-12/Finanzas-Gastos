@@ -36,23 +36,14 @@ class _Muestra extends StatelessWidget {
 }
 
 void main() {
-  setUpAll(() => AppTheme.usarGoogleFonts = false);
+  setUpAll(() => AppTheme.usarFuentes = false);
 
-  // Cada forma de barra una vez con Bermellón, y Vidrio también con dos paletas nuevas.
-  const combinaciones = [
-    ('7', 'g'), ('7', 'a'), ('7', 'e'), ('7', 'h'), ('7', 'b'), ('7', 'q'),
-    ('7', 'i'), ('7', 'l'), ('7', 'n'), ('9', 'l'), ('14', 'l'),
-  ];
-
-  for (final (paletaId, sistemaId) in combinaciones) {
-    final sistema = AppTheme.sistemaPorId(sistemaId);
-    for (final oscuro in [false, true]) {
-      if (sistema.siempreOscuro && !oscuro) continue;
-      final modo = (oscuro || sistema.siempreOscuro) ? ThemeMode.dark : ThemeMode.light;
-      testWidgets('barra $paletaId-$sistemaId-${modo.name}', (tester) async {
+  for (final paletaId in ['7', '9', '14']) {
+    for (final modo in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('barra $paletaId-${modo.name}', (tester) async {
         await tester.binding.setSurfaceSize(const Size(390, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        AppTheme.activar(paletaId, sistemaId);
+        AppTheme.activar(paletaId);
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.lightTheme,
@@ -69,7 +60,7 @@ void main() {
         await tester.pump();
         await expectLater(
           find.byType(_Muestra),
-          matchesGoldenFile('goldens/nav_${paletaId}_${sistemaId}_${modo.name}.png'),
+          matchesGoldenFile('goldens/nav_${paletaId}_${modo.name}.png'),
         );
       });
     }

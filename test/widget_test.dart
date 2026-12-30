@@ -12,7 +12,7 @@ import 'package:gastos_e_ingresos/main.dart';
 
 void main() {
   // Las fuentes incluidas se cargan a mitad de la prueba y dejan un frame pendiente.
-  setUpAll(() => AppTheme.usarGoogleFonts = false);
+  setUpAll(() => AppTheme.usarFuentes = false);
 
   testWidgets('App smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(

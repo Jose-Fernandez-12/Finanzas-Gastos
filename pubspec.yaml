@@ -2,7 +2,7 @@ name: gastos_e_ingresos
 description: "App de Finanzas Personales — Ingresos, Gastos, Tarjetas, Ahorros y Cuentas por Cobrar."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.12.2
@@ -30,8 +30,6 @@ dependencies:
   shared_preferences: ^2.2.3
 
   # Tipografías oficiales del diseño (Inter y JetBrains Mono)
-  google_fonts: ^6.2.1
-
   # Notificaciones locales
   flutter_local_notifications: ^17.2.1
   timezone: ^0.9.4

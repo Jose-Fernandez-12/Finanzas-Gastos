@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/balance_mes.dart';
 import '../core/formatters.dart';
 import '../core/health_score_calculator.dart';
 import '../core/nivel_riesgo.dart';
@@ -30,6 +31,12 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  Future<void> _verSalidas(BuildContext context) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const GastosMesScreen()));
+    // Desde ahí se pueden aclarar correcciones y editar gastos.
+    if (mounted) ref.refrescarDatos();
+  }
+
   @override
   Widget build(BuildContext context) {
     final dashboardAsync = ref.watch(dashboardProvider);
@@ -56,6 +63,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final tarjetasData = data['tarjetas'] as List<dynamic>;
           final ahorros = data['ahorros'] as List<dynamic>;
           final HealthScore healthScore = data['health_score'] as HealthScore;
+          final balance = data['balance'] as BalanceMes?;
 
           final ingresos = cap.ingresos;
           final liquidez = cap.liquidez;
@@ -80,9 +88,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 _Cabecera(onRefresh: () => ref.refrescarDatos()),
                 const SizedBox(height: 12),
 
-                // ── Hero: liquidez y reparto del ingreso ─────────────
+                // ── Hero: dinero disponible y de dónde sale ──────────
                 GHero(
-                  child: ingresos <= 0
+                  onTap: balance == null ? null : () => _verSalidas(context),
+                  child: balance != null
+                      ? HeroDisponible(balance: balance, diasRestantes: diasRestantes)
+                      : ingresos <= 0
                       ? EstadoVacio(
                           icono: Icons.account_balance_wallet_outlined,
                           mensaje: 'Registra tus ingresos del mes para ver cuánto te queda libre, tu nivel de riesgo y tu salud financiera.',
@@ -166,7 +177,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         Expanded(
                           child: GEstadistica(
                             etiqueta: 'Ingresos',
-                            valor: formatCOP(ingresos),
+                            valor: formatCOP(balance?.entradas ?? ingresos),
                             color: AppTheme.posColor,
                             tamano: 18,
                             onTap: () => Navigator.push(context,
@@ -176,12 +187,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: GEstadistica(
-                            etiqueta: 'Gastos',
-                            valor: formatCOP(cap.egresos),
+                            etiqueta: balance == null ? 'Gastos y cuotas' : 'Salidas',
+                            valor: formatCOP(balance?.salidas ?? cap.egresos),
                             color: AppTheme.negColor,
                             tamano: 18,
-                            onTap: () => Navigator.push(context,
-                                MaterialPageRoute(builder: (_) => const GastosMesScreen())),
+                            onTap: () => _verSalidas(context),
                           ),
                         ),
                       ],
@@ -309,7 +319,7 @@ class _Hero extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GEtiqueta('Liquidez disponible'),
+        GEtiqueta('Balance del mes'),
         const SizedBox(height: 6),
         FittedBox(
           fit: BoxFit.scaleDown,

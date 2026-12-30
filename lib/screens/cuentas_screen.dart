@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
 import '../widgets/tarjeta_visual.dart';
+import 'cuentas/hoja_diferencia.dart';
 
 double _num(String t) => double.tryParse(t.replaceAll('.', '').replaceAll(',', '.').replaceAll(r'$', '').trim()) ?? 0;
 
@@ -163,6 +164,7 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
               obligatorio: true,
               child: TextField(
                 controller: monto,
+                onChanged: (_) => set(() {}), // activa «Transferir» al escribir
                 keyboardType: TextInputType.number,
                 style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
                 decoration: GEntrada.importe(),
@@ -401,53 +403,16 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
     _future = CuentasDao.movimientos(_id);
   }
 
-  Future<void> _corregir() async {
-    final ctrl = TextEditingController(text: _saldo.toStringAsFixed(0));
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useRootNavigator: true,
-      builder: (ctx) => GHoja(
-        titulo: 'Corregir saldo',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${widget.cuenta['nombre']} · saldo registrado ${formatCOP(_saldo)}',
-              style: AppTheme.cuerpoSecundario,
-            ),
-            const SizedBox(height: AppTheme.espacioLg),
-            GCampo(
-              etiqueta: 'Saldo real hoy',
-              obligatorio: true,
-              child: TextField(
-                controller: ctrl,
-                keyboardType: TextInputType.number,
-                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20),
-                decoration: GEntrada.importe(),
-              ),
-            ),
-            const SizedBox(height: AppTheme.espacioLg),
-            GAcciones(
-              textoSecundario: 'Cancelar',
-              onSecundario: () => Navigator.pop(ctx, false),
-              textoPrincipal: 'Guardar saldo',
-              onPrincipal: () => Navigator.pop(ctx, true),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok == true) {
-      final nuevo = _num(ctrl.text);
-      await CuentasDao.corregirSaldo(_id, nuevo);
-      setState(() {
-        _saldo = nuevo;
-        _future = CuentasDao.movimientos(_id);
-      });
-    }
+  Future<void> _corregir() => _trasGuardar(mostrarCorregirSaldo(context, {...widget.cuenta, 'saldo': _saldo}));
+
+  Future<void> _trasGuardar(Future<bool> hoja) async {
+    if (!await hoja) return;
+    final cuenta = (await CuentasDao.cuentasConSaldo()).firstWhere((c) => c['id'] == _id);
+    if (!mounted) return;
+    setState(() {
+      _saldo = (cuenta['saldo'] as num).toDouble();
+      _future = CuentasDao.movimientos(_id);
+    });
   }
 
   String _etiqueta(String t) => switch (t) {
@@ -485,7 +450,9 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
                 final t = m['tipo'] as String;
                 final monto = (m['monto'] as num).toDouble();
                 final entra = t == 'INGRESO' || t == 'TRANSFER_IN' || (t == 'AJUSTE' && monto >= 0);
-                return Container(
+                // Una corrección que cambió el saldo sin decir por qué.
+                final porAclarar = t == 'AJUSTE' && monto.abs() >= 1 && m['descripcion'] != 'Saldo inicial';
+                final fila = Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: AppTheme.bgCard, borderRadius: BorderRadius.circular(AppTheme.radiusSm), border: Border.all(color: AppTheme.borderSoft)),
@@ -494,10 +461,17 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
                       Text('${m['descripcion'] ?? _etiqueta(t)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text('${_etiqueta(t)} · ${(m['fecha'] as String).substring(0, 16).replaceFirst('T', ' ')}',
                           style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+                      if (porAclarar)
+                        Text('Toca para aclarar qué fue', style: TextStyle(color: AppTheme.primaryTexto, fontSize: 12, fontWeight: FontWeight.w600)),
                     ])),
                     Text('${entra ? '+' : '-'}${formatCOP(monto.abs())}',
                         style: AppTheme.monoStyle(color: entra ? AppTheme.posColor : AppTheme.negColor, fontSize: 14, fontWeight: FontWeight.w700)),
                   ]),
+                );
+                if (!porAclarar) return fila;
+                return GestureDetector(
+                  onTap: () => _trasGuardar(mostrarClasificarAjuste(context, {...widget.cuenta, 'saldo': _saldo}, m)),
+                  child: fila,
                 );
               }),
           ]);
