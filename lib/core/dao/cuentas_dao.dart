@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../database_service.dart';
 
 /// Cuentas de dinero del usuario (Bancolombia, Nequi, efectivo...) con su saldo.
@@ -68,6 +70,49 @@ class CuentasDao {
       'cuenta_id': cuentaId, 'tipo': tipo, 'monto': monto, 'descripcion': descripcion,
       'fecha': _ahora(), 'origen': origen, 'ref_tabla': refTabla, 'ref_id': refId,
     });
+  }
+
+  /// Cuenta a la que está asociado un ingreso (aunque esté archivada), o null.
+  static Future<Map<String, dynamic>?> cuentaDeIngreso(int ingresoId) {
+    return _db.getOne('''
+      SELECT c.* FROM movimientos_cuenta m JOIN cuentas c ON c.id = m.cuenta_id
+      WHERE m.ref_tabla = 'ingresos' AND m.ref_id = ? LIMIT 1''', [ingresoId]);
+  }
+
+  /// Deja el saldo de acuerdo con el ingreso: crea, corrige o quita (si
+  /// [cuentaId] es null) su único movimiento. Recibe la transacción que guarda
+  /// el ingreso para que nunca quede uno sin el otro.
+  static Future<void> sincronizarIngreso(
+    DatabaseExecutor txn,
+    int ingresoId, {
+    required int? cuentaId,
+    required double monto,
+    required String fecha,
+    String? descripcion,
+  }) async {
+    const filtro = "ref_tabla = 'ingresos' AND ref_id = ?";
+    if (cuentaId == null) {
+      await txn.delete('movimientos_cuenta', where: filtro, whereArgs: [ingresoId]);
+      return;
+    }
+    final previos = await txn.query('movimientos_cuenta', where: filtro, whereArgs: [ingresoId], limit: 1);
+    // `movimientos_cuenta.fecha` lleva hora y el ingreso solo día: se conserva la
+    // hora ya guardada y, si el ingreso es de otro día, se usa el mediodía.
+    final ahora = _ahora();
+    final previa = previos.isEmpty ? ahora : previos.first['fecha'] as String;
+    final dia = DateTime.tryParse(fecha);
+    final fechaMov = dia == null || previa.startsWith(fecha)
+        ? previa
+        : ahora.startsWith(fecha)
+            ? ahora
+            : DateTime(dia.year, dia.month, dia.day, 12).toIso8601String();
+    final valores = {'cuenta_id': cuentaId, 'monto': monto, 'descripcion': descripcion, 'fecha': fechaMov};
+    if (previos.isEmpty) {
+      await txn.insert('movimientos_cuenta',
+          {...valores, 'tipo': ingreso, 'origen': 'manual', 'ref_tabla': 'ingresos', 'ref_id': ingresoId});
+    } else {
+      await txn.update('movimientos_cuenta', valores, where: 'id = ?', whereArgs: [previos.first['id']]);
+    }
   }
 
   static Future<List<Map<String, dynamic>>> movimientos(int cuentaId, {int limite = 100}) {

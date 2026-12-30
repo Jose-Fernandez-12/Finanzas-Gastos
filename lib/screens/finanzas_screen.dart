@@ -6,11 +6,11 @@ import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../core/dao/tarjetas_dao.dart';
-import '../core/dao/cuentas_dao.dart';
 import '../providers/datos_version_provider.dart';
 import '../providers/tarjetas_provider.dart';
 import '../providers/ahorros_provider.dart';
 import '../providers/cuentas_cobrar_provider.dart';
+import '../providers/cuentas_provider.dart';
 import '../providers/presupuesto_provider.dart';
 import '../models/tarjeta_credito.dart';
 import '../models/bolsillo_ahorro.dart';
@@ -41,9 +41,6 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
   int _cardIndex = 0;
   bool _verPagadas = false;
   final _pageController = PageController();
-  late Future<List<Map<String, dynamic>>> _cuentasFuture = CuentasDao.cuentasConSaldo();
-
-  void _refrescarCuentas() => setState(() => _cuentasFuture = CuentasDao.cuentasConSaldo());
 
   void _menuAgregar(BuildContext context, List<Map<String, dynamic>> cuentas, VoidCallback alVolver) {
     showModalBottomSheet(
@@ -103,10 +100,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
     final ahorrosAsync         = ref.watch(ahorrosProvider);
     final cuentasAsync         = ref.watch(cuentasCobrarProvider);
 
-    void alVolver() {
-      ref.refrescarDatos();
-      _refrescarCuentas();
-    }
+    void alVolver() => ref.refrescarDatos();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -120,7 +114,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
 
             // ── Resumen de deuda y cupo (tablero) ──────────────────────
             FutureBuilder<List<Map<String, dynamic>>>(
-              future: _cuentasFuture,
+              future: ref.watch(cuentasProvider.future),
               builder: (context, snap) {
                 final cuentas = snap.data ?? const <Map<String, dynamic>>[];
                 final tarjetas = tarjetasAsync.asData?.value ?? const <TarjetaCredito>[];

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/dao/cuentas_dao.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
 import '../models/suscripcion.dart';
 import '../providers/ahorros_provider.dart';
 import '../providers/cuentas_cobrar_provider.dart';
+import '../providers/cuentas_provider.dart';
 import '../providers/datos_version_provider.dart';
 import '../providers/gastos_provider.dart';
 import '../providers/ingresos_provider.dart';
@@ -39,8 +39,6 @@ class MasScreen extends ConsumerStatefulWidget {
 }
 
 class _MasScreenState extends ConsumerState<MasScreen> {
-  late Future<List<Map<String, dynamic>>> _cuentas = CuentasDao.cuentasConSaldo();
-
   static String _mesActual() {
     final now = DateTime.now();
     return '${now.year}-${now.month.toString().padLeft(2, '0')}';
@@ -60,10 +58,7 @@ class _MasScreenState extends ConsumerState<MasScreen> {
       backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppTheme.primary,
-        onRefresh: () async {
-          ref.refrescarDatos();
-          setState(() => _cuentas = CuentasDao.cuentasConSaldo());
-        },
+        onRefresh: () async => ref.refrescarDatos(),
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 32),
           children: [
@@ -71,7 +66,7 @@ class _MasScreenState extends ConsumerState<MasScreen> {
 
             // ── Dinero ──────────────────────────────────────────
             FutureBuilder<List<Map<String, dynamic>>>(
-              future: _cuentas,
+              future: ref.watch(cuentasProvider.future),
               builder: (context, snap) {
                 final lista = snap.data ?? const <Map<String, dynamic>>[];
                 final total = lista.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
