@@ -1,4 +1,6 @@
-#Finanzas&Gastos
+# Finanzas & Gastos
+
+[![Demo de Finanzas & Gastos](docs/preview.webp)](docs/demo.mp4)
 
 es una aplicación de administración financiera personal orientada al control de gastos, simulación de amortizaciones de deuda y estimación de capacidad crediticia. Su objetivo principal es ayudar al usuario a conocer su nivel de endeudamiento, estimar su liquidez real y proyectar cuándo estará libre de deudas.
 

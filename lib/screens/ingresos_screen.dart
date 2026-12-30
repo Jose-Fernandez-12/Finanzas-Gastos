@@ -10,6 +10,7 @@ import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../providers/ingresos_provider.dart';
 
 import '../models/ingreso.dart';
@@ -218,6 +219,8 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
   final _fecha       = TextEditingController(text: DateTime.now().toIso8601String().split('T')[0]);
   List<dynamic> _categorias = [];
   int?          _categoriaId;
+  List<Map<String, dynamic>> _cuentas = [];
+  int?          _cuentaId; // null: no suma al saldo de ninguna cuenta
   bool          _esFijo  = true;
   bool          _saving  = false;
 
@@ -229,12 +232,22 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
 
   Future<void> _loadCategorias() async {
     final r = await LocalRepository.instance.getCategoriasIngreso();
-    setState(() => _categorias = r['data'] ?? []);
+    final cuentas = [...await CuentasDao.cuentasConSaldo()];
+    final asociada = widget.ingreso == null ? null : await CuentasDao.cuentaDeIngreso(widget.ingreso!.id);
+    // Una cuenta archivada sigue siendo la del ingreso: debe poder verse aquí.
+    if (asociada != null && !cuentas.any((c) => c['id'] == asociada['id'])) cuentas.add(asociada);
+    if (!mounted) return;
+    setState(() {
+      _categorias = r['data'] ?? [];
+      _cuentas = cuentas;
+      _cuentaId = asociada?['id'] as int?;
+    });
     if (widget.ingreso != null) {
       final i = widget.ingreso!;
       _categoriaId = i.categoriaId;
       _desc.text = i.descripcion ?? '';
-      _monto.text = i.monto.toString();
+      // Sin «.0»: el campo solo admite dígitos y al editar «50000.0» quedaba en 500000.
+      _monto.text = i.monto == i.monto.roundToDouble() ? i.monto.toStringAsFixed(0) : i.monto.toString();
       _fecha.text = i.fecha;
       _esFijo = i.esFijo == 1;
     } else {
@@ -292,6 +305,37 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                 validator: (v) => v!.trim().isEmpty ? 'Requerido' : null,
               ),
             ),
+            if (_cuentas.isNotEmpty) ...[
+              const SizedBox(height: AppTheme.espacioLg),
+              GCampo(
+                etiqueta: '¿A qué cuenta entró?',
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _cuentaId,
+                  isExpanded: true,
+                  decoration: GEntrada.texto(),
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Sin asociar')),
+                    for (final c in _cuentas)
+                      DropdownMenuItem(
+                        value: c['id'] as int,
+                        child: Text('${c['nombre']}', overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _cuentaId = v),
+                ),
+              ),
+              const SizedBox(height: AppTheme.espacioXs + 2),
+              Text(
+                _cuentaId == null
+                    ? 'No cambia el saldo de ninguna cuenta.'
+                    : _esFijo
+                        ? 'Se suma una sola vez al saldo; los próximos meses no se suman solos.'
+                        : 'El monto se suma al saldo de la cuenta.',
+                style: AppTheme.cuerpoSecundario,
+              ),
+            ],
             const SizedBox(height: AppTheme.espacioLg),
             GCampo(
               etiqueta: 'Fecha',
@@ -302,12 +346,15 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
               ),
             ),
             const SizedBox(height: AppTheme.espacioSm),
-            SwitchListTile(
-              value: _esFijo,
-              onChanged: (v) => setState(() => _esFijo = v),
-              title: Text('Ingreso fijo mensual', style: AppTheme.cuerpo),
-              activeThumbColor: AppTheme.primary,
-              contentPadding: EdgeInsets.zero,
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: _esFijo,
+                onChanged: (v) => setState(() => _esFijo = v),
+                title: Text('Ingreso fijo mensual', style: AppTheme.cuerpo),
+                activeThumbColor: AppTheme.primary,
+                contentPadding: EdgeInsets.zero,
+              ),
             ),
             const SizedBox(height: AppTheme.espacioLg),
             GAcciones(
@@ -371,6 +418,8 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
           'monto':        monto,
           'es_fijo':      _esFijo ? 1 : 0,
           'fecha':        _fecha.text,
+          // Sin cuentas cargadas no se toca la asociación existente.
+          if (_cuentas.isNotEmpty) 'cuenta_id': _cuentaId,
         };
         if (widget.ingreso == null) {
           if (monto > 0) {

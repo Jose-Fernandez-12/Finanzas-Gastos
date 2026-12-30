@@ -10,7 +10,7 @@ import 'datos_version_provider.dart';
 
 const diasFlujo = 60;
 
-/// Un pago de nómina previsto: [monto] cada mes el día [dia].
+/// Un pago de nómina previsto: al menos [monto] cada mes el día [dia].
 class IngresoEsperado {
   final String nombre;
   final double monto;
@@ -24,6 +24,9 @@ class DatosFlujo {
   final List<EventoFlujo> eventos;
   final List<IngresoEsperado> nomina;
 
+  /// Último pago real que reemplazó a uno previsto (null si no hay).
+  final PagoRecibido? ultimaNomina;
+
   /// Monto de quincena que proponemos según los salarios ya registrados (0 si no hay).
   final double nominaSugerida;
 
@@ -34,6 +37,7 @@ class DatosFlujo {
     required this.hayCuentas,
     required this.eventos,
     required this.nomina,
+    this.ultimaNomina,
     required this.nominaSugerida,
     required this.gastoDiario,
   });
@@ -83,10 +87,19 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
       if (DateTime.tryParse('${i['fecha']}') case final f? when !soloDia(f).isAfter(hoy)) (fecha: f, monto: n(i['monto'])),
   ];
   final nomina = await IngresosEsperadosDao.lista();
-  for (final e in nomina) {
-    for (final f in fechasMensuales(e.dia, hoy, fin)) {
-      if (ingresoYaLlego(f, e.monto, recibidos)) continue;
-      eventos.add(EventoFlujo(fecha: f, nombre: e.nombre, monto: e.monto, tipo: TipoFlujo.ingreso));
+  PagoRecibido? ultimaNomina;
+  if (nomina.isNotEmpty) {
+    // guardarNomina pone el mismo monto en todos los días.
+    final minimo = nomina.first.monto;
+    final cruce = cruzarNomina(
+        dias: [for (final e in nomina) e.dia], minimo: minimo, recibidos: recibidos, hoy: hoy, hasta: fin);
+    ultimaNomina = cruce.ultimo;
+    for (final f in cruce.pendientes) {
+      eventos.add(EventoFlujo(
+          fecha: f,
+          nombre: f.isBefore(hoy) ? 'Nómina por llegar' : '${nomina.first.nombre} (mínimo)',
+          monto: minimo,
+          tipo: TipoFlujo.ingreso));
     }
   }
   for (final i in ingresos.where((i) => i['es_fijo'] == 1)) {
@@ -185,6 +198,7 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
     hayCuentas: cuentas.isNotEmpty,
     eventos: eventos,
     nomina: nomina,
+    ultimaNomina: ultimaNomina,
     nominaSugerida: sugerida,
     gastoDiario: variable / hoy.day,
   );

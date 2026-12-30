@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:intl/intl.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
+import 'dao/cuentas_dao.dart';
 import 'database_service.dart';
 import 'amortization_calculator.dart';
 import 'reglas_mes.dart';
@@ -86,30 +88,49 @@ class LocalRepository {
     return {'ok': true, 'data': rows};
   }
 
-  /// Devuelve el id del ingreso creado.
-  Future<int> createIngreso(Map<String, dynamic> data) async {
-    return await DatabaseService.instance.insert('ingresos', {
-      'categoria_id': data['categoria_id'],
-      'descripcion': data['descripcion'],
-      'monto': data['monto'],
-      'es_fijo': data['es_fijo'],
-      'fecha': data['fecha'],
-      'mes_referencia': data['mes_referencia'] ?? data['fecha']?.toString().substring(0, 7),
-      'notas': data['notas']
+  /// Devuelve el id del ingreso creado. Con `cuenta_id` en [data], el monto
+  /// también se suma al saldo de esa cuenta.
+  Future<int> createIngreso(Map<String, dynamic> data) {
+    return DatabaseService.instance.transaction((txn) async {
+      final id = await txn.insert('ingresos', {
+        'categoria_id': data['categoria_id'],
+        'descripcion': data['descripcion'],
+        'monto': data['monto'],
+        'es_fijo': data['es_fijo'],
+        'fecha': data['fecha'],
+        'mes_referencia': data['mes_referencia'] ?? data['fecha']?.toString().substring(0, 7),
+        'notas': data['notas']
+      });
+      await _sincronizarCuentaIngreso(txn, id, data);
+      return id;
     });
   }
 
-  Future<void> updateIngreso(int id, Map<String, dynamic> data) async {
-    await DatabaseService.instance.update('ingresos', {
-      'categoria_id': data['categoria_id'],
-      'descripcion': data['descripcion'],
-      'monto': data['monto'],
-      'es_fijo': data['es_fijo'],
-      'fecha': data['fecha'],
-      'mes_referencia': data['mes_referencia'] ?? data['fecha']?.toString().substring(0, 7),
-      'notas': data['notas'],
-      'actualizado_en': DateTime.now().toIso8601String()
-    }, where: 'id = ?', whereArgs: [id]);
+  /// Si [data] trae la clave `cuenta_id`, mueve el saldo a esa cuenta (null la
+  /// desasocia); sin la clave, la asociación no se toca.
+  Future<void> updateIngreso(int id, Map<String, dynamic> data) {
+    return DatabaseService.instance.transaction((txn) async {
+      await txn.update('ingresos', {
+        'categoria_id': data['categoria_id'],
+        'descripcion': data['descripcion'],
+        'monto': data['monto'],
+        'es_fijo': data['es_fijo'],
+        'fecha': data['fecha'],
+        'mes_referencia': data['mes_referencia'] ?? data['fecha']?.toString().substring(0, 7),
+        'notas': data['notas'],
+        'actualizado_en': DateTime.now().toIso8601String()
+      }, where: 'id = ?', whereArgs: [id]);
+      await _sincronizarCuentaIngreso(txn, id, data);
+    });
+  }
+
+  Future<void> _sincronizarCuentaIngreso(DatabaseExecutor txn, int id, Map<String, dynamic> data) async {
+    if (!data.containsKey('cuenta_id')) return;
+    await CuentasDao.sincronizarIngreso(txn, id,
+        cuentaId: data['cuenta_id'] as int?,
+        monto: (data['monto'] as num).toDouble(),
+        fecha: '${data['fecha'] ?? ''}',
+        descripcion: data['descripcion'] as String?);
   }
 
   Future<void> deleteIngreso(int id) async {
