@@ -30,8 +30,6 @@ dependencies:
   shared_preferences: ^2.2.3
 
   # Tipografías oficiales del diseño (Inter y JetBrains Mono)
-  google_fonts: ^6.2.1
-
   # Notificaciones locales
   flutter_local_notifications: ^17.2.1
   timezone: ^0.9.4
