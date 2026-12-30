@@ -82,11 +82,13 @@ class _TransactionRow extends ConsumerWidget {
 
     return GFila(
       leading: GIcono(
-        tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+        tx.esPagoTarjeta
+            ? Icons.credit_card_rounded
+            : tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
         tono: tx.isIngreso ? GTono.entrada : GTono.neutral,
       ),
       titulo: tx.nombre,
-      meta: '${tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
+      meta: '${tx.esPagoTarjeta ? 'Pago de tarjeta' : tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -96,7 +98,7 @@ class _TransactionRow extends ConsumerWidget {
             tamano: 15,
             peso: FontWeight.w700,
           ),
-          IconButton(
+          if (!tx.esPagoTarjeta) IconButton(
             tooltip: 'Eliminar ${tx.nombre}',
             visualDensity: VisualDensity.compact,
             onPressed: () => _eliminar(context, ref),
@@ -104,7 +106,7 @@ class _TransactionRow extends ConsumerWidget {
           ),
         ],
       ),
-      onTap: () => _editar(context, ref),
+      onTap: tx.esPagoTarjeta ? null : () => _editar(context, ref),
     );
   }
 
@@ -184,6 +186,7 @@ class _TxItem {
   final double monto;
   final String fecha;
   final bool isIngreso;
+  final bool esPagoTarjeta;
   final String? color;
   final Ingreso? ingreso;
   final GastoFijo? gasto;
@@ -195,6 +198,7 @@ class _TxItem {
     required this.monto,
     required this.fecha,
     required this.isIngreso,
+    this.esPagoTarjeta = false,
     this.color,
     this.ingreso,
     this.gasto,

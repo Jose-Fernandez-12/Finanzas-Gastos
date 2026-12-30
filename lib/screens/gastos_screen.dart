@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
+import '../core/database_service.dart';
 import '../core/local_repository.dart';
 import '../providers/gastos_provider.dart';
 
@@ -464,10 +465,69 @@ class _FormGastoState extends ConsumerState<FormGasto> {
               onPrincipal: _save,
               cargando: _saving,
             ),
+            if (widget.gastoExistente?.esFijo == 0) ...[
+              const SizedBox(height: AppTheme.espacioSm),
+              TextButton(
+                onPressed: _saving ? null : _convertirEnPagoTarjeta,
+                child: const Text('Era el pago de una tarjeta'),
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  /// Un pago de tarjeta guardado como gasto cuenta doble: se cambia por el pago.
+  Future<void> _convertirEnPagoTarjeta() async {
+    final gasto = widget.gastoExistente!;
+    final tarjetas = await DatabaseService.instance
+        .query('SELECT id, banco, nombre_tarjeta FROM tarjetas_credito WHERE activa = 1 ORDER BY banco');
+    if (!mounted) return;
+    final tarjetaId = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => GHoja(
+        titulo: '¿Qué tarjeta pagaste?',
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tarjetas.isEmpty
+                    ? 'No tienes tarjetas de crédito registradas.'
+                    : 'Se quitará el gasto de ${formatCOP(gasto.monto)} y se marcarán pagadas las cuotas. El saldo de tu cuenta no cambia.',
+                style: AppTheme.cuerpoSecundario,
+              ),
+              for (final t in tarjetas)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.credit_card_rounded),
+                  title: Text('${t['nombre_tarjeta']}', style: AppTheme.cuerpo),
+                  onTap: () => Navigator.pop(ctx, t['id'] as int),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (tarjetaId == null || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final res = await LocalRepository.instance
+          .registrarPagoTarjeta(tarjetaId: tarjetaId, monto: gasto.monto, reemplazaGastoId: gasto.id);
+      if (!mounted) return;
+      if (res['ok'] != true) throw '${res['error']}';
+      Navigator.pop(context);
+      widget.onSave(gasto.monto);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppTheme.colorGastos));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _save() async {

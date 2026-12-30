@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../core/transaction_classifier.dart';
 import '../../core/local_repository.dart';
+import '../../core/pago_tarjeta.dart';
 import '../../core/dao/cuentas_dao.dart';
 import '../../core/notification_listener_channel.dart';
 import '../../models/tarjeta_credito.dart';
+import '../../providers/datos_version_provider.dart';
 
 /// Bottom Sheet que aparece cuando se detecta una compra desde una notificacion.
 /// Muestra los datos detectados y permite al usuario confirmar, editar o descartar.
-class GastoDetectadoDialog extends StatefulWidget {
+class GastoDetectadoDialog extends ConsumerStatefulWidget {
   final Map<String, dynamic> rawData;
   final int pendingIndex;
   final ClassifiedTransaction classification;
@@ -24,13 +27,14 @@ class GastoDetectadoDialog extends StatefulWidget {
   });
 
   @override
-  State<GastoDetectadoDialog> createState() => _GastoDetectadoDialogState();
+  ConsumerState<GastoDetectadoDialog> createState() => _GastoDetectadoDialogState();
 }
 
-class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
+class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
   late final TextEditingController _descCtrl;
   late final TextEditingController _montoCtrl;
-  late String _tipoSeleccionado; // 'credito' | 'simple'
+  late String _tipoSeleccionado; // 'credito' | 'simple' | 'ingreso' | 'pago_tarjeta'
+  double _montoDetectado = 0; // con centavos; el campo los redondea
   bool _saving = false;
   List<Map<String, dynamic>> _tarjetas = [];
   TarjetaCredito? _tarjetaSeleccionada;
@@ -59,8 +63,14 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
         monto = double.tryParse(raw) ?? 0.0;
       }
     }
+    final esPagoTarjeta = widget.classification.route == TransactionRoute.cardPayment;
+    // Avisos guardados antes de corregir el lector: «$1.000,50. En» quedó en 100.050.
+    if (esPagoTarjeta) monto = PagoTarjeta.leerMonto(texto) ?? monto;
+    _montoDetectado = monto;
     final esIngresoPorTexto = RegExp(r'recibiste|te\s+envi[oó]\b|te\s+enviaron|llegó dinero|abono|consignaci', caseSensitive: false).hasMatch(texto);
-    _tipoSeleccionado = widget.classification.route == TransactionRoute.creditCard
+    _tipoSeleccionado = esPagoTarjeta
+        ? 'pago_tarjeta'
+        : widget.classification.route == TransactionRoute.creditCard
         ? 'credito'
         : (widget.classification.route == TransactionRoute.income || esIngresoPorTexto)
             ? 'ingreso'
@@ -70,9 +80,12 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
     _montoCtrl = TextEditingController(text: monto.toStringAsFixed(0));
     _tarjetaSeleccionada = widget.classification.tarjetaMatch;
 
-    if (_tipoSeleccionado == 'credito') _loadTarjetas();
+    if (_usaTarjeta) _loadTarjetas();
     _loadCuentas();
   }
+
+  bool get _esPagoTarjeta => _tipoSeleccionado == 'pago_tarjeta';
+  bool get _usaTarjeta => _tipoSeleccionado == 'credito' || _esPagoTarjeta;
 
   Future<void> _loadCuentas() async {
     try {
@@ -90,7 +103,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
   /// Si hace poco salió (o entró) la misma plata en otra de mis cuentas, es probable
   /// que sea una transferencia entre mis cuentas, no un gasto ni un ingreso real.
   Future<void> _buscarPar() async {
-    if (_tipoSeleccionado == 'credito') return;
+    if (_usaTarjeta) return;
     final monto = double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0;
     if (monto <= 0) return;
     final par = await CuentasDao.buscarParTransferencia(
@@ -123,7 +136,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
         // Seleccionar la tarjeta detectada si la hay
         if (_tarjetaSeleccionada != null) {
                   // ya esta seleccionada desde classification
-        } else if (_tarjetas.isNotEmpty) {
+        } else if (_tarjetas.isNotEmpty && !_esPagoTarjeta) {
           _tarjetaSeleccionada = TarjetaCredito.fromMap(_tarjetas.first);
         }
       });
@@ -139,6 +152,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       );
       return;
     }
+
+    if (_esPagoTarjeta) return _savePagoTarjeta(monto);
 
     setState(() => _saving = true);
     try {
@@ -213,6 +228,8 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
       }
 
       if (mounted) {
+        // Sin esto las pantallas abiertas seguían mostrando los datos de antes.
+        ref.refrescarDatos();
         Navigator.of(context, rootNavigator: true).pop();
         widget.onDone();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -228,6 +245,40 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
         );
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _savePagoTarjeta(double escrito) async {
+    void avisar(String texto, Color color) =>
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto), backgroundColor: color));
+    final tarjeta = _tarjetaSeleccionada;
+    if (tarjeta == null) return avisar('Elige la tarjeta que pagaste', AppTheme.colorGastos);
+    // Si no se editó el campo, vale el monto exacto del aviso.
+    final monto = (escrito - _montoDetectado).abs() < 1 ? _montoDetectado : escrito;
+    setState(() => _saving = true);
+    try {
+      // El mismo pago avisado por otra vía pudo quedar guardado como gasto.
+      final previo = await CuentasDao.buscarDuplicadoAuto(esIngreso: false, monto: monto);
+      final res = await LocalRepository.instance.registrarPagoTarjeta(
+        tarjetaId: tarjeta.id,
+        monto: monto,
+        cuentaId: _cuentaId,
+        reemplazaGastoId: previo?['id'] as int?,
+      );
+      if (!mounted) return;
+      if (res['ok'] != true) return avisar('${res['error']}', AppTheme.colorGastos);
+      if (widget.pendingIndex >= 0) {
+        await NotificationListenerChannel.instance.dismissPendingTransaction(widget.pendingIndex);
+      }
+      if (!mounted) return;
+      ref.refrescarDatos();
+      avisar('Pago de ${tarjeta.nombreTarjeta} registrado', AppTheme.colorAlDia);
+      Navigator.of(context, rootNavigator: true).pop();
+      widget.onDone();
+    } catch (e) {
+      if (mounted) avisar('Error: $e', AppTheme.colorGastos);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -280,7 +331,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_tipoSeleccionado == 'ingreso' ? 'Ingreso detectado 💰' : 'Compra detectada', style: TextStyle(
+                    Text(_esPagoTarjeta ? 'Pago de tarjeta detectado' : _tipoSeleccionado == 'ingreso' ? 'Ingreso detectado 💰' : 'Compra detectada', style: TextStyle(
                       color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 16)),
                     Text('Desde $appLabel · ${tsLabel.length > 10 ? tsLabel.substring(0, 16) : tsLabel}',
                         style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
@@ -295,7 +346,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           ),
           const SizedBox(height: 4),
           // Badge tipo
-          if (tipoTarjeta.isNotEmpty)
+          if (tipoTarjeta.isNotEmpty && !_esPagoTarjeta)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
@@ -337,6 +388,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           const SizedBox(height: 20),
 
           // Campo descripcion
+          if (!_esPagoTarjeta) ...[
           TextFormField(
             controller: _descCtrl,
             style: TextStyle(color: AppTheme.textPrimary),
@@ -346,6 +398,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
             ),
           ),
           const SizedBox(height: 12),
+          ],
 
           // Campo monto
           TextFormField(
@@ -383,11 +436,24 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                       onTap: () { setState(() => _tipoSeleccionado = 'simple'); _buscarPar(); },
                     ),
                     _TipoChip(
-                      label: 'Tarjeta de credito',
+                      label: 'Compra con tarjeta',
                       icon: Icons.credit_card_rounded,
                       selected: _tipoSeleccionado == 'credito',
                       onTap: () {
                         setState(() => _tipoSeleccionado = 'credito');
+                        if (_tarjetas.isEmpty) _loadTarjetas();
+                      },
+                    ),
+                    _TipoChip(
+                      label: 'Pago de tarjeta',
+                      icon: Icons.price_check_rounded,
+                      selected: _esPagoTarjeta,
+                      onTap: () {
+                        setState(() {
+                          _tipoSeleccionado = 'pago_tarjeta';
+                          _parTransfer = null;
+                          _duplicado = null;
+                        });
                         if (_tarjetas.isEmpty) _loadTarjetas();
                       },
                     ),
@@ -427,7 +493,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
           ],
 
           // Selector de tarjeta (si aplica)
-          if (_tipoSeleccionado == 'credito' && _tarjetas.isNotEmpty) ...[
+          if (_usaTarjeta && _tarjetas.isNotEmpty) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               initialValue: _tarjetaSeleccionada?.id,
@@ -445,6 +511,11 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                 }
               },
             ),
+            if (_esPagoTarjeta) ...[
+              const SizedBox(height: 8),
+              Text('Descuenta el dinero de la cuenta y marca las cuotas pagadas. No cuenta como gasto nuevo.',
+                  style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+            ],
           ],
 
           if (_duplicado != null) ...[
@@ -505,7 +576,7 @@ class _GastoDetectadoDialogState extends State<GastoDetectadoDialog> {
                           child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                       : FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(_repetidoAceptado ? 'Guardar igualmente' : _tipoSeleccionado == 'ingreso' ? 'Guardar ingreso' : 'Guardar gasto', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          child: Text(_esPagoTarjeta ? 'Registrar pago' : _repetidoAceptado ? 'Guardar igualmente' : _tipoSeleccionado == 'ingreso' ? 'Guardar ingreso' : 'Guardar gasto', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         ),
                 ),
               ),
