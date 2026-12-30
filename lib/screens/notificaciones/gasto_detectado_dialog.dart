@@ -42,6 +42,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
   int? _cuentaId;
   Map<String, dynamic>? _parTransfer; // posible otra mitad de una transferencia propia
   bool _esTransfer = false;
+  int? _origenPropio; // cuenta mía de la que salió este ingreso; null = vino de otra persona
   bool _repetidoAceptado = false;
   Map<String, dynamic>? _duplicado; // mismo monto ya registrado hace poco (otra vía de aviso)
 
@@ -85,6 +86,9 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
   }
 
   bool get _esPagoTarjeta => _tipoSeleccionado == 'pago_tarjeta';
+  /// Sin la salida detectada en otra cuenta, solo el usuario sabe si el dinero era suyo.
+  bool get _preguntaOrigen => _tipoSeleccionado == 'ingreso' && _parTransfer == null && _cuentas.length > 1;
+  bool get _desdeCuentaPropia => _preguntaOrigen && _origenPropio != null && _cuentaId != null;
   bool get _usaTarjeta => _tipoSeleccionado == 'credito' || _esPagoTarjeta;
 
   Future<void> _loadCuentas() async {
@@ -114,11 +118,17 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
       _esTransfer = par != null;
     });
     if (par == null) {
-      final dup = await CuentasDao.buscarDuplicadoAuto(esIngreso: _tipoSeleccionado == 'ingreso', monto: monto);
+      final dup = await _buscarRepetido(monto);
       if (mounted) setState(() => _duplicado = dup);
     } else if (_duplicado != null) {
       setState(() => _duplicado = null);
     }
+  }
+
+  Future<Map<String, dynamic>?> _buscarRepetido(double monto) async {
+    final esIngreso = _tipoSeleccionado == 'ingreso';
+    return await CuentasDao.buscarDuplicadoAuto(esIngreso: esIngreso, monto: monto) ??
+        await CuentasDao.buscarTransferenciaHecha(cuentaId: _cuentaId, entrada: esIngreso, monto: monto);
   }
 
   @override
@@ -160,7 +170,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
       // Un posible repetido exige un segundo toque: antes el aviso se podía pasar
       // por alto y la misma compra quedaba guardada dos veces.
       if (!_repetidoAceptado && !(_esTransfer && _parTransfer != null)) {
-        final dup = await CuentasDao.buscarDuplicadoAuto(esIngreso: _tipoSeleccionado == 'ingreso', monto: monto);
+        final dup = await _buscarRepetido(monto);
         if (!mounted) return;
         if (dup != null) {
           setState(() {
@@ -176,6 +186,8 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         await CuentasDao.convertirEnTransferencia(
           previo: _parTransfer!, cuentaNuevaId: _cuentaId!, nuevoEsIngreso: esEntrada, monto: monto,
           descripcion: 'Transferencia ${esEntrada ? 'desde' : 'hacia'} ${_parTransfer!['cuenta_nombre']}');
+      } else if (_desdeCuentaPropia) {
+        await CuentasDao.transferir(_origenPropio!, _cuentaId!, monto, nota: 'Transferencia entre mis cuentas');
       } else if (_tipoSeleccionado == 'ingreso') {
         final now = DateTime.now();
         final mesActualStr = mesActual();
@@ -234,7 +246,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         widget.onDone();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_esTransfer && _parTransfer != null ? 'Transferencia entre tus cuentas registrada' : (_tipoSeleccionado == 'ingreso' ? 'Ingreso registrado correctamente' : 'Gasto registrado correctamente')),
+            content: Text((_esTransfer && _parTransfer != null) || _desdeCuentaPropia ? 'Transferencia entre tus cuentas registrada' : (_tipoSeleccionado == 'ingreso' ? 'Ingreso registrado correctamente' : 'Gasto registrado correctamente')),
             backgroundColor: AppTheme.colorAlDia,
           ),
         );
@@ -311,7 +323,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
-      child: Column(
+      child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -478,8 +490,36 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
               decoration: InputDecoration(labelText: _tipoSeleccionado == 'ingreso' ? 'Entró a la cuenta' : 'Se pagó desde la cuenta'),
               style: TextStyle(color: AppTheme.textPrimary),
               items: _cuentas.map((c) => DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['nombre']}'))).toList(),
-              onChanged: (id) { setState(() => _cuentaId = id); _buscarPar(); },
+              onChanged: (id) {
+                setState(() {
+                  _cuentaId = id;
+                  if (_origenPropio == id) _origenPropio = null;
+                });
+                _buscarPar();
+              },
             ),
+            if (_preguntaOrigen) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int?>(
+                key: ValueKey('origen-$_cuentaId'),
+                initialValue: _origenPropio,
+                isExpanded: true,
+                dropdownColor: AppTheme.bgCard,
+                decoration: InputDecoration(
+                  labelText: '¿De dónde vino?',
+                  helperText: _desdeCuentaPropia ? 'Mueve saldo entre tus cuentas; no cuenta como ingreso.' : null,
+                  helperMaxLines: 2,
+                ),
+                style: TextStyle(color: AppTheme.textPrimary),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('De otra persona o empresa')),
+                  for (final c in _cuentas)
+                    if (c['id'] != _cuentaId)
+                      DropdownMenuItem<int?>(value: c['id'] as int, child: Text('De mi cuenta ${c['nombre']}')),
+                ],
+                onChanged: (id) => setState(() => _origenPropio = id),
+              ),
+            ],
             if (_parTransfer != null)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -532,13 +572,13 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                 const SizedBox(height: 4),
                 Text('Hace poco guardaste «${_duplicado!['nombre']}» por ${formatCOP((_duplicado!['monto'] as num).toDouble())} '
                     '(${(_duplicado!['notas'] as String? ?? '').replaceFirst('Auto-detectado · ', '')}). '
-                    'Puede ser la misma compra avisada por otra vía.',
+                    'Puede ser el mismo movimiento avisado por otra vía.',
                     style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: _saving ? null : _discard,
-                    child: const Text('Es la misma, descartar'),
+                    child: const Text('Es el mismo, descartar'),
                   ),
                 ),
               ]),
@@ -576,14 +616,14 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                           child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary))
                       : FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(_esPagoTarjeta ? 'Registrar pago' : _repetidoAceptado ? 'Guardar igualmente' : _tipoSeleccionado == 'ingreso' ? 'Guardar ingreso' : 'Guardar gasto', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          child: Text(_esPagoTarjeta ? 'Registrar pago' : _repetidoAceptado ? 'Guardar igualmente' : _desdeCuentaPropia ? 'Guardar transferencia' : _tipoSeleccionado == 'ingreso' ? 'Guardar ingreso' : 'Guardar gasto', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                         ),
                 ),
               ),
             ],
           ),
         ],
-      ),
+      )),
     ));
   }
 }

@@ -154,6 +154,23 @@ class CuentasDao {
     return r.isEmpty ? null : r.first;
   }
 
+  /// Transferencia propia ya guardada en esta cuenta por el mismo monto: el aviso
+  /// que llega después (el de la otra app) no es un gasto ni un ingreso nuevo.
+  static Future<Map<String, dynamic>?> buscarTransferenciaHecha({
+    required int? cuentaId,
+    required bool entrada,
+    required double monto,
+    int ventanaHoras = 3,
+  }) async {
+    final desde = DateTime.now().subtract(Duration(hours: ventanaHoras)).toIso8601String();
+    final r = await _db.query('''
+      SELECT m.id, m.descripcion AS nombre, m.monto, c.nombre AS notas
+      FROM movimientos_cuenta m JOIN cuentas c ON c.id = m.cuenta_id
+      WHERE m.cuenta_id = ? AND m.tipo = ? AND ABS(m.monto - ?) < 1 AND m.fecha >= ?
+      ORDER BY m.id DESC LIMIT 1''', [cuentaId, entrada ? transferIn : transferOut, monto, desde]);
+    return r.isEmpty ? null : r.first;
+  }
+
   /// Busca un movimiento reciente, de otra cuenta y sin emparejar, que podría ser
   /// la otra mitad de una transferencia entre cuentas propias.
   /// [nuevoEsIngreso]: el movimiento nuevo es una entrada, se busca una salida (GASTO) previa.
