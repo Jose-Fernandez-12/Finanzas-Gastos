@@ -3,10 +3,13 @@ import '../core/resumen_mensual.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
 import '../widgets/diseno_g.dart';
+import 'cuentas_screen.dart';
 import 'gastos_screen.dart';
 
-/// Gastos del mes · sistema G: total del mes y una lista por grupo (gastos
-/// fijos, cuotas de tarjeta y suscripciones).
+typedef _Detalle = ({Map<String, List<Map<String, dynamic>>> grupos, Map<String, List<Map<String, dynamic>>> aparte});
+
+/// Salidas del mes · sistema G: lo que salió de las cuentas, por grupo. El total
+/// es el mismo de Inicio; lo que aún no ha salido va aparte y no suma.
 class GastosMesScreen extends StatefulWidget {
   const GastosMesScreen({super.key});
   @override
@@ -14,7 +17,7 @@ class GastosMesScreen extends StatefulWidget {
 }
 
 class _GastosMesScreenState extends State<GastosMesScreen> {
-  late Future<Map<String, List<Map<String, dynamic>>>> _future;
+  late Future<_Detalle> _future;
 
   @override
   void initState() {
@@ -22,29 +25,64 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
     _future = _load();
   }
 
-  Future<Map<String, List<Map<String, dynamic>>>> _load() =>
-      ResumenMensual.instance.detalleGastos(mesActual());
+  Future<_Detalle> _load() => ResumenMensual.instance.detalleSalidas(mesActual());
+
+  Future<void> _aclarar() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const CuentasScreen()));
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
 
   double _sum(List<Map<String, dynamic>> l) =>
       l.fold(0.0, (a, e) => a + ((e['monto'] as num?)?.toDouble() ?? 0));
+
+  List<Widget> _grupo(MapEntry<String, List<Map<String, dynamic>>> e) => [
+                Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: Row(children: [
+                    Expanded(child: GSeccion(titulo: e.key)),
+                    Text(formatCOP(_sum(e.value)), style: AppTheme.monoStyle(color: AppTheme.textMuted, fontSize: 14)),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                if (e.value.isEmpty)
+                  GTarjeta(
+                    child: Text('Sin movimientos este mes', style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
+                  )
+                else
+                  GLista(filas: [
+                    for (final r in e.value)
+                      GFila(
+                        leading: GIcono(Icons.arrow_outward_rounded, tono: GTono.salida),
+                        titulo: '${r['nombre']}',
+                        meta: '${r['detalle']}',
+                        trailing: GCifra('${(r['monto'] as num) < 0 ? '+' : '−'}${formatCOP((r['monto'] as num).toDouble().abs())}',
+                            tamano: 15, peso: FontWeight.w700),
+                        onTap: r['por_aclarar'] == true ? _aclarar : null,
+                      ),
+                  ]),
+      ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
+      body: FutureBuilder<_Detalle>(
         future: _future,
         builder: (context, snap) {
           if (!snap.hasData) {
             return Center(child: CircularProgressIndicator(color: AppTheme.primary));
           }
-          final data = snap.data!;
+          final data = snap.data!.grupos;
+          final aparte = snap.data!.aparte;
           final total = data.values.fold(0.0, (a, l) => a + _sum(l));
           return ListView(
             padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
             children: [
               GCabeceraSecundaria(
-                titulo: 'Gastos del mes',
+                titulo: 'Salidas del mes',
                 tooltipVolver: 'Volver',
                 onVolver: () => Navigator.maybePop(context),
                 accion: GIconoBoton(
@@ -65,7 +103,7 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const GEtiqueta('Total del mes'),
+                    const GEtiqueta('Salió de tus cuentas'),
                     const SizedBox(height: 6),
                     FittedBox(
                       fit: BoxFit.scaleDown,
@@ -83,29 +121,11 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
                   ],
                 ),
               ),
-              for (final e in data.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 20),
-                  child: Row(children: [
-                    Expanded(child: GSeccion(titulo: e.key)),
-                    Text(formatCOP(_sum(e.value)), style: AppTheme.monoStyle(color: AppTheme.textMuted, fontSize: 14)),
-                  ]),
-                ),
-                const SizedBox(height: 8),
-                if (e.value.isEmpty)
-                  GTarjeta(
-                    child: Text('Sin movimientos este mes', style: TextStyle(fontSize: 14, color: AppTheme.textMuted)),
-                  )
-                else
-                  GLista(filas: [
-                    for (final r in e.value)
-                      GFila(
-                        leading: GIcono(Icons.arrow_outward_rounded, tono: GTono.salida),
-                        titulo: '${r['nombre']}',
-                        meta: '${r['detalle']}',
-                        trailing: GCifra('−${formatCOP((r['monto'] as num).toDouble())}', tamano: 15, peso: FontWeight.w700),
-                      ),
-                  ]),
+              for (final e in data.entries) ..._grupo(e),
+              if (aparte.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                Text('Todavía no ha salido de tus cuentas y no suma arriba:', style: AppTheme.cuerpoSecundario),
+                for (final e in aparte.entries) ..._grupo(e),
               ],
             ],
           );

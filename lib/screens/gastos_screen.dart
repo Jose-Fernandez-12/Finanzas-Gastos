@@ -15,6 +15,8 @@ import '../providers/gastos_provider.dart';
 
 import '../providers/presupuesto_provider.dart';
 import '../models/gasto_fijo.dart';
+import '../core/dao/cuentas_dao.dart';
+import 'cuentas/elegir_cuenta.dart';
 
 /// Gastos · sistema G (tablero Open Design): total del mes con reparto
 /// fijos/variables, pendientes por pagar e historial.
@@ -56,6 +58,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
               final total = gastosList.fold<double>(0, (s, g) => s + g.monto);
               final fijos = gastosList.where((g) => g.esFijo == 1).fold<double>(0, (s, g) => s + g.monto);
               final variables = total - fijos;
+              final conTarjeta = gastosList.where((g) => g.conTarjeta).fold<double>(0, (s, g) => s + g.monto);
               final pendientes = gastosList.where((g) => g.esFijo == 1 && !_pagadoEsteMes(g)).toList();
               final ordenados = [...gastosList]..sort((a, b) => b.mesReferencia.compareTo(a.mesReferencia));
 
@@ -104,6 +107,11 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                               _Clave(color: AppTheme.segGastos, texto: 'Variables ${formatCOP(variables)}'),
                             ],
                           ),
+                          if (conTarjeta > 0) ...[
+                            const SizedBox(height: 8),
+                            Text('Incluye ${formatCOP(conTarjeta)} comprados con tarjeta, que salen de tu cuenta al pagarla.',
+                                style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
+                          ],
                         ],
                       ],
                     ),
@@ -141,8 +149,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                               foregroundColor: AppTheme.posColor,
                             ),
                             onPressed: () async {
-                              await LocalRepository.instance.pagarGastoFijo(g.id);
-                              if (context.mounted) ref.refrescarDatos();
+                              if (await pagarGastoEligiendoCuenta(context, g) && context.mounted) ref.refrescarDatos();
                             },
                             child: const Text('Marcar pagado', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                           ),
@@ -264,8 +271,7 @@ class _FilaGasto extends ConsumerWidget {
             onSelected: (val) async {
               if (val == 'pay') {
                 try {
-                  await LocalRepository.instance.pagarGastoFijo(gasto.id);
-                  if (context.mounted) ref.refrescarDatos();
+                  if (await pagarGastoEligiendoCuenta(context, gasto) && context.mounted) ref.refrescarDatos();
                 } catch (e) {
                   if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al pagar: $e')));
                 }
@@ -308,6 +314,8 @@ class _FormGastoState extends ConsumerState<FormGasto> {
   bool  _esFijo = true;
   int?  _extraordinario; // null = automático
   bool  _saving = false;
+  List<Map<String, dynamic>> _cuentas = [];
+  int?  _cuentaId; // 0: ninguna; null: sin elegir todavía
 
   @override
   void initState() {
@@ -330,8 +338,32 @@ class _FormGastoState extends ConsumerState<FormGasto> {
         }
       });
     });
+    if (_preguntaCuenta) _cargarCuentas();
     SobresRepository.obtenerSobresDelMes(mesActual()).then((list) {
       if (mounted) setState(() => _sobres = list);
+    });
+  }
+
+  /// Una compra con tarjeta sale de la cuenta al pagar la tarjeta, y un gasto
+  /// fijo sin pagar pregunta la cuenta al marcarlo pagado.
+  bool get _preguntaCuenta {
+    final g = widget.gastoExistente;
+    return g == null || (!g.conTarjeta && (g.esFijo == 0 || _pagadoEsteMes(g)));
+  }
+
+  Future<void> _cargarCuentas() async {
+    final cuentas = [...await CuentasDao.cuentasConSaldo()];
+    final g = widget.gastoExistente;
+    Map<String, dynamic>? asociada;
+    if (g != null && g.fechaUltimoPago != null) {
+      asociada = await CuentasDao.cuentaDeGasto(g.id, g.fechaUltimoPago!.substring(0, 7));
+      // Una cuenta archivada sigue siendo la del gasto: debe poder verse aquí.
+      if (asociada != null && !cuentas.any((c) => c['id'] == asociada!['id'])) cuentas.add(asociada);
+    }
+    if (!mounted) return;
+    setState(() {
+      _cuentas = cuentas;
+      _cuentaId = asociada?['id'] as int? ?? (g == null ? null : 0);
     });
   }
 
@@ -426,6 +458,28 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                 ),
               ),
             ]),
+            if (_cuentas.isNotEmpty) ...[
+              const SizedBox(height: AppTheme.espacioLg),
+              GCampo(
+                etiqueta: '¿De qué cuenta salió?',
+                obligatorio: true,
+                child: DropdownButtonFormField<int>(
+                  key: ValueKey('cuenta-${_cuentas.length}'),
+                  initialValue: _cuentaId,
+                  isExpanded: true,
+                  decoration: GEntrada.texto(hint: 'Elige una cuenta'),
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    for (final c in _cuentas)
+                      DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['nombre']}')),
+                    const DropdownMenuItem<int>(value: 0, child: Text('Ninguna, no cambiar saldos')),
+                  ],
+                  validator: (v) => v == null ? 'Elige una cuenta o «Ninguna»' : null,
+                  onChanged: (v) => setState(() => _cuentaId = v),
+                ),
+              ),
+            ],
             const SizedBox(height: AppTheme.espacioLg),
             SwitchListTile(
               value: _esFijo,
@@ -543,6 +597,8 @@ class _FormGastoState extends ConsumerState<FormGasto> {
         'es_fijo':      _esFijo ? 1 : 0,
         'extraordinario': _esFijo ? null : _extraordinario,
         if (widget.gastoExistente == null) 'mes_referencia': mesActual(),
+        // Sin cuentas cargadas no se toca la asociación existente.
+        if (_cuentas.isNotEmpty) 'cuenta_id': _cuentaId == 0 ? null : _cuentaId,
       };
 
       if (widget.gastoExistente != null) {

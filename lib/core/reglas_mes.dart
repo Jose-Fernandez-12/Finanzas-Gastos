@@ -16,6 +16,9 @@ class ReglasMes {
   static String gastosFijosOMes([String a = '']) =>
       "(${a}mes_referencia = ? OR (${a}es_fijo = 1 AND COALESCE(${a}mes_referencia, '') <= ?))";
 
+  /// Compra con tarjeta detectada por un aviso: el dinero sale al pagar la tarjeta.
+  static String conTarjeta([String a = '']) => "(COALESCE(${a}notas, '') LIKE 'Auto-detectado · TC %')";
+
   /// Ingresos del mes; si falta `mes_referencia` se toma de la fecha.
   static String ingresos([String a = '']) {
     final mes = "COALESCE(NULLIF(${a}mes_referencia, ''), substr(${a}fecha, 1, 7))";
