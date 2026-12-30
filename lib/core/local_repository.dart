@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart' show DatabaseExecutor, Transaction;
 import 'dao/cuentas_dao.dart';
 import 'database_service.dart';
 import 'amortization_calculator.dart';
+import 'reglas_extracto.dart';
 import 'reglas_mes.dart';
 import 'resumen_mensual.dart';
 import 'transaction_classifier.dart';
@@ -161,51 +162,107 @@ class LocalRepository {
   }
 
   /// Devuelve el id del gasto creado.
-  Future<int> createGastoFijo(Map<String, dynamic> data) async {
+  /// Devuelve el id. Con `cuenta_id` en [data], el monto sale de esa cuenta.
+  Future<int> createGastoFijo(Map<String, dynamic> data) {
     final now = DateTime.now();
-    return await DatabaseService.instance.insert('gastos_fijos', {
-      'categoria_id': data['categoria_id'],
-      'nombre': data['nombre'],
-      'monto': data['monto'],
-      'dia_pago': (data['dia_pago'] != null && data['dia_pago'] >= 1 && data['dia_pago'] <= 31) ? data['dia_pago'] : DateTime.now().day,
-      'es_fijo': data['es_fijo'] ?? 1,
-      'mes_referencia': data['mes_referencia'] ?? "${now.year}-${now.month.toString().padLeft(2, '0')}",
-      'notas': data['notas'],
-      // Sobre elegido a mano. Null = automático (el de su categoría), 0 = ninguno.
-      // Antes se descartaba aquí y ningún gasto llegaba a descontar de su sobre.
-      'sobre_id': data['sobre_id'],
-      'extraordinario': data['extraordinario'],
-      // Al registrar un gasto el usuario ya lo pagó, se marca como pagado hoy
-      'fecha_ultimo_pago': now.toIso8601String().split('T')[0],
+    final hoy = now.toIso8601String().split('T')[0];
+    return DatabaseService.instance.transaction((txn) async {
+      final id = await txn.insert('gastos_fijos', {
+        'categoria_id': data['categoria_id'],
+        'nombre': data['nombre'],
+        'monto': data['monto'],
+        'dia_pago': (data['dia_pago'] != null && data['dia_pago'] >= 1 && data['dia_pago'] <= 31) ? data['dia_pago'] : now.day,
+        'es_fijo': data['es_fijo'] ?? 1,
+        'mes_referencia': data['mes_referencia'] ?? hoy.substring(0, 7),
+        'notas': data['notas'],
+        // Sobre elegido a mano. Null = automático (el de su categoría), 0 = ninguno.
+        // Antes se descartaba aquí y ningún gasto llegaba a descontar de su sobre.
+        'sobre_id': data['sobre_id'],
+        'extraordinario': data['extraordinario'],
+        // Al registrar un gasto el usuario ya lo pagó, se marca como pagado hoy
+        'fecha_ultimo_pago': hoy,
+      });
+      if (data['cuenta_id'] != null) {
+        await CuentasDao.sincronizarGasto(txn, id,
+            cuentaId: data['cuenta_id'] as int,
+            monto: (data['monto'] as num).toDouble(),
+            fecha: hoy,
+            descripcion: data['nombre'] as String?);
+      }
+      return id;
     });
   }
 
-  Future<void> updateGastoFijo(int id, Map<String, dynamic> data) async {
-    await DatabaseService.instance.update('gastos_fijos', {
-      'categoria_id': data['categoria_id'],
-      'nombre': data['nombre'],
-      'monto': data['monto'],
-      'dia_pago': (data['dia_pago'] != null && data['dia_pago'] >= 1 && data['dia_pago'] <= 31) ? data['dia_pago'] : DateTime.now().day,
-      'es_fijo': data['es_fijo'] ?? 1,
-      // Lo que el formulario no manda se conserva: antes editar un gasto le
-      // borraba las notas y lo movía al mes actual.
-      for (final campo in ['mes_referencia', 'notas', 'sobre_id', 'extraordinario'])
-        if (data.containsKey(campo)) campo: data[campo],
-      'actualizado_en': DateTime.now().toIso8601String()
-    }, where: 'id = ?', whereArgs: [id]);
+  /// Sin la clave `cuenta_id` la cuenta no cambia, pero su movimiento toma el
+  /// monto y el nombre nuevos: antes el saldo se quedaba con los viejos.
+  Future<void> updateGastoFijo(int id, Map<String, dynamic> data) {
+    return DatabaseService.instance.transaction((txn) async {
+      final previo = (await txn.query('gastos_fijos', where: 'id = ?', whereArgs: [id])).firstOrNull;
+      if (previo == null) return;
+      final esFijo = (data['es_fijo'] ?? 1) == 1;
+      await txn.update('gastos_fijos', {
+        'categoria_id': data['categoria_id'],
+        'nombre': data['nombre'],
+        'monto': data['monto'],
+        'dia_pago': (data['dia_pago'] != null && data['dia_pago'] >= 1 && data['dia_pago'] <= 31) ? data['dia_pago'] : DateTime.now().day,
+        'es_fijo': data['es_fijo'] ?? 1,
+        // Lo que el formulario no manda se conserva: antes editar un gasto le
+        // borraba las notas y lo movía al mes actual.
+        for (final campo in ['mes_referencia', 'notas', 'sobre_id', 'extraordinario'])
+          if (data.containsKey(campo)) campo: data[campo],
+        'actualizado_en': DateTime.now().toIso8601String()
+      }, where: 'id = ?', whereArgs: [id]);
+
+      final pagado = previo['fecha_ultimo_pago'] as String?;
+      if (pagado == null) return;
+      final fecha = pagado.split('T')[0];
+      final movimiento = (await txn.query('movimientos_cuenta',
+              columns: ['cuenta_id'],
+              where: "ref_tabla = 'gastos_fijos' AND ref_id = ? AND substr(fecha, 1, 7) = ?",
+              whereArgs: [id, fecha.substring(0, 7)]))
+          .firstOrNull;
+      if (!data.containsKey('cuenta_id') && movimiento == null) return;
+      await CuentasDao.sincronizarGasto(txn, id,
+          cuentaId: (data.containsKey('cuenta_id') ? data['cuenta_id'] : movimiento!['cuenta_id']) as int?,
+          monto: (data['monto'] as num).toDouble(),
+          fecha: fecha,
+          descripcion: data['nombre'] as String?,
+          esFijo: esFijo);
+    });
   }
 
-  Future<void> deleteGastoFijo(int id) async {
-    await DatabaseService.instance.update('gastos_fijos', {'activo': 0}, where: 'id = ?', whereArgs: [id]);
-    // El saldo de la cuenta debe volver atrás: borrar también su movimiento.
-    await DatabaseService.instance.delete('movimientos_cuenta', where: "ref_tabla = 'gastos_fijos' AND ref_id = ?", whereArgs: [id]);
+  Future<void> deleteGastoFijo(int id) {
+    return DatabaseService.instance.transaction((txn) async {
+      final gasto = (await txn.query('gastos_fijos', columns: ['es_fijo'], where: 'id = ?', whereArgs: [id])).firstOrNull;
+      await txn.update('gastos_fijos', {'activo': 0}, where: 'id = ?', whereArgs: [id]);
+      // El saldo de la cuenta debe volver atrás: borrar también su movimiento. De
+      // un gasto fijo solo el de este mes; los pagos anteriores sí ocurrieron.
+      final soloEsteMes = gasto?['es_fijo'] == 1;
+      await txn.delete('movimientos_cuenta',
+          where: "ref_tabla = 'gastos_fijos' AND ref_id = ?${soloEsteMes ? ' AND substr(fecha, 1, 7) >= ?' : ''}",
+          whereArgs: [id, if (soloEsteMes) DateFormat('yyyy-MM').format(DateTime.now())]);
+    });
   }
 
-  Future<void> pagarGastoFijo(int id) async {
-    await DatabaseService.instance.update('gastos_fijos', {
-      'fecha_ultimo_pago': DateTime.now().toIso8601String().split('T')[0],
-      'actualizado_en': DateTime.now().toIso8601String()
-    }, where: 'id = ?', whereArgs: [id]);
+  /// Marca el gasto como pagado hoy; con [cuentaId], el dinero sale de esa cuenta.
+  Future<void> pagarGastoFijo(int id, {int? cuentaId}) {
+    final ahora = DateTime.now().toIso8601String();
+    return DatabaseService.instance.transaction((txn) async {
+      final gasto = (await txn.query('gastos_fijos', where: 'id = ?', whereArgs: [id])).firstOrNull;
+      if (gasto == null) return;
+      await txn.update('gastos_fijos', {
+        'fecha_ultimo_pago': ahora.split('T')[0],
+        'actualizado_en': ahora,
+      }, where: 'id = ?', whereArgs: [id]);
+      if (cuentaId != null) {
+        await CuentasDao.sincronizarGasto(txn, id,
+            cuentaId: cuentaId,
+            monto: (gasto['monto'] as num).toDouble(),
+            fecha: ahora.split('T')[0],
+            descripcion: gasto['nombre'] as String?,
+            esFijo: true);
+      }
+    });
   }
 
   Future<Map<String, dynamic>> getCategoriasGasto() async {
@@ -475,6 +532,45 @@ class LocalRepository {
           [cuota['valor_capital'], tarjetaId]
         );
       }
+    });
+  }
+
+  /// Cuotas pagadas hace poco, para poder deshacer una marcada por error.
+  Future<List<Map<String, dynamic>>> getCuotasPagadas(int tarjetaId, {int dias = 45}) => DatabaseService.instance.query('''
+      SELECT q.id, q.numero_cuota, q.valor_cuota, q.fecha_pago_real, cp.descripcion, cp.num_cuotas
+      FROM cuotas_amortizacion q JOIN compras_tarjeta cp ON cp.id = q.compra_id
+      WHERE q.tarjeta_id = ? AND UPPER(q.estado) = 'PAGADA' AND q.valor_cuota > 0
+        AND q.fecha_pago_real >= date('now', 'localtime', ?)
+        AND NOT EXISTS (SELECT 1 FROM cuotas_amortizacion s WHERE s.compra_id = q.compra_id
+                        AND s.numero_cuota > q.numero_cuota AND UPPER(s.estado) = 'PAGADA')
+      ORDER BY q.fecha_pago_real DESC, q.valor_cuota DESC''', [tarjetaId, '-$dias days']);
+
+  /// Vuelve a dejar pendiente una cuota marcada por error. No toca las cuentas:
+  /// si de verdad salió dinero, ese pago sigue registrado.
+  Future<Map<String, dynamic>> deshacerPagoCuota(int cuotaId) {
+    return DatabaseService.instance.transaction((txn) async {
+      final cuota = (await txn.query('cuotas_amortizacion',
+              where: "id = ? AND UPPER(estado) = 'PAGADA'", whereArgs: [cuotaId]))
+          .firstOrNull;
+      if (cuota == null) return {'ok': false, 'error': 'Esta cuota ya está pendiente.'};
+      final compraId = cuota['compra_id'];
+      final posterior = await txn.query('cuotas_amortizacion',
+          where: "compra_id = ? AND numero_cuota > ? AND UPPER(estado) = 'PAGADA'",
+          whereArgs: [compraId, cuota['numero_cuota']],
+          limit: 1);
+      if (posterior.isNotEmpty) return {'ok': false, 'error': 'Deshaz primero la última cuota pagada de esta compra.'};
+      await txn.update('cuotas_amortizacion', {'estado': 'PENDIENTE', 'fecha_pago_real': null},
+          where: 'id = ?', whereArgs: [cuotaId]);
+      await txn.rawUpdate(
+        "UPDATE compras_tarjeta SET saldo_capital = saldo_capital + ?, cuota_actual = MAX(1, cuota_actual - 1), "
+        "actualizado_en = datetime('now') WHERE id = ?",
+        [cuota['valor_capital'], compraId],
+      );
+      await txn.rawUpdate(
+        "UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible - ?, actualizado_en = datetime('now') WHERE id = ?",
+        [cuota['valor_capital'], cuota['tarjeta_id']],
+      );
+      return {'ok': true};
     });
   }
 
@@ -814,14 +910,38 @@ class LocalRepository {
     return false;
   }
 
-  /// Cuotas pagadas en [mes] ('yyyy-MM'), sumadas por tarjeta y día de pago.
-  Future<List<Map<String, dynamic>>> getPagosTarjeta(String mes) => DatabaseService.instance.query('''
-      SELECT t.id AS tarjeta_id, t.nombre_tarjeta, substr(q.fecha_pago_real, 1, 10) AS fecha,
-             SUM(q.valor_cuota) AS monto, COUNT(*) AS cuotas
-      FROM cuotas_amortizacion q JOIN tarjetas_credito t ON t.id = q.tarjeta_id
-      WHERE UPPER(q.estado) = 'PAGADA' AND substr(q.fecha_pago_real, 1, 7) = ?
-      GROUP BY t.id, substr(q.fecha_pago_real, 1, 10) HAVING SUM(q.valor_cuota) > 0
-      ORDER BY 3 DESC''', [mes]);
+  /// Pagos de tarjeta de [mes] ('yyyy-MM') por lo que salió de la cuenta, con las
+  /// cuotas que saldó cada uno. Las cuotas marcadas a mano sin que saliera dinero
+  /// de una cuenta van aparte, por tarjeta y día, con `sin_cuenta` = 1.
+  Future<List<Map<String, dynamic>>> getPagosTarjeta(String mes) async {
+    final db = DatabaseService.instance;
+    final pagos = await db.query('''
+      SELECT t.id AS tarjeta_id, t.nombre_tarjeta, substr(m.fecha, 1, 10) AS fecha, m.monto
+      FROM movimientos_cuenta m JOIN tarjetas_credito t ON t.id = m.ref_id
+      WHERE m.ref_tabla = 'tarjetas_credito' AND m.tipo = 'GASTO' ORDER BY m.fecha''');
+    final dias = [
+      for (final q in await db.query('''
+        SELECT t.id AS tarjeta_id, t.nombre_tarjeta, substr(q.fecha_pago_real, 1, 10) AS fecha,
+               SUM(q.valor_cuota) AS monto, COUNT(*) AS cuotas
+        FROM cuotas_amortizacion q JOIN tarjetas_credito t ON t.id = q.tarjeta_id
+        WHERE UPPER(q.estado) = 'PAGADA' AND q.fecha_pago_real IS NOT NULL AND q.valor_cuota > 0
+        GROUP BY t.id, substr(q.fecha_pago_real, 1, 10)'''))
+        {...q},
+    ];
+    final res = <Map<String, dynamic>>[];
+    for (final p in pagos) {
+      var cuotas = 0;
+      dias.removeWhere((q) {
+        final suya = q['tarjeta_id'] == p['tarjeta_id'] && esDelPago('${q['fecha']}', '${p['fecha']}');
+        if (suya) cuotas += q['cuotas'] as int;
+        return suya;
+      });
+      res.add({...p, 'cuotas': cuotas, 'sin_cuenta': 0});
+    }
+    res.addAll([for (final q in dias) {...q, 'sin_cuenta': 1}]);
+    return [for (final r in res) if ('${r['fecha']}'.startsWith(mes)) r]
+      ..sort((a, b) => '${b['fecha']}'.compareTo('${a['fecha']}'));
+  }
 
   /// Realiza un abono libre en dinero a una compra puntual
   Future<Map<String, dynamic>> abonarACompra({

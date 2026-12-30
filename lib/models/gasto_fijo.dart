@@ -37,6 +37,9 @@ class GastoFijo {
     this.categoriaColor,
   });
 
+  /// Compra con tarjeta detectada por un aviso (ver `ReglasMes.conTarjeta`).
+  bool get conTarjeta => (notas ?? '').startsWith('Auto-detectado · TC ');
+
   factory GastoFijo.fromMap(Map<String, dynamic> map) {
     return GastoFijo(
       id: map['id'] as int,

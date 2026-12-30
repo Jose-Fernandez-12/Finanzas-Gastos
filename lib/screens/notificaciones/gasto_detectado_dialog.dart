@@ -44,6 +44,8 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
   bool _esTransfer = false;
   int? _origenPropio; // cuenta mía de la que salió este ingreso; null = vino de otra persona
   bool _repetidoAceptado = false;
+  Map<String, dynamic>? _porIdentificar; // corrección de saldo por este mismo monto
+  bool _identifica = true;
   Map<String, dynamic>? _duplicado; // mismo monto ya registrado hace poco (otra vía de aviso)
 
   @override
@@ -87,7 +89,9 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
 
   bool get _esPagoTarjeta => _tipoSeleccionado == 'pago_tarjeta';
   /// Sin la salida detectada en otra cuenta, solo el usuario sabe si el dinero era suyo.
-  bool get _preguntaOrigen => _tipoSeleccionado == 'ingreso' && _parTransfer == null && _cuentas.length > 1;
+  bool get _preguntaOrigen =>
+      _tipoSeleccionado == 'ingreso' && _parTransfer == null && _cuentas.length > 1 && !_identificando;
+  bool get _identificando => _porIdentificar != null && _identifica && _tipoSeleccionado != 'credito';
   bool get _desdeCuentaPropia => _preguntaOrigen && _origenPropio != null && _cuentaId != null;
   bool get _usaTarjeta => _tipoSeleccionado == 'credito' || _esPagoTarjeta;
 
@@ -107,9 +111,14 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
   /// Si hace poco salió (o entró) la misma plata en otra de mis cuentas, es probable
   /// que sea una transferencia entre mis cuentas, no un gasto ni un ingreso real.
   Future<void> _buscarPar() async {
-    if (_usaTarjeta) return;
+    if (_tipoSeleccionado == 'credito') return;
     final monto = double.tryParse(_montoCtrl.text.replaceAll(',', '').replaceAll('.', '')) ?? 0;
     if (monto <= 0) return;
+    final corregido = await CuentasDao.buscarSinIdentificar(
+        cuentaId: _cuentaId, entrada: _tipoSeleccionado == 'ingreso', monto: monto);
+    if (!mounted) return;
+    setState(() => _porIdentificar = corregido);
+    if (_esPagoTarjeta) return;
     final par = await CuentasDao.buscarParTransferencia(
       nuevoEsIngreso: _tipoSeleccionado == 'ingreso', monto: monto, cuentaNuevaId: _cuentaId);
     if (!mounted) return;
@@ -169,7 +178,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
     try {
       // Un posible repetido exige un segundo toque: antes el aviso se podía pasar
       // por alto y la misma compra quedaba guardada dos veces.
-      if (!_repetidoAceptado && !(_esTransfer && _parTransfer != null)) {
+      if (!_repetidoAceptado && !_identificando && !(_esTransfer && _parTransfer != null)) {
         final dup = await _buscarRepetido(monto);
         if (!mounted) return;
         if (dup != null) {
@@ -181,7 +190,16 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         }
       }
       final esEntrada = _tipoSeleccionado == 'ingreso';
-      if (_esTransfer && _parTransfer != null && _cuentaId != null && _tipoSeleccionado != 'credito') {
+      if (_identificando) {
+        // El saldo ya se corrigió: solo falta decir qué fue.
+        await CuentasDao.identificar(
+          _porIdentificar!['id'] as int,
+          entrada: esEntrada,
+          nombre: _descCtrl.text.trim(),
+          categoriaId: esEntrada ? 1 : TransactionClassifier.suggestCategoryId(_descCtrl.text),
+          notas: 'Auto-detectado · ${widget.rawData['app_label'] ?? ''}',
+        );
+      } else if (_esTransfer && _parTransfer != null && _cuentaId != null && _tipoSeleccionado != 'credito') {
         // Transferencia entre mis cuentas: mueve saldo, no cuenta como ingreso ni gasto.
         await CuentasDao.convertirEnTransferencia(
           previo: _parTransfer!, cuentaNuevaId: _cuentaId!, nuevoEsIngreso: esEntrada, monto: monto,
@@ -277,7 +295,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         tarjetaId: tarjeta.id,
         monto: monto,
         cuentaId: _cuentaId,
-        reemplazaGastoId: previo?['id'] as int?,
+        reemplazaGastoId: (previo ?? (_identificando ? _porIdentificar : null))?['id'] as int?,
       );
       if (!mounted) return;
       if (res['ok'] != true) return avisar('${res['error']}', AppTheme.colorGastos);
@@ -323,7 +341,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         color: AppTheme.bgCard,
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSheet)),
       ),
-      child: SingleChildScrollView(child: Column(
+      child: Material(type: MaterialType.transparency, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -467,6 +485,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                           _duplicado = null;
                         });
                         if (_tarjetas.isEmpty) _loadTarjetas();
+                        _buscarPar();
                       },
                     ),
                     _TipoChip(
@@ -520,7 +539,15 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                 onChanged: (id) => setState(() => _origenPropio = id),
               ),
             ],
-            if (_parTransfer != null)
+            if (_porIdentificar != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _identifica,
+                onChanged: (v) => setState(() => _identifica = v),
+                title: Text('Es la corrección de saldo del ${'${_porIdentificar!['fecha']}'.substring(0, 10)}'),
+                subtitle: const Text('Reemplaza el «Sin identificar» por este mismo monto. El saldo no cambia.'),
+              ),
+            if (_parTransfer != null && !_identificando)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _esTransfer,
@@ -558,7 +585,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
             ],
           ],
 
-          if (_duplicado != null) ...[
+          if (_duplicado != null && !_identificando) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -623,7 +650,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
             ],
           ),
         ],
-      )),
+      ))),
     ));
   }
 }

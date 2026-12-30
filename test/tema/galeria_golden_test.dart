@@ -26,7 +26,7 @@ class _Galeria extends StatelessWidget {
                   const GEtiqueta('Disponible'),
                   const SizedBox(height: 4),
                   Text('\$ 1.250.000',
-                      style: AppTheme.display.copyWith(color: AppTheme.heroBlanco ? AppTheme.textPrimary : AppTheme.heroNum)),
+                      style: AppTheme.display.copyWith(color: AppTheme.heroNum)),
                 ],
               ),
             ),
@@ -75,40 +75,33 @@ class _Galeria extends StatelessWidget {
 }
 
 void main() {
-  setUpAll(() => AppTheme.usarGoogleFonts = false);
+  setUpAll(() => AppTheme.usarFuentes = false);
 
-  // Matriz: Bermellón × cada sistema y cada paleta × Vidrio, en claro y oscuro. Los sistemas con
-  // siempreOscuro solo se prueban en oscuro (en claro no existen).
   for (final p in AppTheme.todasLasPaletas) {
-    for (final s in AppTheme.todosLosSistemas) {
-      if (p.id != '7' && s.id != 'l') continue;
-      for (final oscuro in [false, true]) {
-        if (s.siempreOscuro && !oscuro) continue;
-        final modo = (oscuro || s.siempreOscuro) ? ThemeMode.dark : ThemeMode.light;
-        testWidgets('galeria ${p.id}-${s.id}-${modo.name}', (tester) async {
-          await tester.binding.setSurfaceSize(const Size(390, 640));
-          addTearDown(() => tester.binding.setSurfaceSize(null));
-          AppTheme.activar(p.id, s.id);
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: modo,
-              debugShowCheckedModeBanner: false,
-              builder: (context, child) {
-                AppTheme.oscuro = Theme.of(context).brightness == Brightness.dark;
-                return FondoRaiz(child: child!);
-              },
-              home: const _Galeria(),
-            ),
-          );
-          await tester.pump();
-          await expectLater(
-            find.byType(MaterialApp),
-            matchesGoldenFile('goldens/galeria_${p.id}_${s.id}_${modo.name}.png'),
-          );
-        });
-      }
+    for (final modo in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('galeria ${p.id}-${modo.name}', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        AppTheme.activar(p.id);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: modo,
+            debugShowCheckedModeBanner: false,
+            builder: (context, child) {
+              AppTheme.oscuro = Theme.of(context).brightness == Brightness.dark;
+              return FondoRaiz(child: child!);
+            },
+            home: const _Galeria(),
+          ),
+        );
+        await tester.pump();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/galeria_${p.id}_${modo.name}.png'),
+        );
+      });
     }
   }
 }

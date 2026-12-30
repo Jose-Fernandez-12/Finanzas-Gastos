@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'design_tokens_datos.dart' as datos;
 import 'design_tokens_modelo.dart';
@@ -8,27 +7,23 @@ import 'nivel_riesgo.dart';
 
 /// Paleta de colores y tema principal de la app.
 ///
-/// Todos los colores, radios, tipografía y sombras salen de los TOKENS ACTIVOS
-/// (una paleta × un sistema de diseño del tablero de Open Design). Los nombres
-/// públicos se conservan para que el resto de la app no cambie.
+/// Los colores salen de la PALETA activa; la tipografía, los radios y las sombras,
+/// de Vidrio, el diseño de la app.
 class AppTheme {
   // ──────────────────────────────────────────────────────────────
   // SELECCIÓN ACTIVA
   // ──────────────────────────────────────────────────────────────
   static const String paletaPorDefecto = '7'; // Bermellón
-  static const String sistemaPorDefecto = 'l'; // L · Vidrio
 
   static PaletaTokens _paleta = paletaPorId(paletaPorDefecto);
-  static SistemaTokens _sistema = sistemaPorId(sistemaPorDefecto);
+  static const SistemaTokens _sistema = datos.kVidrio;
 
-  /// Paleta y sistema activos (los fija [activar]).
+  /// Paleta activa (la fija [activar]).
   static PaletaTokens get paleta => _paleta;
-  static SistemaTokens get sistema => _sistema;
 
-  /// Cambia la paleta y el sistema activos. Quien llama debe repintar el árbol.
-  static void activar(String paletaId, String sistemaId) {
+  /// Cambia la paleta activa. Quien llama debe repintar el árbol.
+  static void activar(String paletaId) {
     _paleta = paletaPorId(paletaId);
-    _sistema = sistemaPorId(sistemaId);
     _coloresClaro.clear();
     _coloresOscuro.clear();
   }
@@ -41,27 +36,17 @@ class AppTheme {
     return lista.firstWhere((p) => p.id == paletaPorDefecto, orElse: () => lista.first);
   }
 
-  static SistemaTokens sistemaPorId(String id) {
-    final lista = datos.kSistemas;
-    for (final s in lista) {
-      if (s.id == id) return s;
-    }
-    return lista.firstWhere((s) => s.id == sistemaPorDefecto, orElse: () => lista.first);
-  }
-
-  /// Todas las paletas y sistemas disponibles (los datos del tablero).
+  /// Todas las paletas disponibles.
   static List<PaletaTokens> get todasLasPaletas => datos.kPaletas;
-  static List<SistemaTokens> get todosLosSistemas => datos.kSistemas;
 
-  /// Carga fuentes de Google (`google_fonts`). En tests se desactiva.
-  static bool usarGoogleFonts = true;
+  /// Fuentes de la app. En tests se desactivan.
+  static bool usarFuentes = true;
 
   /// Modo oscuro efectivo. Lo fija el `builder` de MaterialApp según el tema activo.
   static bool oscuro = false;
 
-  /// Valor de un token en el modo activo. Si el sistema lo redefine en `extra`
-  /// (como hace el tablero: E pone `accent: var(--p-ink)`), gana el del sistema;
-  /// si no, el de la paleta (cae al claro si falta en oscuro).
+  /// Valor de un token en el modo activo (cae al claro si falta en oscuro). En
+  /// claro, Vidrio cambia algunos por otro token de la paleta (`aliasClaro`).
   static Color _c(String clave) => (oscuro ? _coloresOscuro : _coloresClaro)[clave] ??= _resolver(clave);
 
   /// Colores ya resueltos del tema activo: cada widget pide varios por
@@ -70,45 +55,9 @@ class AppTheme {
   static final Map<String, Color> _coloresOscuro = {};
 
   static Color _resolver(String clave) {
-    final delSistema = _colorExtra(clave);
-    if (delSistema != null) return delSistema;
-    final mapa = oscuro ? _paleta.oscuro : _paleta.claro;
-    return mapa[clave] ?? _paleta.claro[clave] ?? const Color(0xFFFF00FF);
+    if (!oscuro) return _paleta.claro[_sistema.aliasClaro[clave] ?? clave] ?? const Color(0xFFFF00FF);
+    return _paleta.oscuro[clave] ?? _paleta.claro[clave] ?? const Color(0xFFFF00FF);
   }
-
-  static final RegExp _reVarCss = RegExp(r'^var\(--(p-d-|p-)?([a-z0-9-]+)\)$');
-
-  /// `extra[clave]` del sistema traducido a color, o null si no aplica.
-  static Color? _colorExtra(String clave) {
-    final v = (oscuro ? null : _sistema.extraClaro[clave]) ?? _sistema.extra[clave];
-    if (v == null) return null;
-    return _valorCss(v.trim());
-  }
-
-  /// Valor CSS del tablero → color. Formas que entiende:
-  /// - `#RRGGBB` → literal; `transparent` → transparente.
-  /// - `var(--p-d-X)` → paleta oscura (solo en modo oscuro).
-  /// - `var(--p-X)` → paso de la paleta (`pasos`; solo en modo claro: los pasos son de claro).
-  /// - `var(--X)` → token de la paleta en el modo activo.
-  /// Cualquier otra cosa (sombras, `none`, `color-mix`...) → null.
-  static Color? _valorCss(String v) {
-    if (v == 'transparent') return const Color(0x00000000);
-    if (v.startsWith('#')) {
-      final hex = v.substring(1);
-      final n = int.tryParse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
-      return n == null ? null : Color(n);
-    }
-    final m = _reVarCss.firstMatch(v);
-    if (m == null) return null;
-    final prefijo = m.group(1);
-    final nombre = m.group(2)!;
-    if (prefijo == 'p-d-') return oscuro ? _paleta.oscuro[nombre] : null;
-    if (prefijo == 'p-') return oscuro ? null : _paleta.pasos['p-$nombre'];
-    return (oscuro ? _paleta.oscuro : _paleta.claro)[nombre];
-  }
-
-  /// Paso de fondo que elige el sistema (flat / paper / grouped).
-  static Color _paso(String clave) => _paleta.pasos[clave] ?? _c('bg');
 
   // ──────────────────────────────────────────────────────────────
   // ACENTO PRINCIPAL
@@ -161,8 +110,7 @@ class AppTheme {
   // ──────────────────────────────────────────────────────────────
   // FONDOS Y SUPERFICIES
   // ──────────────────────────────────────────────────────────────
-  /// Fondo: en claro, el paso que indica el sistema; en oscuro, el fondo oscuro de la paleta.
-  static Color get bgCanvas     => oscuro ? _c('bg') : (_colorExtra('bg') ?? _paso('p-bg-${_sistema.fondo.name}'));
+  static Color get bgCanvas     => oscuro ? _c('bg') : (_paleta.pasos['p-bg-paper'] ?? _c('bg'));
   static Color get bgCard       => _c('surface');
   static Color get bgCardWarm   => _c('surface-2');
   static Color get bgCardLight  => bgCardWarm; // Alias de bgCardWarm
@@ -178,7 +126,7 @@ class AppTheme {
   static Color get borderSoft   => Color.lerp(_c('border'), bgCard, 0.5)!;
   static Color get borderStrong => Color.lerp(_c('border'), textPrimary, 0.3)!;
 
-  /// Grosor del borde de tarjeta (0 = sin borde; brutalista = 2).
+  /// Grosor del borde de tarjeta.
   static double get bordeTarjeta => _sistema.bordeTarjeta;
 
   // ──────────────────────────────────────────────────────────────
@@ -214,9 +162,8 @@ class AppTheme {
   static const Color brandWhatsapp = Color(0xFF25D366);
 
   // ──────────────────────────────────────────────────────────────
-  // HÉROE  (blanco en G/iOS; bloque de color en el resto)
+  // HÉROE  (cristal claro en claro; superficie oscura en oscuro)
   // ──────────────────────────────────────────────────────────────
-  static bool get heroBlanco => _sistema.heroBlanco;
   static Color get heroBg    => _c('hero-bg');
   static Color get heroFg    => _c('hero-fg');
   static Color get heroMuted => _c('hero-muted');
@@ -254,47 +201,8 @@ class AppTheme {
   static double get radiusCc   => _sistema.rCc;
   static const double radiusPill = 999.0;
 
-  /// Radio del botón central (FAB); `null` = círculo.
-  static double? get fabRadius => _sistema.fabRadius;
-
   /// Desplazamiento vertical del FAB (negativo = sube por encima de la barra).
   static double get fabLift => _sistema.fabLift;
-
-  /// Forma de la barra inferior (barra, cápsula, borde y fondo) del sistema activo.
-  static NavEstilo get nav => _sistema.nav;
-
-  /// Forma de tarjeta del sistema activo (M: transparente, solo línea superior).
-  static TarjetaEstilo get tarjeta => _sistema.tarjeta;
-
-  /// Desplazamiento de la sombra dura: lo lee del `shadow-card` del tablero
-  /// (E: `3px 3px 0`). Si no se puede leer, 4 px.
-  static Offset get _desplazamientoSombra {
-    final v = _sistema.extra['shadow-card'];
-    final m = v == null ? null : RegExp(r'(-?\d+(?:\.\d+)?)px\s+(-?\d+(?:\.\d+)?)px').firstMatch(v);
-    if (m == null) return const Offset(4, 4);
-    return Offset(double.parse(m.group(1)!), double.parse(m.group(2)!));
-  }
-
-  /// Sombra de tarjeta: 0 ninguna, 1 suave, 2 dura desplazada (brutalista).
-  static List<BoxShadow> get sombraTarjeta {
-    switch (_sistema.sombraTarjeta) {
-      case 1:
-        return [BoxShadow(color: _c('text').withAlpha(24), blurRadius: 12, offset: const Offset(0, 2))];
-      case 2:
-        return [BoxShadow(color: _c('text'), offset: _desplazamientoSombra)];
-      default:
-        return const [];
-    }
-  }
-
-  /// Sombra del FAB central
-  static List<BoxShadow> get fabShadow => [
-    BoxShadow(
-      color: primary.withAlpha(89), // ~35% opacidad
-      blurRadius: 12,
-      offset: const Offset(0, 4),
-    ),
-  ];
 
   // ──────────────────────────────────────────────────────────────
   // TEMA MATERIAL
@@ -342,7 +250,6 @@ class AppTheme {
         onSurface: textPrimary,
         error:     colorGastos,
       ),
-      // Tipografía del sistema activo (system = fuente del sistema)
       textTheme: _textTheme(base.textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: bgCanvas,
@@ -396,9 +303,7 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
         foregroundColor: onPrimary,
-        shape: fabRadius == null
-            ? const CircleBorder()
-            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(fabRadius!)),
+        shape: const CircleBorder(),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 64,
@@ -423,23 +328,12 @@ class AppTheme {
   }
 
   // ──────────────────────────────────────────────────────────────
-  // TIPOGRAFÍA DEL SISTEMA ACTIVO
+  // TIPOGRAFÍA
   // ──────────────────────────────────────────────────────────────
 
-  /// Declaradas en pubspec.yaml: listas desde el primer fotograma. `google_fonts`
-  /// repetía la búsqueda del archivo en cada estilo y las cargaba tarde.
-  static const _fuentesIncluidas = {'Sora', 'Plus Jakarta Sans', 'Geist Mono'};
-
-  /// Aplica una familia (Google Fonts) a un estilo. 'system' o fallo → estilo tal cual.
-  static TextStyle _fuente(TextStyle estilo, String familia) {
-    if (familia == 'system' || !usarGoogleFonts) return estilo;
-    if (_fuentesIncluidas.contains(familia)) return estilo.copyWith(fontFamily: familia);
-    try {
-      return GoogleFonts.getFont(familia, textStyle: estilo);
-    } catch (_) {
-      return estilo; // familia desconocida: fuente del sistema
-    }
-  }
+  /// Las familias están declaradas en pubspec.yaml: listas desde el primer fotograma.
+  static TextStyle _fuente(TextStyle estilo, String familia) =>
+      usarFuentes ? estilo.copyWith(fontFamily: familia) : estilo;
 
   static FontWeight _peso(int w) => FontWeight.values[((w ~/ 100) - 1).clamp(0, 8)];
 
@@ -471,7 +365,7 @@ class AppTheme {
   // UTILIDADES
   // ──────────────────────────────────────────────────────────────
 
-  /// Estilo tipografico para cifras y montos monetarios (familia numérica del sistema).
+  /// Estilo tipografico para cifras y montos monetarios (familia numérica).
   static TextStyle monoStyle({
     Color? color,
     double? fontSize,
@@ -551,8 +445,7 @@ class AppTheme {
   static TextStyle get cuerpoSecundario => _fuente(TextStyle(
       fontSize: 13, fontWeight: FontWeight.w500, color: textSecondary), _sistema.fontBody);
 
-  /// Etiqueta sobre una cifra (12). Las mayúsculas las aplica el widget según
-  /// `sistema.labelMayusculas`. Tamaño mínimo para texto informativo.
+  /// Etiqueta sobre una cifra (12). Las mayúsculas las aplica el widget. Tamaño mínimo para texto informativo.
   static TextStyle get etiqueta => _fuente(TextStyle(
       fontSize: 12, fontWeight: _peso(_sistema.labelWeight), color: textSecondary,
       letterSpacing: _sistema.labelTrack * 12), _sistema.fontBody);

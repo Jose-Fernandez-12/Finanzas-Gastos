@@ -8,8 +8,7 @@ import 'forma_g.dart';
 /// Navbar personalizado con 4 tabs + FAB central elevado.
 /// El índice 2 es el FAB; al tocarlo dispara [onFabTap] en lugar de navegar.
 ///
-/// La forma sale de `.tabbar`, `.tab`, `.tab-ic` y `.fab` del tablero (por sistema):
-/// barra a todo el ancho con borde superior, o cápsula flotante con margen.
+/// Es una cápsula flotante de cristal.
 class CustomBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
@@ -33,89 +32,56 @@ class CustomBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final barra = FormaSistema.activa?.barraInferior ?? const BarraInferiorSpec();
+    final barra = FormaSistema.activa.barraInferior;
     final contenido = SizedBox(
       height: 64,
       child: Row(
         children: List.generate(_items.length, (i) {
           if (i == 2) return _buildFab();
-          return _buildTab(i, barra);
+          return _buildTab(i);
         }),
       ),
     );
     return MediaQuery(
       data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.0)),
-      child: barra.esCapsula
-          ? SafeArea(
-              top: false,
-              child: Padding(
-                padding: barra.margen ?? const EdgeInsets.fromLTRB(14, 6, 14, 10),
-                child: _superficie(barra, contenido,
-                    padding: barra.padding ?? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-              ),
-            )
-          : _superficie(barra, SafeArea(top: false, child: contenido), padding: EdgeInsets.zero),
+      child: SafeArea(
+        top: false,
+        child: Padding(padding: barra.margen, child: _superficie(barra, contenido)),
+      ),
     );
   }
 
-  /// Fondo, borde y sombra de la barra según las reglas del sistema.
-  Widget _superficie(BarraInferiorSpec barra, Widget hijo, {required EdgeInsetsGeometry padding}) {
-    final fondo = barra.fondo != null
-        ? FormaSistema.color(barra.fondo!)
-        : (barra.esCapsula ? AppTheme.bgCard : AppTheme.bgCard);
-    final radio = barra.radio ?? 0;
-    final completo = barra.bordeCompleto;
-    final superior = barra.bordeSuperior;
-    final sombras = FormaSistema.sombras(barra.sombras);
-
-    // Solo el FONDO (color, borde, desenfoque) se recorta a la forma de la barra.
-    // Las pestañas y el FAB van encima sin recorte: el FAB elevado (fabLift) sobresale
-    // por arriba como en el tablero, en vez de quedar cortado por la cápsula.
-    Widget fondoBarra = CustomPaint(
-      foregroundPainter: BordePainter(
-        radio: radio,
-        ancho: completo?.ancho ?? 0,
-        color: completo?.color != null ? FormaSistema.color(completo!.color!) : AppTheme.borderLight,
-        discontinuo: completo?.estilo == EstiloBorde.discontinuo,
-        arriba: barra.esCapsula ? null : superior,
-        tarjeta: null,
-      ),
-      child: ColoredBox(color: fondo),
-    );
+  /// Fondo y borde de la barra.
+  Widget _superficie(BarraInferiorSpec barra, Widget hijo) {
+    // Solo el FONDO se recorta a la forma de la barra. Las pestañas y el FAB van
+    // encima sin recorte: el FAB elevado sobresale por arriba.
     // Sin desenfoque en vivo: el contenido no pasa por debajo de la barra (ver FormaCaja).
-    if (radio > 0) {
-      fondoBarra = ClipRRect(borderRadius: BorderRadius.circular(radio), child: fondoBarra);
-    }
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: CustomPaint(
-            painter: SombraExterior(radio: BorderRadius.circular(radio), sombras: sombras),
-            child: fondoBarra,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(barra.radio),
+            child: CustomPaint(
+              foregroundPainter: BordePainter(
+                radio: barra.radio,
+                ancho: barra.bordeCompleto.ancho,
+                color: FormaSistema.color(barra.bordeCompleto.color),
+              ),
+              child: ColoredBox(color: FormaSistema.color(barra.fondo)),
+            ),
           ),
         ),
-        Padding(padding: padding, child: hijo),
+        Padding(padding: barra.padding, child: hijo),
       ],
     );
   }
 
-  Widget _buildTab(int index, BarraInferiorSpec barra) {
+  Widget _buildTab(int index) {
     // Mapeo de index real → index de pantalla (saltamos el 2 del FAB)
     final screenIndex = index < 2 ? index : index - 1;
     final isActive = currentIndex == screenIndex;
     final item = _items[index];
-    final colorActivo = barra.colorTabActivo != null
-        ? FormaSistema.color(barra.colorTabActivo!)
-        : AppTheme.primary;
-    final colorActivoTexto = barra.colorTabActivo != null
-        ? FormaSistema.color(barra.colorTabActivo!)
-        : AppTheme.primaryTexto;
-    final colorInactivo = barra.colorTabInactivo != null
-        ? FormaSistema.color(barra.colorTabInactivo!)
-        : AppTheme.textMuted;
-
-    final icono = Icon(item.icon, size: 22, color: isActive ? colorActivo : colorInactivo);
     return Expanded(
       child: Semantics(
         button: true,
@@ -130,10 +96,7 @@ class CustomBottomNav extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (isActive && barra.indicadorActivo != null)
-                  _IndicadorActivo(spec: barra.indicadorActivo!, child: icono)
-                else
-                  icono,
+                Icon(item.icon, size: 22, color: isActive ? AppTheme.primary : AppTheme.textMuted),
                 const SizedBox(height: 3),
                 Text(
                   item.label,
@@ -144,7 +107,7 @@ class CustomBottomNav extends StatelessWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.2,
-                    color: isActive ? colorActivoTexto : colorInactivo,
+                    color: isActive ? AppTheme.primaryTexto : AppTheme.textMuted,
                   ),
                 ),
               ],
@@ -156,8 +119,6 @@ class CustomBottomNav extends StatelessWidget {
   }
 
   Widget _buildFab() {
-    final fab = FormaSistema.superficie('fab');
-    final borde = fab?.bordeAncho ?? 0;
     return Expanded(
       child: Semantics(
         button: true,
@@ -169,42 +130,22 @@ class CustomBottomNav extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Forma y elevación del sistema activo (fabRadius null = círculo; fabLift negativo = subida).
               Transform.translate(
                 offset: Offset(0, AppTheme.fabLift),
                 child: DecoratedBox(
-                  // La sombra (y su spread, p. ej. el anillo de `b`) sigue la forma del FAB;
-                  // sin forma se pintaría como rectángulo.
                   decoration: BoxDecoration(
-                    shape: AppTheme.fabRadius == null ? BoxShape.circle : BoxShape.rectangle,
-                    borderRadius: AppTheme.fabRadius == null ? null : BorderRadius.circular(AppTheme.fabRadius!),
+                    shape: BoxShape.circle,
                     boxShadow: FormaSistema.sombras(FormaSistema.sombraFab),
                   ),
                   child: Container(
                     width: 48,
                     height: 48,
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.heroGradient,
-                      shape: AppTheme.fabRadius == null ? BoxShape.circle : BoxShape.rectangle,
-                      borderRadius: AppTheme.fabRadius == null ? null : BorderRadius.circular(AppTheme.fabRadius!),
-                    ),
-                    foregroundDecoration: borde > 0
-                        ? BoxDecoration(
-                            border: Border.all(
-                              color: fab?.bordeColor != null
-                                  ? FormaSistema.color(fab!.bordeColor!)
-                                  : AppTheme.primary,
-                              width: borde,
-                            ),
-                            shape: AppTheme.fabRadius == null ? BoxShape.circle : BoxShape.rectangle,
-                            borderRadius: AppTheme.fabRadius == null ? null : BorderRadius.circular(AppTheme.fabRadius!),
-                          )
-                        : null,
+                    decoration: BoxDecoration(gradient: AppTheme.heroGradient, shape: BoxShape.circle),
                     child: Icon(Icons.add_rounded, color: AppTheme.onPrimary, size: 26),
                   ),
                 ),
               ),
-              // La etiqueta conserva la distancia al icono (en G: -10 y -8).
+              // La etiqueta conserva la distancia al icono.
               Transform.translate(
                 offset: Offset(0, AppTheme.fabLift + 2),
                 child: Text(
@@ -223,28 +164,6 @@ class CustomBottomNav extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Indicador de pestaña activa (`.tab[aria-current] .tab-ic`): píldora o recuadro tintado.
-class _IndicadorActivo extends StatelessWidget {
-  final SuperficieSpec spec;
-  final Widget child;
-  const _IndicadorActivo({required this.spec, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final fondo = spec.fondo != null ? FormaSistema.color(spec.fondo!) : AppTheme.accentSoft;
-    return Container(
-      width: 56,
-      height: 30,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: fondo,
-        borderRadius: BorderRadius.circular(spec.radio ?? 999),
-      ),
-      child: child,
     );
   }
 }

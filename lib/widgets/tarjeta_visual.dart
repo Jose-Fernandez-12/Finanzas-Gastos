@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/design_overrides_datos.dart';
 import '../core/forma_sistema.dart';
 import '../core/theme.dart';
 import 'forma_g.dart';
@@ -52,7 +51,6 @@ class TarjetaVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final claro = Color.lerp(color, _blanco, 0.22)!;
     final oscuro = Color.lerp(color, Colors.black, 0.32)!;
-    final sombra = Color.lerp(color, Colors.black, 0.45)!;
 
     // Texto oscuro sobre marcas claras; blanco sobre las demás.
     // Con degradado de marca (oscuro) el texto es blanco. Sin él, punto de
@@ -64,39 +62,24 @@ class TarjetaVisual extends StatelessWidget {
     final colores = conMarca ? gradiente! : [claro, color, oscuro];
     final paradas = conMarca ? const [0.0, 1.0] : const [0.0, 0.55, 1.0];
 
-    // Forma del sistema (override `cc` del tablero): degradado, borde y sombras.
-    // El degradado de marca (si lo hay) se conserva; sin él, lo pinta el sistema
-    // cuando define un degradado propio; si no, queda el degradado base de la app.
-    final spec = FormaSistema.superficie('cc');
-    final pintaSistema = spec != null && spec.capasFondo.any((c) => c is LinearGradientSpec);
     final contenido = AspectRatio(
       aspectRatio: 1.586,
       child: FormaCaja(
         clave: 'cc',
-        tarjeta: color,
         fondo: color,
         radio: AppTheme.radiusCc,
         bordeAncho: 1,
         bordeColor: _blanco.withAlpha(38),
-        // Sombra del sistema (`--cc-shadow`): sombra dura en `e`, ninguna (`[]`) en `f`/`a`/`b`/`d`…;
-        // si el sistema no la define (`null`), la sombra de la app.
-        sombrasBase: FormaSistema.sombraCc != null
-            ? FormaSistema.sombras(FormaSistema.sombraCc!, tarjeta: color)
-            : [
-                BoxShadow(color: sombra.withAlpha(110), blurRadius: 18, offset: const Offset(0, 10)),
-                BoxShadow(color: sombra.withAlpha(50), blurRadius: 4, offset: const Offset(0, 2)),
-              ],
+        sombrasBase: FormaSistema.sombras(FormaSistema.sombraCc),
         child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppTheme.radiusCc),
-          gradient: pintaSistema && !conMarca
-              ? null
-              : LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: colores,
-                  stops: paradas,
-                ),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colores,
+            stops: paradas,
+          ),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppTheme.radiusCc),

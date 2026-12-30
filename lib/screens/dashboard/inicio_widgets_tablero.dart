@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/balance_mes.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
 import '../../core/theme.dart';
@@ -14,6 +15,83 @@ import '../analytics_screen.dart';
 import '../notificaciones/notification_logs_screen.dart';
 
 const _mesesAbrev = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/// Héroe de Inicio: lo que hay hoy en las cuentas y de dónde sale. Las líneas
+/// siempre suman la cifra grande; el detalle está en «Salidas del mes».
+class HeroDisponible extends StatelessWidget {
+  final BalanceMes balance;
+  final int diasRestantes;
+  const HeroDisponible({super.key, required this.balance, required this.diasRestantes});
+
+  @override
+  Widget build(BuildContext context) {
+    final b = balance;
+    final negativo = b.disponible < 0;
+
+    Widget linea(String texto, double monto, [Color? color]) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color ?? AppTheme.heroMuted, borderRadius: BorderRadius.circular(2)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(texto, style: TextStyle(fontSize: 14, color: AppTheme.heroMuted))),
+              const SizedBox(width: 8),
+              Text(
+                '${monto < 0 ? '−' : '+'}${formatCOP(monto.abs())}',
+                style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const GEtiqueta('Disponible hoy'),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '${negativo ? '−' : ''}${formatCOP(b.disponible.abs())}',
+            style: AppTheme.monoStyle(
+              color: negativo ? AppTheme.negColor : AppTheme.heroNum,
+              fontSize: 36,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text('en tus cuentas', style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
+        const SizedBox(height: 16),
+        GReparto(partes: [
+          (b.otrasSalidas, AppTheme.segGastos),
+          (b.pagosTarjeta, AppTheme.segCuotas),
+          (b.disponible > 0 ? b.disponible : 0, AppTheme.segLibre),
+        ]),
+        const SizedBox(height: 8),
+        if (b.apertura.abs() >= 1) linea('Tenías al empezar', b.apertura),
+        linea('Ingresos', b.entradas),
+        linea('Gastos', -b.otrasSalidas, AppTheme.segGastos),
+        linea('Pagos de tarjeta', -b.pagosTarjeta, AppTheme.segCuotas),
+        const SizedBox(height: 8),
+        Container(height: 1, color: AppTheme.borderSoft),
+        const SizedBox(height: 10),
+        if (b.porPagar >= 1) ...[
+          Text('Falta por pagar este mes: ${formatCOP(b.porPagar)}',
+              style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
+          const SizedBox(height: 4),
+        ],
+        Text('Libre por día: ${formatCOP(b.libreDiario(diasRestantes))} hasta fin de mes',
+            style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
+      ],
+    );
+  }
+}
 
 /// «Detectamos un gasto» (tablero, `vInicio`): aviso con el último gasto por revisar.
 /// Al tocarlo abre el log de notificaciones, donde se registra o se descarta.
@@ -60,7 +138,7 @@ class AvisoGastoDetectado extends StatelessWidget {
   }
 }
 
-/// «Liquidez · últimos 6 meses» (tablero, `vInicio`): línea mensual de ingresos − gastos − cuotas,
+/// «Balance por mes» (tablero, `vInicio`): línea mensual de ingresos − gastos − cuotas,
 /// con la diferencia frente al mes anterior. Solo cuenta meses con datos: con uno no hay
 /// nada que comparar y no se muestra.
 class LiquidezSeisMeses extends ConsumerWidget {
@@ -95,7 +173,7 @@ class LiquidezSeisMeses extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          GEtiqueta('Liquidez · últimos ${hs.length} meses'),
+                          GEtiqueta('Balance por mes · últimos ${hs.length}'),
                           const SizedBox(height: 4),
                           Text(formatCOP(actual), style: AppTheme.tituloSeccion),
                         ],

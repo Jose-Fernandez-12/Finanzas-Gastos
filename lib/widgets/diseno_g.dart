@@ -34,15 +34,6 @@ class GCabecera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tip = FormaSistema.activa?.tipografia;
-    final topSpec = FormaSistema.superficie('top');
-    final h1Size = tip?.h1FontSize ?? 28.0;
-    final h1Texto = (tip?.h1Mayusculas ?? false) ? titulo.toUpperCase() : titulo;
-    final h1Track = tip?.h1LetterSpacingEm != null ? h1Size * tip!.h1LetterSpacingEm! : null;
-    final eyebrowColor = tip?.topEyebrowColor != null
-        ? FormaSistema.color(tip!.topEyebrowColor!)
-        : AppTheme.textMuted;
-    final eyebrowWeight = tip?.topEyebrowWeight == 700 ? FontWeight.w700 : FontWeight.w500;
     final fila = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -51,15 +42,13 @@ class GCabecera extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (eyebrow != null)
-                Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: eyebrowWeight, color: eyebrowColor)),
+                Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textMuted)),
               Semantics(
                 header: true,
                 child: Text(
-                  h1Texto,
-                  // Título `.h1` del tablero: familia de display del sistema (Fraunces en d, 32px en m, mayúsculas en p).
+                  titulo,
                   style: AppTheme.display.copyWith(
-                    fontSize: h1Size,
-                    letterSpacing: h1Track,
+                    fontSize: 28,
                     height: 1.15,
                     color: AppTheme.textPrimary,
                   ),
@@ -71,26 +60,6 @@ class GCabecera extends StatelessWidget {
         ?accion,
       ],
     );
-    if (topSpec != null) {
-      final fondo = topSpec.fondo != null ? FormaSistema.color(topSpec.fondo!) : AppTheme.accentSoft;
-      final bordeAbajo = topSpec.bordeAbajo;
-      return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: topSpec.padding ?? const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          color: fondo,
-          border: bordeAbajo == null
-              ? null
-              : Border(
-                  bottom: BorderSide(
-                    color: bordeAbajo.color != null ? FormaSistema.color(bordeAbajo.color!) : AppTheme.primary,
-                    width: bordeAbajo.ancho,
-                  ),
-                ),
-        ),
-        child: fila,
-      );
-    }
     return Padding(padding: padding, child: fila);
   }
 }
@@ -210,8 +179,7 @@ class GTarjeta extends StatelessWidget {
   }
 }
 
-/// Héroe: en G/iOS es una tarjeta blanca con cifra protagonista; en los demás
-/// sistemas es un bloque del color de marca (`hero-bg`) con texto `hero-fg`.
+/// Héroe: la tarjeta de la cifra protagonista, con texto `hero-fg`.
 class GHero extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -220,9 +188,6 @@ class GHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppTheme.heroBlanco) {
-      return GTarjeta(padding: const EdgeInsets.all(20), onTap: onTap, child: child);
-    }
     return _SuperficieTokens(
       clave: 'hero',
       color: AppTheme.heroBg,
@@ -234,8 +199,8 @@ class GHero extends StatelessWidget {
   }
 }
 
-/// Caja de superficie con la forma del sistema activo. [clave] elige el componente
-/// del tablero (`card`, `hero`, `notice`…): sus reglas se aplican por encima de la base.
+/// Caja de superficie. [clave] elige el componente (`card`, `hero`, `notice`…): sus
+/// reglas se aplican por encima de la base.
 class _SuperficieTokens extends StatelessWidget {
   final String clave;
   final Color color;
@@ -255,19 +220,10 @@ class _SuperficieTokens extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Base: `.card` del tablero (radio --r-lg, borde 1px, sombra --shadow-card).
-    final radioBase = FormaSistema.activa == null
-        ? (AppTheme.tarjeta.radioCero ? 0.0 : AppTheme.radiusLg)
-        : AppTheme.radiusLg;
-    final sombraBase = FormaSistema.activa == null
-        ? AppTheme.sombraTarjeta
-        : FormaSistema.sombras(FormaSistema.sombraCard);
-    final spec = FormaSistema.superficie(clave);
-    final radio = spec?.radio ?? radioBase;
-    final contenido = Padding(padding: spec?.padding ?? padding, child: child);
+    final contenido = Padding(padding: padding, child: child);
     Widget interior = onTap == null
         ? contenido
-        : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(radio), child: contenido);
+        : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppTheme.radiusLg), child: contenido);
     if (colorTexto != null) {
       interior = _TintaHero(
         texto: colorTexto!,
@@ -281,10 +237,10 @@ class _SuperficieTokens extends StatelessWidget {
     return FormaCaja(
       clave: clave,
       fondo: color,
-      radio: radio,
+      radio: AppTheme.radiusLg,
       bordeAncho: AppTheme.bordeTarjeta,
       bordeColor: AppTheme.borderLight,
-      sombrasBase: sombraBase,
+      sombrasBase: FormaSistema.sombras(FormaSistema.sombraCard),
       child: Material(type: MaterialType.transparency, child: interior),
     );
   }
@@ -304,7 +260,7 @@ class _TintaHero extends InheritedWidget {
   bool updateShouldNotify(_TintaHero oldWidget) => oldWidget.texto != texto || oldWidget.muted != muted;
 }
 
-/// Etiqueta sobre una cifra. Mayúsculas y tipografía según el sistema activo.
+/// Etiqueta sobre una cifra, en mayúsculas.
 class GEtiqueta extends StatelessWidget {
   final String texto;
   final Color? color;
@@ -314,17 +270,9 @@ class GEtiqueta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tinta = _TintaHero.maybeOf(context);
-    final tip = FormaSistema.activa?.tipografia;
-    final c = color ?? tinta?.muted ?? AppTheme.textMuted;
-    final base = (tip?.labelUsaFontNum ?? false)
-        ? AppTheme.monoStyle(color: c, fontSize: 11, fontWeight: FontWeight.w600)
-        : AppTheme.etiqueta.copyWith(color: c);
-    final estilo = tip?.labelLetterSpacingEm != null
-        ? base.copyWith(letterSpacing: 11.0 * tip!.labelLetterSpacingEm!)
-        : base;
     return Text(
-      AppTheme.sistema.labelMayusculas ? texto.toUpperCase() : texto,
-      style: estilo,
+      texto.toUpperCase(),
+      style: AppTheme.etiqueta.copyWith(color: color ?? tinta?.muted ?? AppTheme.textMuted),
     );
   }
 }
@@ -382,15 +330,10 @@ class GLista extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // `.list` del tablero: borde 1px, radio --r-lg, sombra --shadow-card.
-    // `.li + .li`: separador sólido, o discontinuo en el sistema O (`separadores`).
-    final sep = FormaSistema.activa?.separadores;
-    final colorSep = sep?.color != null ? FormaSistema.color(sep!.color!) : AppTheme.borderSoft;
     final hijos = <Widget>[];
     for (var i = 0; i < filas.length; i++) {
       if (i > 0) {
-        hijos.add(sep?.estilo == EstiloBorde.discontinuo
-            ? SeparadorDiscontinuo(color: colorSep)
-            : Divider(height: 1, thickness: 1, color: colorSep));
+        hijos.add(Divider(height: 1, thickness: 1, color: AppTheme.borderSoft));
       }
       hijos.add(filas[i]);
     }
@@ -457,11 +400,10 @@ class GFila extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padH = FormaSistema.activa?.separadores?.paddingHorizontalLi ?? 16.0;
     final fila = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: padH, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             if (leading != null) ...[leading!, const SizedBox(width: 12)],
@@ -565,16 +507,14 @@ class GBarra extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = valor.clamp(0.0, 1.0);
-    final spec = FormaSistema.superficie('bar');
-    final alto = spec?.altura ?? 6;
     return Semantics(
       label: semantica,
       value: semantica == null ? null : '${(v * 100).round()}%',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(spec?.radio ?? 999),
+        borderRadius: BorderRadius.circular(999),
         child: LinearProgressIndicator(
           value: v,
-          minHeight: alto,
+          minHeight: 6,
           color: color ?? AppTheme.primary,
           backgroundColor: AppTheme.bgCardWarm,
         ),
@@ -644,7 +584,7 @@ class GSegmentado extends StatelessWidget {
   }
 }
 
-/// Opción de un segmentado. La activa lleva la forma `seg-activo` del sistema.
+/// Opción de un segmentado. La activa lleva la superficie `seg-activo`.
 class _OpcionSegmentada extends StatelessWidget {
   final String texto;
   final bool seleccionada;

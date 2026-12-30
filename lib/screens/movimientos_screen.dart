@@ -6,7 +6,9 @@ import '../core/formatters.dart';
 import '../core/local_repository.dart';
 import '../providers/ingresos_provider.dart';
 import '../providers/gastos_provider.dart';
+import '../providers/balance_provider.dart';
 import '../providers/pagos_tarjeta_provider.dart';
+import '../core/balance_mes.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
 import '../widgets/diseno_g.dart';
@@ -72,6 +74,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 child: _ResumenFromAsync(
                   ingresosAsync: ingresosAsync,
                   gastosAsync: gastosAsync,
+                  balance: ref.watch(balanceProvider).value,
                 ),
               ),
             ),
@@ -172,18 +175,24 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
       ...gastos.map((g) => _TxItem(
         id: 'g${g.id}',
         nombre: g.nombre,
-        categoria: g.categoriaNombre ?? 'Gasto',
+        categoria: g.conTarjeta
+            ? 'Con tarjeta, se resta al pagarla'
+            : g.esFijo == 1 && !(g.fechaUltimoPago ?? '').startsWith(_mesActual())
+                ? 'Por pagar'
+                : g.categoriaNombre ?? 'Gasto',
         monto: g.monto,
         fecha: g.fechaUltimoPago ?? g.mesReferencia,
         isIngreso: false,
         color: g.categoriaColor,
         gasto: g,
       )),
-      // Informativos: no suman a «Salidas», las compras ya cuentan como cuotas.
       ...pagos.map((p) => _TxItem(
-        id: 'p${p['tarjeta_id']}-${p['fecha']}',
+        id: 'p${p['tarjeta_id']}-${p['fecha']}-${p['monto']}',
         nombre: 'Pago ${p['nombre_tarjeta']}',
-        categoria: p['cuotas'] == 1 ? '1 cuota' : '${p['cuotas']} cuotas',
+        categoria: [
+          if (p['cuotas'] > 0) p['cuotas'] == 1 ? '1 cuota' : '${p['cuotas']} cuotas' else 'Abono',
+          if (p['sin_cuenta'] == 1) 'no salió de una cuenta',
+        ].join(' · '),
         monto: (p['monto'] as num).toDouble(),
         fecha: '${p['fecha']}',
         isIngreso: false,
@@ -234,10 +243,15 @@ class _ResumenFromAsync extends StatelessWidget {
   final AsyncValue<List<Ingreso>> ingresosAsync;
   final AsyncValue<List<GastoFijo>> gastosAsync;
 
-  const _ResumenFromAsync({required this.ingresosAsync, required this.gastosAsync});
+  /// Con cuentas en uso, las cifras son las mismas de Inicio.
+  final BalanceMes? balance;
+
+  const _ResumenFromAsync({required this.ingresosAsync, required this.gastosAsync, this.balance});
 
   @override
   Widget build(BuildContext context) {
+    final b = balance;
+    if (b != null) return _ResumenMovimientos(entradas: b.entradas, salidas: b.salidas);
     final ingresos = ingresosAsync.value ?? [];
     final gastos = gastosAsync.value ?? [];
     final totalInc = ingresos.fold<double>(0, (s, i) => s + i.monto);

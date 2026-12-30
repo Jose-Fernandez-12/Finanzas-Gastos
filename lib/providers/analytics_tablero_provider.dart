@@ -70,10 +70,10 @@ final analiticaTableroProvider = FutureProvider.autoDispose.family<AnaliticaTabl
   final caps = <String, Map<String, dynamic>>{
     for (var k = 5; k >= 0; k--) sumMonths(mes, -k): await resumen.capacidad(sumMonths(mes, -k)),
   };
-  // Las suscripciones se estiman en cualquier mes, así que no prueban que lo haya.
+  // Las suscripciones se estiman en cualquier mes, y una cuota puede ser de un
+  // extracto anterior a que se usara la app: ninguna prueba que el mes tenga datos.
   final conDatos = caps.entries
-      .skipWhile((e) =>
-          _num(e.value['ingresos_mes']) + _num(e.value['total_gastos_fijos']) + _num(e.value['cuotas_tarjetas_mes']) <= 0)
+      .skipWhile((e) => _num(e.value['ingresos_mes']) + _num(e.value['total_gastos_fijos']) <= 0)
       .map((e) => desdeCap(e.key, e.value))
       .toList();
   final cap = caps[mes]!;

@@ -7,20 +7,17 @@ import '../core/theme.dart';
 import '../providers/tema_provider.dart';
 import '../widgets/diseno_g.dart';
 
-/// Configuración → Apariencia: paleta, diseño, modo y vista previa.
+/// Configuración → Apariencia: vista previa, modo y paleta.
 /// Cada cambio se aplica en caliente a toda la app y se guarda.
 class AparienciaScreen extends ConsumerWidget {
   const AparienciaScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final eleccion = ref.watch(temaVisualProvider);
-    final notifier = ref.read(temaVisualProvider.notifier);
+    final elegida = ref.watch(paletaProvider);
+    final notifier = ref.read(paletaProvider.notifier);
     final modo = ref.watch(temaProvider);
     final paletas = AppTheme.todasLasPaletas;
-    final sistemas = AppTheme.todosLosSistemas;
-    final sistemaActivo = AppTheme.sistemaPorId(eleccion.sistemaId);
-    final forzadoOscuro = sistemaActivo.siempreOscuro;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -48,18 +45,8 @@ class AparienciaScreen extends ConsumerWidget {
               ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode_rounded)),
             ],
             selected: {modo},
-            onSelectionChanged: forzadoOscuro
-                ? null
-                : (s) => ref.read(temaProvider.notifier).cambiar(s.first),
+            onSelectionChanged: (s) => ref.read(temaProvider.notifier).cambiar(s.first),
           ),
-          if (forzadoOscuro)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'El diseño «${sistemaActivo.nombre}» usa siempre modo oscuro.',
-                style: AppTheme.cuerpoSecundario,
-              ),
-            ),
           const SizedBox(height: 24),
 
           const GEtiqueta('Paleta'),
@@ -75,40 +62,17 @@ class AparienciaScreen extends ConsumerWidget {
               for (final p in paletas)
                 _TarjetaPaleta(
                   paleta: p,
-                  seleccionada: p.id == eleccion.paletaId,
-                  onTap: () => notifier.elegirPaleta(p.id),
+                  seleccionada: p.id == elegida,
+                  onTap: () => notifier.elegir(p.id),
                 ),
             ],
           ),
           const SizedBox(height: 24),
 
-          // Vidrio es el diseño de la app; los demás quedan a mano, plegados.
-          GTarjeta(
-            padding: EdgeInsets.zero,
-            child: Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                title: Text('Diseño', style: AppTheme.cuerpo),
-                subtitle: Text(sistemaActivo.nombre, style: AppTheme.cuerpoSecundario),
-                children: [
-                  for (final s in sistemas) ...[
-                    Divider(height: 1, color: AppTheme.borderSoft),
-                    _FilaSistema(
-                      sistema: s,
-                      seleccionado: s.id == eleccion.sistemaId,
-                      onTap: () => notifier.elegirSistema(s.id),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-
           OutlinedButton.icon(
             icon: const Icon(Icons.restart_alt_rounded),
-            label: const Text('Restablecer (Bermellón + Vidrio)'),
-            onPressed: () => notifier.restablecer(),
+            label: const Text('Restablecer (Bermellón)'),
+            onPressed: () => notifier.elegir(AppTheme.paletaPorDefecto),
           ),
           const SizedBox(height: 16),
         ],
@@ -123,9 +87,7 @@ class EntradaAparienciaTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final eleccion = ref.watch(temaVisualProvider);
-    final paleta = AppTheme.paletaPorId(eleccion.paletaId);
-    final sistema = AppTheme.sistemaPorId(eleccion.sistemaId);
+    final paleta = AppTheme.paletaPorId(ref.watch(paletaProvider));
     return GTarjeta(
       padding: EdgeInsets.zero,
       onTap: () => Navigator.of(context).push(
@@ -133,8 +95,8 @@ class EntradaAparienciaTile extends ConsumerWidget {
       ),
       child: ListTile(
         leading: Icon(Icons.palette_outlined, color: AppTheme.primary),
-        title: Text('Paleta y diseño', style: AppTheme.cuerpo),
-        subtitle: Text('${paleta.nombre} · ${sistema.nombre}', style: AppTheme.cuerpoSecundario),
+        title: Text('Paleta de colores', style: AppTheme.cuerpo),
+        subtitle: Text(paleta.nombre, style: AppTheme.cuerpoSecundario),
         trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
       ),
     );
@@ -208,30 +170,6 @@ class _TarjetaPaleta extends StatelessWidget {
   }
 }
 
-class _FilaSistema extends StatelessWidget {
-  final SistemaTokens sistema;
-  final bool seleccionado;
-  final VoidCallback onTap;
-
-  const _FilaSistema({required this.sistema, required this.seleccionado, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(child: Text(sistema.nombre, style: AppTheme.cuerpo)),
-            if (seleccionado) Icon(Icons.check_circle_rounded, color: AppTheme.primary, size: 20),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Muestra en vivo los tokens activos: héroe, cifra, etiqueta, tarjeta y botón.
 class _VistaPrevia extends StatelessWidget {
   const _VistaPrevia();
@@ -252,11 +190,11 @@ class _VistaPrevia extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                GEtiqueta('Disponible', color: AppTheme.heroBlanco ? AppTheme.textMuted : AppTheme.heroMuted),
+                GEtiqueta('Disponible', color: AppTheme.heroMuted),
                 const SizedBox(height: 4),
                 Text(
                   '\$ 1.250.000',
-                  style: AppTheme.display.copyWith(color: AppTheme.heroBlanco ? AppTheme.textPrimary : AppTheme.heroNum),
+                  style: AppTheme.display.copyWith(color: AppTheme.heroNum),
                 ),
               ],
             ),

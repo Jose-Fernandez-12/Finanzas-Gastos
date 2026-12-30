@@ -30,6 +30,7 @@ class TarjetaDetalleScreen extends ConsumerStatefulWidget {
 class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
   late dynamic _tarjeta = widget.tarjeta;
   List<dynamic> _compras = [];
+  List<Map<String, dynamic>> _pagadas = [];
   bool _loading = true;
 
   @override
@@ -43,6 +44,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     try {
       final tId = _tarjeta.id;
       final data = await LocalRepository.instance.getComprasTarjeta(tId); // Reemplazar con DAO
+      final pagadas = await LocalRepository.instance.getCuotasPagadas(tId);
       if (!mounted) return;
       ref.refrescarDatos();
 
@@ -62,11 +64,39 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
       }).toList();
 
       if (mounted) {
-        setState(() { _compras = activas; _loading = false; });
+        setState(() { _compras = activas; _pagadas = pagadas; _loading = false; });
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _deshacerPago(BuildContext context, Map<String, dynamic> q) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.undo_rounded,
+          titulo: '¿Dejarla pendiente otra vez?',
+          detalle: '${q['descripcion']} · ${formatCOP((q['valor_cuota'] as num).toDouble())}. '
+              'Úsalo si la marcaste por error: el saldo de tus cuentas no cambia.',
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Dejar pendiente',
+          onSecundario: () => Navigator.pop(ctx, false),
+          onPrincipal: () => Navigator.pop(ctx, true),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final res = await LocalRepository.instance.deshacerPagoCuota(q['id'] as int);
+    if (!context.mounted) return;
+    if (res['ok'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${res['error']}')));
+      return;
+    }
+    await _recargarTodo();
   }
 
   /// Paga la próxima cuota pendiente de la tarjeta (acción «Pagar cuota» del tablero).
@@ -278,6 +308,24 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
                           onTapCuota: (cuota) {},
                         ),
                       )),
+                if (_pagadas.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  GSeccion(titulo: 'Pagadas hace poco', padding: const EdgeInsets.fromLTRB(4, 0, 4, 8)),
+                  GLista(filas: [
+                    for (final q in _pagadas)
+                      GFila(
+                        leading: const GIcono(Icons.check_rounded, tono: GTono.entrada),
+                        titulo: '${q['descripcion']}',
+                        meta: '${formatCOP((q['valor_cuota'] as num).toDouble())} · cuota ${q['numero_cuota']} de ${q['num_cuotas']} · ${q['fecha_pago_real']}',
+                        trailing: TextButton(
+                          style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                          onPressed: () => _deshacerPago(context, q),
+                          child: const Text('Deshacer'),
+                        ),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                ],
                 // Tablero: fechas de corte y pago al pie de la sección.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
