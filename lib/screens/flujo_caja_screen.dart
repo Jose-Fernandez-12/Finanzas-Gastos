@@ -150,10 +150,12 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
         GAviso(
           icono: Icons.payments_rounded,
           tono: d.nomina.isEmpty ? GTono.alerta : GTono.entrada,
-          titulo: d.nomina.isEmpty ? 'Añade tu nómina' : 'Nómina: ${formatCOP(d.nomina.first.monto)}',
+          titulo: d.nomina.isEmpty ? 'Añade tu nómina' : 'Nómina: mínimo ${formatCOP(d.nomina.first.monto)}',
           meta: d.nomina.isEmpty
               ? 'Sin ella el cálculo solo ve lo que sale'
-              : 'Los días ${d.nomina.map((n) => n.dia).join(' y ')} de cada mes',
+              : d.ultimaNomina == null
+                  ? 'Los días ${d.nomina.map((n) => n.dia).join(' y ')} de cada mes'
+                  : 'Recibiste ${formatCOP(d.ultimaNomina!.monto)} el ${formatDiaMes(d.ultimaNomina!.fecha)}',
           onTap: () => _editarNomina(d),
         ),
         if (d.gastoDiario > 0) ...[
@@ -277,7 +279,11 @@ class _FormNominaState extends State<_FormNomina> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Solo se usa para prever tu saldo; no se suma a tus ingresos.', style: AppTheme.cuerpoSecundario),
+          Text(
+            'Si te pagan distinto cada vez (turnos, recargos, horas extra), pon lo que recibes seguro. '
+            'Cuando registres el pago real, ese monto reemplaza al previsto.',
+            style: AppTheme.cuerpoSecundario,
+          ),
           const SizedBox(height: AppTheme.espacioLg),
           GSegmentado(
             opciones: const ['Mensual', 'Quincenal'],
@@ -286,7 +292,7 @@ class _FormNominaState extends State<_FormNomina> {
           ),
           const SizedBox(height: AppTheme.espacioLg),
           GCampo(
-            etiqueta: _quincenal ? 'Monto de cada quincena' : 'Monto al mes',
+            etiqueta: _quincenal ? 'Mínimo de cada quincena' : 'Mínimo al mes',
             child: TextField(
               controller: _monto,
               keyboardType: TextInputType.number,
@@ -297,7 +303,7 @@ class _FormNominaState extends State<_FormNomina> {
           ),
           if (widget.actual.isEmpty && widget.sugerida > 0) ...[
             const SizedBox(height: 6),
-            Text('Propuesto con tu salario más bajo reciente. Cámbialo si no es tu pago normal.', style: AppTheme.cuerpoSecundario),
+            Text('Propuesto con tu pago más bajo reciente. Bájalo si a veces recibes menos.', style: AppTheme.cuerpoSecundario),
           ],
           const SizedBox(height: AppTheme.espacioLg),
           Row(children: [

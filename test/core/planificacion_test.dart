@@ -94,11 +94,32 @@ void main() {
       expect(fechasMensuales(30, hoy, DateTime(2027, 2, 28)),
           [DateTime(2026, 12, 30), DateTime(2027, 1, 30), DateTime(2027, 2, 28)]);
     });
-    test('una nómina ya recibida no se espera otra vez', () {
-      final r = [(fecha: DateTime(2026, 12, 28), monto: 1600.0)];
-      expect(ingresoYaLlego(DateTime(2026, 12, 30), 1600, r), isTrue);
-      expect(ingresoYaLlego(DateTime(2027, 1, 15), 1600, r), isFalse);
-      expect(ingresoYaLlego(DateTime(2026, 12, 30), 5000, r), isFalse);
+    group('nómina variable', () {
+      ({List<DateTime> pendientes, PagoRecibido? ultimo}) cruce(DateTime hoy, List<PagoRecibido> r,
+              {List<int> dias = const [15, 30], DateTime? hasta}) =>
+          cruzarNomina(dias: dias, minimo: 1200, recibidos: r, hoy: hoy, hasta: hasta ?? DateTime(2027, 1, 20));
+      final previos = [(fecha: DateTime(2026, 12, 15), monto: 3000.0)];
+
+      test('el pago real, mayor que el mínimo, reemplaza al previsto', () {
+        final r = cruce(DateTime(2026, 12, 30), [...previos, (fecha: DateTime(2026, 12, 30), monto: 1500.0)]);
+        expect(r.pendientes, [DateTime(2027, 1, 15)]);
+        expect(r.ultimo!.monto, 1500);
+      });
+      test('las horas extra pagadas aparte no cuentan como la quincena', () {
+        final r = cruce(DateTime(2026, 12, 29), [...previos, (fecha: DateTime(2026, 12, 29), monto: 300.0)]);
+        expect(r.pendientes, [DateTime(2026, 12, 30), DateTime(2027, 1, 15)]);
+      });
+      test('atrasada: se sigue esperando 5 días y luego se empareja', () {
+        expect(cruce(DateTime(2027, 1, 2), previos).pendientes, [DateTime(2026, 12, 30), DateTime(2027, 1, 15)]);
+        expect(cruce(DateTime(2027, 1, 5), previos).pendientes, [DateTime(2027, 1, 15)]);
+        final r = cruce(DateTime(2027, 1, 2), [...previos, (fecha: DateTime(2027, 1, 2), monto: 1300.0)]);
+        expect(r.pendientes, [DateTime(2027, 1, 15)]);
+      });
+      test('un pago no cubre dos días de pago cercanos', () {
+        final r = cruce(DateTime(2026, 12, 16), [(fecha: DateTime(2026, 12, 15), monto: 1300.0)],
+            dias: [10, 20], hasta: DateTime(2026, 12, 31));
+        expect(r.pendientes, [DateTime(2026, 12, 20)]);
+      });
     });
   });
 }
