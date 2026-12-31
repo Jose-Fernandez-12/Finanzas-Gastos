@@ -28,46 +28,53 @@ class LocalRepository {
 
   Future<void>? _facturacionEnCurso;
 
-  /// Factura la cuota de manejo del mes de cada tarjeta activa (idempotente:
-  /// no la duplica si ya existe la compra del mes).
-  Future<void> facturarCuotasManejo() {
+  /// Factura la cuota de manejo del mes de cada tarjeta activa, el día antes del
+  /// corte: así entra en ese extracto, como la cobra el banco. Una vez por mes
+  /// (`manejo_cobrado`), aunque luego se elimine el cargo.
+  Future<void> facturarCuotasManejo({DateTime? hoy}) {
     // Evita que dos llamadas simultáneas (dashboard y notificaciones)
     // pasen el chequeo de "ya existe" a la vez y dupliquen el cobro.
     return _facturacionEnCurso ??=
-        _facturarCuotasManejo().whenComplete(() => _facturacionEnCurso = null);
+        _facturarCuotasManejo(hoy ?? DateTime.now()).whenComplete(() => _facturacionEnCurso = null);
   }
 
-  Future<void> _facturarCuotasManejo() async {
+  /// Día en que se cobra la cuota de manejo del mes de [hoy].
+  static DateTime _cobroManejo(DateTime hoy, int corte) {
+    final ultimo = DateTime(hoy.year, hoy.month + 1, 0).day;
+    return DateTime(hoy.year, hoy.month, min(corte, ultimo) - 1);
+  }
+
+  /// Valor inicial de `manejo_cobrado` al activar la cuota de manejo: si la de
+  /// este mes ya se cobró, está en el extracto y se empieza el mes que viene.
+  static String? _manejoYaCobrado(int corte) {
+    final hoy = DateTime.now();
+    return hoy.isBefore(_cobroManejo(hoy, corte)) ? null : DateFormat('yyyy-MM').format(hoy);
+  }
+
+  Future<void> _facturarCuotasManejo(DateTime hoy) async {
     try {
-      final now = DateTime.now();
-      final mesActual = "${now.year}-${now.month.toString().padLeft(2, '0')}";
-      final descCuota = 'Cuota Manejo $mesActual';
-
-      final tarjetasData = await DatabaseService.instance.query("SELECT * FROM tarjetas_credito WHERE activa = 1 AND cuota_manejo > 0");
-      for (var t in tarjetasData) {
-        final cuota = (t['cuota_manejo'] as num).toDouble();
-        final tarjetaId = t['id'];
-
-        // Verificar si ya se cobró este mes
-        final exist = await DatabaseService.instance.query(
-          "SELECT id FROM compras_tarjeta WHERE tarjeta_id = ? AND descripcion = ?",
-          [tarjetaId, descCuota]
-        );
-        
-        if (exist.isEmpty) {
-          // Crear la compra a 1 cuota
-          await createCompra(tarjetaId, {
-            'descripcion': descCuota,
-            'comercio': t['banco'],
-            'monto_total': cuota,
-            'num_cuotas': 1,
-            'tasa_ingresada': 0.0,
-            'tipo_tasa': 'MENSUAL',
-            'fecha_compra': now.toIso8601String().split('T')[0],
-            'es_avance': false,
-            'categoria_id': 9, // Otros
-            'notas': 'Cobro automático de cuota de manejo'
-          });
+      final mes = DateFormat('yyyy-MM').format(hoy);
+      final tarjetas = await DatabaseService.instance.query(
+          "SELECT * FROM tarjetas_credito WHERE activa = 1 AND cuota_manejo > 0 AND COALESCE(manejo_cobrado, '') < ?",
+          [mes]);
+      for (final t in tarjetas) {
+        final fecha = _cobroManejo(hoy, (t['fecha_corte'] as num).toInt());
+        if (hoy.isBefore(fecha)) continue;
+        final r = await createCompra(t['id'] as int, {
+          'descripcion': 'Cuota Manejo $mes',
+          'comercio': t['banco'],
+          'monto_total': (t['cuota_manejo'] as num).toDouble(),
+          'num_cuotas': 1,
+          'tasa_ingresada': 0.0,
+          'tipo_tasa': 'MENSUAL',
+          'fecha_compra': DateFormat('yyyy-MM-dd').format(fecha),
+          'es_avance': false,
+          'categoria_id': 9, // Otros
+          'notas': 'Cobro automático de cuota de manejo'
+        });
+        if (r['ok'] == true) {
+          await DatabaseService.instance
+              .update('tarjetas_credito', {'manejo_cobrado': mes}, where: 'id = ?', whereArgs: [t['id']]);
         }
       }
     } catch (_) {}
@@ -317,6 +324,7 @@ class LocalRepository {
         'tasa_interes_mensual': data['tasa_interes_mensual'] ?? 0,
         'cupo_avances_total': data['cupo_avances_total'] ?? 0,
         'cuota_manejo': data['cuota_manejo'] ?? 0,
+        'manejo_cobrado': _manejoYaCobrado((data['fecha_corte'] as num).toInt()),
         'color': data['color'] ?? '#1976D2',
         'notas': data['notas']
       });
@@ -329,7 +337,11 @@ class LocalRepository {
       await txn.rawUpdate(
           'UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible + ? - cupo_total WHERE id = ?',
           [data['cupo_total'], id]);
+      final antes = (await txn.query('tarjetas_credito', where: 'id = ?', whereArgs: [id])).firstOrNull;
+      final activaManejo = (antes?['cuota_manejo'] as num? ?? 0) <= 0 && (data['cuota_manejo'] as num? ?? 0) > 0;
       await txn.update('tarjetas_credito', {
+        if (activaManejo)
+          'manejo_cobrado': _manejoYaCobrado((data['fecha_corte'] as num).toInt()) ?? antes?['manejo_cobrado'],
         'banco': data['banco'],
         'nombre_tarjeta': data['nombre_tarjeta'],
         'cupo_total': data['cupo_total'],
@@ -517,6 +529,25 @@ class LocalRepository {
     } catch (e) {
       return {'ok': false, 'error': e.toString()};
     }
+  }
+
+  /// Elimina una compra registrada por error y devuelve su cupo. Con cuotas ya
+  /// pagadas no: borraría pagos que sí se hicieron.
+  Future<Map<String, dynamic>> eliminarCompra(int compraId) {
+    return DatabaseService.instance.transaction((txn) async {
+      final compra = (await txn.query('compras_tarjeta', where: 'id = ?', whereArgs: [compraId])).firstOrNull;
+      if (compra == null) return {'ok': false, 'error': 'Compra no encontrada.'};
+      final pagadas = await txn.query('cuotas_amortizacion',
+          where: "compra_id = ? AND UPPER(estado) = 'PAGADA'", whereArgs: [compraId], limit: 1);
+      if (pagadas.isNotEmpty) return {'ok': false, 'error': 'Esta compra ya tiene cuotas pagadas.'};
+      await txn.rawUpdate(
+        "UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible + ?, actualizado_en = datetime('now') WHERE id = ?",
+        [compra['saldo_capital'], compra['tarjeta_id']],
+      );
+      await txn.delete('cuotas_amortizacion', where: 'compra_id = ?', whereArgs: [compraId]);
+      await txn.delete('compras_tarjeta', where: 'id = ?', whereArgs: [compraId]);
+      return {'ok': true};
+    });
   }
 
   Future<void> pagarCuota(int tarjetaId, int compraId, int cuotaId) async {

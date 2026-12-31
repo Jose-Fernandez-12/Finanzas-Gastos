@@ -465,6 +465,35 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
     );
   }
 
+  Future<void> _eliminar(BuildContext context) async {
+    final c = widget.compra;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.delete_outline_rounded,
+          titulo: '¿Eliminar esta compra?',
+          detalle: '${c['descripcion']} · ${formatCOP((c['monto_total'] as num).toDouble())}. '
+              'Se borra con sus cuotas y el cupo vuelve a quedar disponible.',
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Eliminar',
+          onSecundario: () => Navigator.pop(ctx, false),
+          onPrincipal: () => Navigator.pop(ctx, true),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final res = await LocalRepository.instance.eliminarCompra(c['id'] as int);
+    if (!context.mounted) return;
+    if (res['ok'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${res['error']}')));
+      return;
+    }
+    widget.onPagoCuota();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.compra;
@@ -644,6 +673,13 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
                       } : null,
                     );
                   }),
+                  if (cuotasPendientes.length == cuotas.length)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(minimumSize: const Size(44, 44), foregroundColor: AppTheme.negColor),
+                      onPressed: () => _eliminar(context),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      label: const Text('Eliminar compra'),
+                    ),
                 ],
               ),
             ),
