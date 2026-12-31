@@ -153,6 +153,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
     final sim = AmortizationCalculator.simularAbonoCascadaTarjeta(
       cuotasPendientes: _cuotasPendientes,
       montoAbono: _montoIngresado,
+      mesActual: mesActual(),
     );
 
     final capitalAmortizado = sim['capitalAmortizado'] as double;
@@ -160,7 +161,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
     final cuotasPagadas = (sim['cuotasPagadas'] as List<Map<String, dynamic>>?) ?? [];
     final excedente = sim['excedenteCupo'] as double;
     final cupoDispo = (t.cupoDisponible as num?)?.toDouble() ?? 0.0;
-    final nuevoCupoSimulado = cupoDispo + _montoIngresado;
+    final nuevoCupoSimulado = cupoDispo + capitalAmortizado + excedente;
 
     return Container(
       decoration: BoxDecoration(

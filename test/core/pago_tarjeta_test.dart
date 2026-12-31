@@ -154,6 +154,45 @@ void main() {
       expect(await cuotas(), [('PAGADA', 1050.4), ('PENDIENTE', 309.0), ('PAGADA', 70.0)]);
     });
 
+    group('cupo', () {
+      Future<double> disponible() async =>
+          ((await db.query('SELECT cupo_disponible AS d FROM tarjetas_credito')).single['d'] as num).toDouble();
+      setUp(() => db.update('tarjetas_credito', {'cupo_disponible': 700.0})); // 2000 - (1000 + 300)
+
+      test('pagar libera el capital, no el interés', () async {
+        await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta);
+        expect(await disponible(), closeTo(1700, 0.01));
+      });
+
+      test('lo que se paga de más queda a favor', () async {
+        await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1400.4, cuentaId: cuenta);
+        expect(await disponible(), closeTo(2050, 0.01)); // 1050,40 + 300 y sobran 50
+      });
+
+      test('editar el cupo total no cambia la deuda', () async {
+        for (final total in [1500, 3000]) {
+          await repo.updateTarjeta(nu, {'banco': 'Nu', 'nombre_tarjeta': 'Nu Crédito', 'cupo_total': total,
+            'fecha_corte': 15, 'fecha_pago': 4, 'tasa_interes_mensual': 0, 'cupo_avances_total': 0, 'cuota_manejo': 0, 'color': '#fff'});
+          expect(await disponible(), total - 1300);
+        }
+      });
+
+      test('marcar dos veces la misma cuota libera el cupo una sola vez', () async {
+        final q = (await db.query('SELECT * FROM cuotas_amortizacion ORDER BY id')).first;
+        for (var i = 0; i < 2; i++) {
+          await repo.pagarCuota(nu, q['compra_id'] as int, q['id'] as int);
+        }
+        expect(await disponible(), 1700);
+      });
+
+      test('al actualizar la app se corrige el cupo descuadrado', () async {
+        await db.update('tarjetas_credito', {'cupo_disponible': 2001.995});
+        await db.execute('PRAGMA user_version = 7');
+        await db.cerrar();
+        expect(await disponible(), 700);
+      });
+    });
+
     test('el mismo pago avisado dos veces se rechaza', () async {
       await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta);
       expect((await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta))['ok'], false);

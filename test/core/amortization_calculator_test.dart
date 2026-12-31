@@ -121,6 +121,19 @@ void main() {
       expect(r['totalCuotasImpactadas'], 2);
     });
 
+    test('la cuota que vence este mes paga su interés', () {
+      final r = AmortizationCalculator.simularAbonoCascadaTarjeta(
+        cuotasPendientes: [
+          {...cuotas[0], 'fecha_vencimiento': '2026-05-04'},
+          {...cuotas[1], 'fecha_vencimiento': '2026-06-04'},
+        ],
+        montoAbono: 110,
+        mesActual: '2026-05',
+      );
+      expect((r['capitalAmortizado'], r['interesAhorrado'], r['excedenteCupo']), (100.0, 0.0, 0.0));
+      expect((r['cuotasPagadas'] as List), hasLength(1));
+    });
+
     test('el sobrante después de pagar todo va a excedente de cupo', () {
       final r = AmortizationCalculator.simularAbonoCascadaTarjeta(
           cuotasPendientes: cuotas, montoAbono: 250);

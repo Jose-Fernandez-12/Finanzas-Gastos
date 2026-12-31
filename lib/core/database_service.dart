@@ -28,7 +28,9 @@ class DatabaseService {
   ///      (nómina prevista para el flujo de caja).
   /// - 7: `compras_tarjeta.actualizado_en` (en instalaciones nuevas faltaba y
   ///      pagar una cuota fallaba).
-  static const int schemaVersion = 7;
+  /// - 8: recalcula `tarjetas_credito.cupo_disponible` con lo que se debe de las
+  ///      compras: editar el cupo o pagar intereses lo descuadraba.
+  static const int schemaVersion = 8;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -341,7 +343,13 @@ class DatabaseService {
     if (oldVersion < 7) {
       await _addColumnIfMissing(db, 'compras_tarjeta', 'actualizado_en', 'TEXT');
     }
-    // Próximas migraciones: if (oldVersion < 8) { ... }
+    if (oldVersion < 8) {
+      await db.execute('''
+        UPDATE tarjetas_credito SET cupo_disponible = cupo_total - (
+          SELECT COALESCE(SUM(c.saldo_capital), 0) FROM compras_tarjeta c
+          WHERE c.tarjeta_id = tarjetas_credito.id AND c.cuota_actual <= c.num_cuotas)''');
+    }
+    // Próximas migraciones: if (oldVersion < 9) { ... }
   }
 
   Future<void> _migrarV6(Database db) async {

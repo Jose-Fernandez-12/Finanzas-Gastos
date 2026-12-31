@@ -325,6 +325,10 @@ class LocalRepository {
 
   Future<void> updateTarjeta(int id, Map<String, dynamic> data) async {
     await DatabaseService.instance.transaction((txn) async {
+      // Cambiar el cupo no cambia lo que se debe: el disponible se mueve igual.
+      await txn.rawUpdate(
+          'UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible + ? - cupo_total WHERE id = ?',
+          [data['cupo_total'], id]);
       await txn.update('tarjetas_credito', {
         'banco': data['banco'],
         'nombre_tarjeta': data['nombre_tarjeta'],
@@ -517,10 +521,11 @@ class LocalRepository {
 
   Future<void> pagarCuota(int tarjetaId, int compraId, int cuotaId) async {
     await DatabaseService.instance.transaction((txn) async {
-      await txn.rawUpdate(
+      final marcadas = await txn.rawUpdate(
         "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ? AND compra_id = ? AND estado = 'PENDIENTE'",
         [cuotaId, compraId]
       );
+      if (marcadas == 0) return; // ya estaba pagada: no liberar el cupo dos veces
       final cuota = (await txn.rawQuery("SELECT * FROM cuotas_amortizacion WHERE id = ?", [cuotaId])).firstOrNull;
       if (cuota != null) {
         await txn.rawUpdate(
@@ -791,16 +796,11 @@ class LocalRepository {
         }
       }
 
-      // 4. Liberar cupo disponible en la tarjeta
-      // Todo el dinero abonado (capital amortizado + excedente de saldo a favor) libera cupo disponible
-      final double cupoLiberado = monto;
-      final double cupoTotal = (tarjeta['cupo_total'] as num?)?.toDouble() ?? 0.0;
-      final double cupoActual = (tarjeta['cupo_disponible'] as num?)?.toDouble() ?? 0.0;
-      final double nuevoCupo = min(cupoTotal + (monto - capitalAmortizadoTotal), cupoActual + cupoLiberado);
-
+      // 4. Liberar cupo: el capital pagado y lo que sobre como saldo a favor.
+      // El interés no: nunca ocupó cupo.
       await txn.rawUpdate(
-        "UPDATE tarjetas_credito SET cupo_disponible = ?, actualizado_en = datetime('now') WHERE id = ?",
-        [nuevoCupo, tarjetaId]
+        "UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible + ?, actualizado_en = datetime('now') WHERE id = ?",
+        [capitalAmortizadoTotal + saldoRestante, tarjetaId]
       );
 
       // 5. Si se especificó un sobre de presupuesto, registrar el egreso
