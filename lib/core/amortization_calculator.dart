@@ -152,9 +152,12 @@ class AmortizationCalculator {
 
   /// Simula la distribución de un pago libre en cascada (estilo Nu / RappiCard)
   /// sobre una lista de cuotas pendientes de toda la tarjeta.
+  /// [mesActual] ('yyyy-MM'): las cuotas que vencen hasta ese mes ya causaron su
+  /// interés y lo pagan, igual que al registrar el abono.
   static Map<String, dynamic> simularAbonoCascadaTarjeta({
     required List<Map<String, dynamic>> cuotasPendientes,
     required double montoAbono,
+    String? mesActual,
   }) {
     if (montoAbono <= 0 || cuotasPendientes.isEmpty) {
       return {
@@ -179,16 +182,20 @@ class AmortizationCalculator {
       final cap = (cuota['valor_capital'] as num?)?.toDouble() ?? 0.0;
       final intVal = (cuota['valor_interes'] as num?)?.toDouble() ?? 0.0;
 
+      final vence = '${cuota['fecha_vencimiento'] ?? ''}';
+      final causado = mesActual != null && vence.length >= 7 && vence.substring(0, 7).compareTo(mesActual) <= 0;
+      final interesACobrar = causado ? intVal : 0.0;
+
       // Al anticipar, el costo para liquidar la cuota es solo el capital (ahorrando el interés futuro)
-      if (saldoRestante >= cap - 0.001) {
+      if (saldoRestante >= cap + interesACobrar - 0.001) {
         // Cubre la cuota completamente
         cuotasPagadas.add(cuota);
         capitalAmortizado += cap;
-        interesAhorrado += intVal;
-        saldoRestante -= cap;
+        interesAhorrado += intVal - interesACobrar;
+        saldoRestante -= cap + interesACobrar;
       } else {
-        // Cubre parcialmente esta cuota
-        final abonoParcial = saldoRestante;
+        // Cubre parcialmente esta cuota (primero el interés)
+        final abonoParcial = max(0.0, saldoRestante - interesACobrar);
         cuotaParcial = {
           'cuota': cuota,
           'abonoCapital': abonoParcial,

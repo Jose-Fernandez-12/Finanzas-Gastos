@@ -2,7 +2,7 @@ name: gastos_e_ingresos
 description: "App de Finanzas Personales — Ingresos, Gastos, Tarjetas, Ahorros y Cuentas por Cobrar."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.12.2
