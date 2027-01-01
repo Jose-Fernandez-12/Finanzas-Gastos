@@ -70,7 +70,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           ),
           Expanded(
             child: profileState.perfilActivoId == 'perfil_reporte'
-                ? const ReporteDetalladoView()
+                ? const ReporteDetalladoView(embebido: true)
                 : _buildContent(advData, profileState.modulosActivos),
           ),
         ],
@@ -136,9 +136,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           children: [
             Icon(Icons.layers_rounded, color: AppTheme.primary, size: 15),
             const SizedBox(width: 5),
-            Text(
-              profileState.perfilActivo.nombre,
-              style: TextStyle(color: AppTheme.primaryTexto, fontSize: 12, fontWeight: FontWeight.w700),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Text(
+                profileState.perfilActivo.nombre,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: AppTheme.primaryTexto, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
             ),
             const SizedBox(width: 3),
             Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.primary, size: 16),

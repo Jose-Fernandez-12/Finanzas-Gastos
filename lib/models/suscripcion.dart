@@ -119,6 +119,9 @@ class Suscripcion {
     }
   }
 
+  /// Costo mensual equivalente segun la frecuencia (coincide con [ResumenMensual]).
+  double get costoMensual => costoAnual / 12.0;
+
   /// Devuelve el color de marca de servicios conocidos
   static String colorParaServicio(String nombre) {
     final n = nombre.toLowerCase();

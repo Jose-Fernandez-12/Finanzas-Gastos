@@ -16,7 +16,8 @@ const _mesesAbrev = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'se
 /// egresos (donut), tarjetas, metas de ahorro, deudores en mora y cuotas de 45 días.
 /// La liquidez a fin de mes se conserva como resumen propio de la app.
 class ReporteDetalladoView extends ConsumerWidget {
-  const ReporteDetalladoView({super.key});
+  final bool embebido;
+  const ReporteDetalladoView({super.key, this.embebido = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,7 +36,8 @@ class ReporteDetalladoView extends ConsumerWidget {
           final ingresos = (cap['ingresos_mes'] as num).toDouble();
           final gastosFijos = (cap['total_gastos_fijos'] as num).toDouble();
           final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num).toDouble();
-          final totalEgresos = gastosFijos + cuotasTarj;
+          final suscripciones = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
+          final totalEgresos = gastosFijos + cuotasTarj + suscripciones;
           final liquidez = (cap['liquidez_disponible'] as num).toDouble();
           final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
 
@@ -49,14 +51,21 @@ class ReporteDetalladoView extends ConsumerWidget {
           final libre = liquidez > 0 ? liquidez : 0.0;
 
           return ListView(
-            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 100),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              embebido ? 12 : MediaQuery.of(context).padding.top + 4,
+              16,
+              100,
+            ),
             children: [
-              GCabeceraSecundaria(
-                titulo: 'Reporte detallado',
-                tooltipVolver: 'Volver',
-                onVolver: () => Navigator.maybePop(context),
-              ),
-              const SizedBox(height: 8),
+              if (!embebido) ...[
+                GCabeceraSecundaria(
+                  titulo: 'Reporte detallado',
+                  tooltipVolver: 'Volver',
+                  onVolver: () => Navigator.maybePop(context),
+                ),
+                const SizedBox(height: 8),
+              ],
 
               // Descargar PDF (bloque arriba, como el tablero)
               FilledButton.icon(
@@ -71,7 +80,7 @@ class ReporteDetalladoView extends ConsumerWidget {
                 label: const Text('Descargar PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
 
-              // 1. Ingresos frente a egresos (donut: gastos, cuotas y libre)
+              // 1. Ingresos frente a egresos (donut: gastos, cuotas, suscripciones y libre)
               _Seccion(titulo: 'Ingresos frente a egresos'),
               GTarjeta(
                 child: ingresos > 0
@@ -81,6 +90,7 @@ class ReporteDetalladoView extends ConsumerWidget {
                         items: [
                           ('Gastos', gastosFijos, AppTheme.chart(3)),
                           ('Cuotas y abonos', cuotasTarj, AppTheme.chart(4)),
+                          if (suscripciones > 0) ('Suscripciones', suscripciones, AppTheme.chart(5)),
                           ('Libre', libre, AppTheme.chartHi),
                         ],
                       )
@@ -253,8 +263,13 @@ class _FilaMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meta = (mapa['meta'] as num?)?.toDouble() ?? 0;
+    final meta = ((mapa['meta_monto'] ?? mapa['meta']) as num?)?.toDouble() ?? 0;
     final actual = (mapa['monto_actual'] as num?)?.toDouble() ?? 0;
+    final nombreRaw = mapa['nombre']?.toString().trim();
+    final nombreFallback = mapa['nombre_bolsillo']?.toString().trim();
+    final titulo = (nombreRaw != null && nombreRaw.isNotEmpty)
+        ? nombreRaw
+        : (nombreFallback != null && nombreFallback.isNotEmpty ? nombreFallback : 'Ahorro');
     final pct = meta > 0 ? (actual / meta) : 0.0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -266,7 +281,7 @@ class _FilaMeta extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('${mapa['nombre_bolsillo'] ?? 'Ahorro'}',
+                  child: Text(titulo,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
@@ -277,7 +292,12 @@ class _FilaMeta extends StatelessWidget {
             const SizedBox(height: 8),
             GBarra(valor: pct.clamp(0.0, 1.0), color: AppTheme.posColor, semantica: 'Avance de la meta'),
             const SizedBox(height: 6),
-            Text(meta > 0 ? 'Meta ${formatCOP(meta)}' : 'Sin meta', style: AppTheme.cuerpoSecundario),
+            Text(
+              meta > 0
+                  ? '${formatCOP(actual)} de ${formatCOP(meta)}'
+                  : (actual > 0 ? '${formatCOP(actual)} · Sin meta' : 'Sin meta'),
+              style: AppTheme.cuerpoSecundario,
+            ),
           ],
         ),
       ),

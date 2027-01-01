@@ -17,30 +17,32 @@ class PdfReportGenerator {
   static const deudaColor = PdfColor.fromInt(0xFFE8A100);
   static const bgLight = PdfColor.fromInt(0xFFF3F4F6);
 
-  static Future<void> generateAndSaveReport(material.BuildContext context, Map<String, dynamic> data) async {
-    material.ScaffoldMessenger.of(context).showSnackBar(
-      const material.SnackBar(content: material.Text('Generando reporte PDF con gráficas...')),
-    );
+  /// Suma los egresos mensuales de [cap] incluyendo suscripciones,
+  /// para que `ingresos - totalEgresos == liquidez_disponible`.
+  static double calcularTotalEgresos(Map<String, dynamic> cap) {
+    final gastosFijos = (cap['total_gastos_fijos'] as num?)?.toDouble() ?? 0.0;
+    final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num?)?.toDouble() ?? 0.0;
+    final suscripciones = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
+    return gastosFijos + cuotasTarj + suscripciones;
+  }
 
-    try {
-      final pdf = pw.Document();
+  static pw.Document buildDocument(Map<String, dynamic> data) {
+    final pdf = pw.Document();
 
-      final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
-      final ingresos = (cap['ingresos_mes'] as num).toDouble();
-      final gastosFijos = (cap['total_gastos_fijos'] as num).toDouble();
-      final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num).toDouble();
-      final totalEgresos = gastosFijos + cuotasTarj;
-      final liquidez = (cap['liquidez_disponible'] as num).toDouble();
-      final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
+    final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
+    final ingresos = (cap['ingresos_mes'] as num).toDouble();
+    final totalEgresos = calcularTotalEgresos(cap);
+    final liquidez = (cap['liquidez_disponible'] as num).toDouble();
+    final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
 
-      final totales = data['totales'] as Map<String, dynamic>;
-      final totalAhorros = (totales['total_ahorros'] as num).toDouble();
-      final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
-      final deudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
+    final totales = data['totales'] as Map<String, dynamic>;
+    final totalAhorros = (totales['total_ahorros'] as num).toDouble();
+    final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
+    final deudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
 
-      final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
+    final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
 
-      pdf.addPage(
+    pdf.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(32),
@@ -190,7 +192,16 @@ class PdfReportGenerator {
           },
         ),
       );
+      return pdf;
+  }
 
+  static Future<void> generateAndSaveReport(material.BuildContext context, Map<String, dynamic> data) async {
+    material.ScaffoldMessenger.of(context).showSnackBar(
+      const material.SnackBar(content: material.Text('Generando reporte PDF con gráficas...')),
+    );
+
+    try {
+      final pdf = buildDocument(data);
       final output = await getTemporaryDirectory();
       final file = File('${output.path}/Reporte_Financiero_Detallado.pdf');
       await file.writeAsBytes(await pdf.save());

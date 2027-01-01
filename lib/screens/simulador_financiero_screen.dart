@@ -31,6 +31,8 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   double _pctActual = 0;
   double _pctSimulado = 0;
   double _cuotaMensualSimulada = 0;
+  double _ingresosActuales = 0;
+  double _liquidezSimulada = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -161,9 +163,9 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
               children: [
                 _buildComparisonRow('Health score', _scoreActual!.score.toDouble(), _scoreSimulado!.score.toDouble(), suffix: '/100'),
                 Divider(height: 24, color: AppTheme.borderSoft),
-                _buildComparisonRow('Endeudamiento', _pctActual, _pctSimulado, suffix: '%'),
+                _buildComparisonRow('Endeudamiento', _pctActual, _pctSimulado, suffix: '%', menorEsMejor: true),
                 Divider(height: 24, color: AppTheme.borderSoft),
-                _buildComparisonRow('Cuota nueva', 0, _cuotaMensualSimulada, suffix: '', isCurrency: true),
+                _buildComparisonRow('Cuota nueva', 0, _cuotaMensualSimulada, suffix: '', isCurrency: true, menorEsMejor: true),
               ],
             ),
           ),
@@ -218,6 +220,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
         'porcentaje_endeudamiento': newPctEndeudamiento,
         'nivel_riesgo': NivelRiesgo.desdePorcentaje(newPctEndeudamiento).codigo,
       },
+      'balance': data['balance'],
       'totales': {
         'deuda_tarjetas': newDeudaTarjetas,
         'cuentas_cobrar': (totales['cuentas_cobrar'] as num?)?.toDouble() ?? 0.0,
@@ -230,14 +233,61 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     _scoreSimulado = calculateHealthScore(dataSimulado);
     _pctSimulado = newPctEndeudamiento;
     _cuotaMensualSimulada = cuotaMensual;
+    _ingresosActuales = ingresos;
+    _liquidezSimulada = newLiquidez;
 
     setState(() => _haSimulado = true);
   }
 
   Widget _buildResultCard() {
+    if (_ingresosActuales <= 0) {
+      return GTarjeta(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            const GIcono(Icons.info_outline_rounded, tono: GTono.alerta, tamano: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: GPildora('Sin datos de ingresos', tono: GTono.alerta),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Registra tus ingresos del mes para evaluar si esta cuota de ${formatCOP(_cuotaMensualSimulada)} es viable.',
+                    style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final diff = _scoreSimulado!.score - _scoreActual!.score;
-    final isGood = diff >= 0;
+    final isGood = diff >= 0 &&
+        _scoreSimulado!.score > 0 &&
+        _pctSimulado <= 40 &&
+        _liquidezSimulada >= 0;
     final tono = isGood ? GTono.entrada : GTono.salida;
+    final String detalleScore = diff > 0
+        ? 'subiría de ${_scoreActual!.score} a ${_scoreSimulado!.score} puntos'
+        : diff < 0
+            ? 'caería de ${_scoreActual!.score} a ${_scoreSimulado!.score} puntos'
+            : 'se mantiene en ${_scoreSimulado!.score} puntos';
+    final String mensaje;
+    if (!isGood && _liquidezSimulada < 0) {
+      mensaje = 'Tu health score $detalleScore, pero tu liquidez mensual quedaría en ${formatCOP(_liquidezSimulada)}.';
+    } else if (!isGood && _pctSimulado > 40) {
+      mensaje = 'Tu health score $detalleScore, pero tu endeudamiento llegaría a ${_pctSimulado.round()}%.';
+    } else {
+      mensaje = 'Tu health score $detalleScore.';
+    }
 
     return GTarjeta(
       padding: const EdgeInsets.all(16),
@@ -252,7 +302,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
                 GPildora(isGood ? 'Viable' : 'Riesgoso', tono: tono),
                 const SizedBox(height: 6),
                 Text(
-                  'Tu health score ${isGood ? "se mantiene" : "caería"} de ${_scoreActual!.score} a ${_scoreSimulado!.score} puntos.',
+                  mensaje,
                   style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
                 ),
               ],
@@ -263,13 +313,23 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     );
   }
 
-  Widget _buildComparisonRow(String label, double actual, double simulado, {required String suffix, bool isCurrency = false}) {
+  Widget _buildComparisonRow(
+    String label,
+    double actual,
+    double simulado, {
+    required String suffix,
+    bool isCurrency = false,
+    bool menorEsMejor = false,
+  }) {
     final diff = simulado - actual;
-    final isNeg = diff < 0;
-    // En endeudamiento bajar es bueno; en score y otras métricas subir es bueno.
-    final color = label == 'Endeudamiento'
-        ? (isNeg ? AppTheme.posColor : AppTheme.negColor)
-        : (isNeg ? AppTheme.negColor : AppTheme.posColor);
+    final Color color;
+    if (diff.abs() < 1e-6) {
+      color = AppTheme.textSecondary;
+    } else if (menorEsMejor) {
+      color = diff < 0 ? AppTheme.posColor : AppTheme.negColor;
+    } else {
+      color = diff > 0 ? AppTheme.posColor : AppTheme.negColor;
+    }
     String fmt(double v) => isCurrency ? formatCOP(v) : '${v.round()}$suffix';
 
     return Row(

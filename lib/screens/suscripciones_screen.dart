@@ -59,6 +59,27 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
     if (mounted) ref.refrescarDatos();
   }
 
+  Future<void> _registrarCobro(Suscripcion s) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await LocalRepository.instance.registrarCobroSuscripcion(s.id);
+      if (mounted && s.tarjetaId != null) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('${s.nombre} cargada a la tarjeta'),
+          backgroundColor: AppTheme.colorAlDia,
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('No se pudo registrar: $e'),
+          backgroundColor: AppTheme.colorGastos,
+        ));
+      }
+    }
+    if (mounted) ref.refrescarDatos();
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncData = ref.watch(suscripcionesProvider);
@@ -78,7 +99,7 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
             data: (lista) {
               final activas = lista.where((s) => s.activa == 1).toList();
               final inactivas = lista.where((s) => s.activa == 0).toList();
-              final totalMes = activas.fold<double>(0, (sum, s) => sum + s.monto);
+              final totalMes = activas.fold<double>(0, (sum, s) => sum + s.costoMensual);
               final totalAnual = activas.fold<double>(0, (sum, s) => sum + s.costoAnual);
               final mostradas = _vista == 0 ? activas : inactivas;
 
@@ -144,27 +165,7 @@ class _SuscripcionesScreenState extends ConsumerState<SuscripcionesScreen> {
                           suscripcion: s,
                           onEdit: () => _showForm(suscripcion: s),
                           onDelete: () => _confirmDelete(s),
-                          onRegistrarCobro: _vista == 0
-                              ? () async {
-                                  try {
-                                    await LocalRepository.instance.registrarCobroSuscripcion(s.id);
-                                    if (mounted && s.tarjetaId != null) {
-                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                        content: Text('${s.nombre} cargada a la tarjeta'),
-                                        backgroundColor: AppTheme.colorAlDia,
-                                      ));
-                                    }
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                        content: Text('No se pudo registrar: $e'),
-                                        backgroundColor: AppTheme.colorGastos,
-                                      ));
-                                    }
-                                  }
-                                  if (mounted) ref.refrescarDatos();
-                                }
-                              : null,
+                          onRegistrarCobro: _vista == 0 ? () => _registrarCobro(s) : null,
                         ),
                     ]),
                 ],

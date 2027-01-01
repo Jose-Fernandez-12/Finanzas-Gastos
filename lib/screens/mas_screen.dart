@@ -215,8 +215,8 @@ class _MasScreenState extends ConsumerState<MasScreen> {
   String _metaSuscripciones(List<Suscripcion>? subs) {
     if (subs == null) return 'Cargando…';
     final activas = subs.where((s) => s.activa == 1).toList();
-    final total = activas.fold<double>(0, (s, x) => s + x.monto);
-    return '${formatCOP(total)}/mes · ${activas.length} activas';
+    final total = activas.fold<double>(0, (s, x) => s + x.costoMensual);
+    return '${formatCOP(total)}/mes · ${activas.length} ${activas.length == 1 ? 'activa' : 'activas'}';
   }
 
   String _metaAhorros(List<dynamic>? metas) {
