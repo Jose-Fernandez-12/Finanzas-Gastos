@@ -34,7 +34,9 @@ class DatabaseService {
   ///      la cuota de manejo).
   /// - 10: tabla `pagos_cuenta_cobrar` + triggers de saldo/estado, índices de
   ///       consulta y reparación de `categoria_id` huérfanas (p. ej. 9).
-  static const int schemaVersion = 10;
+  /// - 11: `ingresos.extraordinario`, `suscripciones.fecha_fin_promo` y
+  ///       `monto_futuro`, `gastos_fijos.monto_estimado`, `monto_min` y `monto_max`.
+  static const int schemaVersion = 11;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -329,6 +331,7 @@ class DatabaseService {
     await _addColumnIfMissing(db, 'tarjetas_credito', 'manejo_cobrado', 'TEXT');
     await _ensureCuentasCobrarPagosSchema(db);
     await _ensureIndexesV10(db);
+    await _migrarV11(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -383,7 +386,21 @@ class DatabaseService {
         );
       }
     }
-    // Próximas migraciones: if (oldVersion < 11) { ... }
+    if (oldVersion < 11) {
+      await _migrarV11(db);
+    }
+    // Próximas migraciones: if (oldVersion < 12) { ... }
+  }
+
+  /// Columnas aditivas/nullable de v11: ingresos extraordinarios, promociones
+  /// en suscripciones y gastos estimados con rango opcional.
+  Future<void> _migrarV11(Database db) async {
+    await _addColumnIfMissing(db, 'ingresos', 'extraordinario', 'INTEGER');
+    await _addColumnIfMissing(db, 'suscripciones', 'fecha_fin_promo', 'TEXT');
+    await _addColumnIfMissing(db, 'suscripciones', 'monto_futuro', 'REAL');
+    await _addColumnIfMissing(db, 'gastos_fijos', 'monto_estimado', 'INTEGER DEFAULT 0');
+    await _addColumnIfMissing(db, 'gastos_fijos', 'monto_min', 'REAL');
+    await _addColumnIfMissing(db, 'gastos_fijos', 'monto_max', 'REAL');
   }
 
   /// Devuelve el id de la categoría de gasto «Otros» (o la primera activa si no

@@ -10,6 +10,7 @@ import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
+import '../core/reglas_mes.dart';
 import '../core/dao/cuentas_dao.dart';
 import '../providers/ingresos_provider.dart';
 
@@ -130,6 +131,13 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
                       for (final i in ([...ingresosList]..sort((a, b) => b.fecha.compareTo(a.fecha))))
                         _FilaIngreso(
                           ingreso: i,
+                          esExtraordinario: esIngresoExtraordinario(
+                            marca: i.extraordinario,
+                            esFijo: i.esFijo == 1,
+                            monto: i.monto,
+                            totalMes: total,
+                            cantidadMes: ingresosList.length,
+                          ),
                           onTap: () => _showForm(context, ref, ingreso: i),
                         ),
                     ]),
@@ -186,17 +194,35 @@ class _Clave extends StatelessWidget {
 /// Fila del historial de ingresos: icono de la categoría, descripción y monto.
 class _FilaIngreso extends StatelessWidget {
   final Ingreso ingreso;
+  final bool esExtraordinario;
   final VoidCallback onTap;
-  const _FilaIngreso({required this.ingreso, required this.onTap});
+  const _FilaIngreso({required this.ingreso, required this.esExtraordinario, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final fijo = ingreso.esFijo == 1 ? ' · Fijo mensual' : '';
+    final extra = esExtraordinario ? ' · Extraordinario' : '';
     return GFila(
-      leading: GIcono(getCategoryIcon(ingreso.categoriaIcono ?? 'trending_up'), tono: GTono.entrada),
+      leading: GIcono(
+        getCategoryIcon(ingreso.categoriaIcono ?? 'trending_up'),
+        tono: esExtraordinario ? GTono.alerta : GTono.entrada,
+      ),
       titulo: ingreso.descripcion ?? '',
-      meta: '${ingreso.categoriaNombre ?? 'General'}$fijo · ${formatFecha(ingreso.fecha)}',
-      trailing: GCifra('+${formatCOP(ingreso.monto)}', color: AppTheme.posColor, tamano: 15, peso: FontWeight.w700),
+      meta: '${ingreso.categoriaNombre ?? 'General'}$fijo$extra · ${formatFecha(ingreso.fecha)}',
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          GCifra('+${formatCOP(ingreso.monto)}', color: AppTheme.posColor, tamano: 15, peso: FontWeight.w700),
+          if (esExtraordinario) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Extraordinario',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.warnColor),
+            ),
+          ],
+        ],
+      ),
       chevron: true,
       onTap: onTap,
     );
@@ -222,6 +248,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
   List<Map<String, dynamic>> _cuentas = [];
   int?          _cuentaId; // null: no suma al saldo de ninguna cuenta
   bool          _esFijo  = true;
+  int?          _extraordinario; // null = automático, 0 = no, 1 = sí
   bool          _saving  = false;
 
   @override
@@ -250,6 +277,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
       _monto.text = i.monto == i.monto.roundToDouble() ? i.monto.toStringAsFixed(0) : i.monto.toString();
       _fecha.text = i.fecha;
       _esFijo = i.esFijo == 1;
+      _extraordinario = i.extraordinario;
     } else {
       if (_categorias.isNotEmpty) _categoriaId = _categorias[0]['id'] as int;
     }
@@ -356,6 +384,23 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                 contentPadding: EdgeInsets.zero,
               ),
             ),
+            const SizedBox(height: AppTheme.espacioMd),
+            GCampo(
+              etiqueta: 'Ingreso extraordinario',
+              child: DropdownButtonFormField<int?>(
+                initialValue: _extraordinario,
+                isExpanded: true,
+                decoration: GEntrada.texto(),
+                dropdownColor: AppTheme.bgCard,
+                style: TextStyle(color: AppTheme.textPrimary),
+                items: const [
+                  DropdownMenuItem<int?>(value: null, child: Text('Automático, según el monto')),
+                  DropdownMenuItem<int?>(value: 0, child: Text('No, es habitual')),
+                  DropdownMenuItem<int?>(value: 1, child: Text('Sí, es extraordinario')),
+                ],
+                onChanged: (v) => setState(() => _extraordinario = v),
+              ),
+            ),
             const SizedBox(height: AppTheme.espacioLg),
             GAcciones(
               textoSecundario: 'Cancelar',
@@ -418,6 +463,7 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
           'monto':        monto,
           'es_fijo':      _esFijo ? 1 : 0,
           'fecha':        _fecha.text,
+          'extraordinario': _extraordinario,
           // Sin cuentas cargadas no se toca la asociación existente.
           if (_cuentas.isNotEmpty) 'cuenta_id': _cuentaId,
         };

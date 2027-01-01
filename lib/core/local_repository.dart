@@ -108,7 +108,8 @@ class LocalRepository {
         'es_fijo': data['es_fijo'],
         'fecha': data['fecha'],
         'mes_referencia': data['mes_referencia'] ?? data['fecha']?.toString().substring(0, 7),
-        'notas': data['notas']
+        'notas': data['notas'],
+        'extraordinario': data['extraordinario'],
       });
       await _sincronizarCuentaIngreso(txn, id, data);
       return id;
@@ -127,6 +128,7 @@ class LocalRepository {
         'fecha': data['fecha'],
         'mes_referencia': data['mes_referencia'] ?? data['fecha']?.toString().substring(0, 7),
         'notas': data['notas'],
+        if (data.containsKey('extraordinario')) 'extraordinario': data['extraordinario'],
         'actualizado_en': DateTime.now().toIso8601String()
       }, where: 'id = ?', whereArgs: [id]);
       await _sincronizarCuentaIngreso(txn, id, data);
@@ -187,6 +189,9 @@ class LocalRepository {
         // Antes se descartaba aquí y ningún gasto llegaba a descontar de su sobre.
         'sobre_id': data['sobre_id'],
         'extraordinario': data['extraordinario'],
+        'monto_estimado': data['monto_estimado'] ?? 0,
+        'monto_min': data['monto_min'],
+        'monto_max': data['monto_max'],
         // Al registrar un gasto el usuario ya lo pagó, se marca como pagado hoy
         'fecha_ultimo_pago': hoy,
       });
@@ -216,7 +221,7 @@ class LocalRepository {
         'es_fijo': data['es_fijo'] ?? 1,
         // Lo que el formulario no manda se conserva: antes editar un gasto le
         // borraba las notas y lo movía al mes actual.
-        for (final campo in ['mes_referencia', 'notas', 'sobre_id', 'extraordinario'])
+        for (final campo in ['mes_referencia', 'notas', 'sobre_id', 'extraordinario', 'monto_estimado', 'monto_min', 'monto_max'])
           if (data.containsKey(campo)) campo: data[campo],
         'actualizado_en': DateTime.now().toIso8601String()
       }, where: 'id = ?', whereArgs: [id]);
@@ -253,22 +258,29 @@ class LocalRepository {
   }
 
   /// Marca el gasto como pagado hoy; con [cuentaId], el dinero sale de esa cuenta.
-  Future<void> pagarGastoFijo(int id, {int? cuentaId}) {
+  /// Si se indica [montoReal], actualiza también el monto registrado y el movimiento.
+  Future<void> pagarGastoFijo(int id, {int? cuentaId, double? montoReal}) async {
+    if (montoReal != null && montoReal <= 0) {
+      throw ArgumentError.value(montoReal, 'montoReal', 'Debe ser mayor que cero');
+    }
     final ahora = DateTime.now().toIso8601String();
-    return DatabaseService.instance.transaction((txn) async {
+    final fecha = ahora.split('T')[0];
+    await DatabaseService.instance.transaction((txn) async {
       final gasto = (await txn.query('gastos_fijos', where: 'id = ?', whereArgs: [id])).firstOrNull;
       if (gasto == null) return;
+      final montoFinal = montoReal ?? (gasto['monto'] as num).toDouble();
       await txn.update('gastos_fijos', {
-        'fecha_ultimo_pago': ahora.split('T')[0],
+        'fecha_ultimo_pago': fecha,
         'actualizado_en': ahora,
+        if (montoReal != null) 'monto': montoFinal,
       }, where: 'id = ?', whereArgs: [id]);
       if (cuentaId != null) {
         await CuentasDao.sincronizarGasto(txn, id,
             cuentaId: cuentaId,
-            monto: (gasto['monto'] as num).toDouble(),
-            fecha: ahora.split('T')[0],
+            monto: montoFinal,
+            fecha: fecha,
             descripcion: gasto['nombre'] as String?,
-            esFijo: true);
+            esFijo: (gasto['es_fijo'] ?? 1) == 1);
       }
     });
   }
@@ -1360,6 +1372,8 @@ class LocalRepository {
       'color':             data['color'] ?? '#4F46E5',
       'notas':             data['notas'],
       'tarjeta_id':        data['tarjeta_id'],
+      'fecha_fin_promo':   data['fecha_fin_promo'],
+      'monto_futuro':      data['monto_futuro'],
     });
   }
 
@@ -1373,6 +1387,8 @@ class LocalRepository {
       'color':             data['color'] ?? '#4F46E5',
       'notas':             data['notas'],
       'tarjeta_id':        data['tarjeta_id'],
+      for (final campo in ['fecha_fin_promo', 'monto_futuro'])
+        if (data.containsKey(campo)) campo: data[campo],
       'actualizado_en':    DateTime.now().toIso8601String(),
     }, where: 'id = ?', whereArgs: [id]);
   }

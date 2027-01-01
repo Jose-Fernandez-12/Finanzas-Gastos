@@ -53,8 +53,8 @@ void main() {
       final db = await dbService.database;
 
       final ver = await db.rawQuery('PRAGMA user_version');
-      expect(ver.first.values.first, 10);
-      expect(DatabaseService.schemaVersion, 10);
+      expect(ver.first.values.first, DatabaseService.schemaVersion);
+      expect(DatabaseService.schemaVersion, greaterThanOrEqualTo(10));
 
       final cols = await db.rawQuery('PRAGMA table_info(pagos_cuenta_cobrar)');
       expect(
@@ -421,7 +421,7 @@ void main() {
 
       // Al abrir con DatabaseService corre onUpgrade(9 -> 10)
       final db = await dbService.database;
-      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 10);
+      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, DatabaseService.schemaVersion);
 
       // GastosDao.getGastosFijos hace INNER JOIN con categorias_gasto: ahora retorna la fila reparada
       final gastos = await GastosDao.instance.getGastosFijos(mes: '2026-04');

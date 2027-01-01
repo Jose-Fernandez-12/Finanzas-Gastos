@@ -8,6 +8,9 @@ class Ingreso {
   final String fecha;
   final String mesReferencia;
   final String? notas;
+
+  /// 1 sí, 0 no, null automático (ver `esIngresoExtraordinario`).
+  final int? extraordinario;
   
   // Datos adicionales (JOIN)
   final String? categoriaNombre;
@@ -23,6 +26,7 @@ class Ingreso {
     required this.fecha,
     required this.mesReferencia,
     this.notas,
+    this.extraordinario,
     this.categoriaNombre,
     this.categoriaIcono,
     this.categoriaColor,
@@ -38,6 +42,7 @@ class Ingreso {
       fecha: map['fecha'],
       mesReferencia: map['mes_referencia'] ?? '',
       notas: map['notas'],
+      extraordinario: map['extraordinario'] as int?,
       categoriaNombre: map['categoria_nombre'],
       categoriaIcono: map['categoria_icono'],
       categoriaColor: map['categoria_color'],
@@ -54,6 +59,7 @@ class Ingreso {
       'fecha': fecha,
       'mes_referencia': mesReferencia,
       'notas': notas,
+      'extraordinario': extraordinario,
     };
   }
 }

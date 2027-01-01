@@ -14,6 +14,11 @@ class GastoFijo {
   /// 1 sí, 0 no, null automático (ver `esGastoExtraordinario`).
   final int? extraordinario;
 
+  /// 1 si el monto es estimado (se confirma el valor real al pagar).
+  final int montoEstimado;
+  final double? montoMin;
+  final double? montoMax;
+
   // Datos adicionales (JOIN)
   final String? categoriaNombre;
   final String? categoriaIcono;
@@ -32,6 +37,9 @@ class GastoFijo {
     required this.activo,
     this.fechaUltimoPago,
     this.extraordinario,
+    this.montoEstimado = 0,
+    this.montoMin,
+    this.montoMax,
     this.categoriaNombre,
     this.categoriaIcono,
     this.categoriaColor,
@@ -39,6 +47,9 @@ class GastoFijo {
 
   /// Compra con tarjeta detectada por un aviso (ver `ReglasMes.conTarjeta`).
   bool get conTarjeta => (notas ?? '').startsWith('Auto-detectado · TC ');
+
+  /// True si el gasto tiene monto estimado / variable.
+  bool get esEstimado => montoEstimado == 1;
 
   factory GastoFijo.fromMap(Map<String, dynamic> map) {
     return GastoFijo(
@@ -54,6 +65,9 @@ class GastoFijo {
       activo: map['activo'] ?? 1,
       fechaUltimoPago: map['fecha_ultimo_pago'],
       extraordinario: map['extraordinario'] as int?,
+      montoEstimado: (map['monto_estimado'] as num?)?.toInt() ?? 0,
+      montoMin: (map['monto_min'] as num?)?.toDouble(),
+      montoMax: (map['monto_max'] as num?)?.toDouble(),
       categoriaNombre: map['categoria_nombre'],
       categoriaIcono: map['categoria_icono'],
       categoriaColor: map['categoria_color'],
@@ -71,6 +85,9 @@ class GastoFijo {
       'notas': notas,
       'activo': activo,
       'fecha_ultimo_pago': fechaUltimoPago,
+      'monto_estimado': montoEstimado,
+      'monto_min': montoMin,
+      'monto_max': montoMax,
     };
     if (id != 0) map['id'] = id;
     if (sobreId != null) map['sobre_id'] = sobreId;

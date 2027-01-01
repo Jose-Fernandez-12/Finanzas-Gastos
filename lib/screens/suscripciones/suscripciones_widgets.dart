@@ -29,18 +29,48 @@ class _FilaSuscripcion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = suscripcion;
-    final prox = _proximoCobro(s, DateTime.now());
+    final hoy = DateTime.now();
+    final prox = _proximoCobro(s, hoy);
     final activa = s.activa == 1;
+    final montoHoy = s.montoEnFecha(hoy);
+    final diasPromo = s.diasParaFinPromo(hoy);
+    final vencePromo = activa && s.promoVencePronto(hoy);
+    final promoVencida = activa && diasPromo != null && diasPromo < 0;
+    final promoLejana = activa && diasPromo != null && diasPromo > 15;
+
+    final baseMeta = activa
+        ? 'Próximo cobro ${prox.day} ${_mesesCortos[prox.month - 1]}'
+        : 'Inactiva';
+    final promoMeta = vencePromo
+        ? ' · Promo vence ${diasPromo == 0 ? 'hoy' : 'en $diasPromo d'} → ${formatCOP(s.montoFuturo!)}'
+        : promoVencida
+            ? ' · Promo vencida (antes ${formatCOP(s.monto)})'
+            : promoLejana
+                ? ' · Promo hasta ${s.fechaFinPromo} → ${formatCOP(s.montoFuturo!)}'
+                : '';
+
     return GFila(
-      leading: const GIcono(Icons.autorenew_rounded),
+      leading: GIcono(
+        vencePromo ? Icons.warning_amber_rounded : Icons.autorenew_rounded,
+        tono: vencePromo ? GTono.alerta : GTono.neutral,
+      ),
       titulo: s.nombre,
-      meta: activa
-          ? 'Próximo cobro ${prox.day} ${_mesesCortos[prox.month - 1]}'
-          : 'Inactiva',
+      meta: '$baseMeta$promoMeta',
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GCifra(formatCOP(s.monto), tamano: 15, peso: FontWeight.w700),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              GCifra(formatCOP(montoHoy), tamano: 15, peso: FontWeight.w700),
+              if (vencePromo)
+                Text(
+                  'Sube a ${formatCOP(s.montoFuturo!)}',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.warnColor),
+                ),
+            ],
+          ),
           PopupMenuButton<String>(
             tooltip: 'Opciones',
             icon: Icon(Icons.more_vert_rounded, color: AppTheme.textMuted, size: 20),
@@ -79,6 +109,8 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
   final _form        = GlobalKey<FormState>();
   final _nombreCtrl  = TextEditingController();
   final _montoCtrl   = TextEditingController();
+  final _fechaFinPromoCtrl = TextEditingController();
+  final _montoFuturoCtrl   = TextEditingController();
   String _frecuencia = 'Mensual';
   int    _diaCobro   = 1;
   int    _recordDias = 1;
@@ -97,6 +129,12 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
       _diaCobro        = s.diaCobro;
       _recordDias      = s.recordatorioDias;
       _tarjetaId       = s.tarjetaId;
+      _fechaFinPromoCtrl.text = s.fechaFinPromo ?? '';
+      if (s.montoFuturo != null) {
+        _montoFuturoCtrl.text = s.montoFuturo == s.montoFuturo!.roundToDouble()
+            ? s.montoFuturo!.toStringAsFixed(0)
+            : s.montoFuturo!.toString();
+      }
     }
     LocalRepository.instance.getTarjetas().then((r) {
       if (mounted) setState(() => _tarjetas = List<Map<String, dynamic>>.from(r['data'] ?? []));
@@ -107,13 +145,34 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
   void dispose() {
     _nombreCtrl.dispose();
     _montoCtrl.dispose();
+    _fechaFinPromoCtrl.dispose();
+    _montoFuturoCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _elegirFechaFinPromo() async {
+    final actual = DateTime.tryParse(_fechaFinPromoCtrl.text.trim());
+    final hoy = DateTime.now();
+    final elegida = await showDatePicker(
+      context: context,
+      initialDate: actual ?? hoy.add(const Duration(days: 30)),
+      firstDate: DateTime(hoy.year - 2),
+      lastDate: DateTime(hoy.year + 10),
+    );
+    if (elegida != null && mounted) {
+      setState(() {
+        _fechaFinPromoCtrl.text =
+            '${elegida.year.toString().padLeft(4, '0')}-${elegida.month.toString().padLeft(2, '0')}-${elegida.day.toString().padLeft(2, '0')}';
+      });
+    }
   }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      final fechaFin = _fechaFinPromoCtrl.text.trim();
+      final montoFuturoTxt = _montoFuturoCtrl.text.trim();
       final data = {
         'nombre':            _nombreCtrl.text.trim(),
         'monto':             double.parse(_montoCtrl.text),
@@ -121,6 +180,8 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
         'frecuencia':        _frecuencia,
         'recordatorio_dias': _recordDias,
         'tarjeta_id':        _tarjetaId,
+        'fecha_fin_promo':   fechaFin.isEmpty ? null : fechaFin,
+        'monto_futuro':      montoFuturoTxt.isEmpty ? null : double.parse(montoFuturoTxt),
         'color':             Suscripcion.colorParaServicio(_nombreCtrl.text.trim()),
       };
       if (widget.existente != null) {
@@ -340,6 +401,65 @@ class _FormSuscripcionState extends State<_FormSuscripcion> {
                       )),
                 ],
                 onChanged: (v) => setState(() => _tarjetaId = v),
+              ),
+              const SizedBox(height: 12),
+
+              // Precio promocional opcional
+              TextFormField(
+                controller: _fechaFinPromoCtrl,
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: InputDecoration(
+                  labelText: 'Fin de promoción (opcional)',
+                  hintText: 'AAAA-MM-DD',
+                  prefixIcon: Icon(Icons.event_rounded, color: AppTheme.primary),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_fechaFinPromoCtrl.text.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Limpiar fecha',
+                          icon: Icon(Icons.close_rounded, color: AppTheme.textMuted),
+                          onPressed: () => setState(() => _fechaFinPromoCtrl.clear()),
+                        ),
+                      IconButton(
+                        tooltip: 'Elegir fecha',
+                        icon: Icon(Icons.calendar_today_rounded, color: AppTheme.primary, size: 18),
+                        onPressed: _elegirFechaFinPromo,
+                      ),
+                    ],
+                  ),
+                ),
+                onChanged: (_) => setState(() {}),
+                validator: (v) {
+                  final txt = (v ?? '').trim();
+                  if (txt.isEmpty) {
+                    return _montoFuturoCtrl.text.trim().isNotEmpty ? 'Indica cuándo vence la promo' : null;
+                  }
+                  if (DateTime.tryParse(txt) == null) return 'Usa formato AAAA-MM-DD';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _montoFuturoCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: InputDecoration(
+                  labelText: 'Monto después de la promo (\$)',
+                  hintText: '25900',
+                  prefixIcon: Icon(Icons.trending_up_rounded, color: AppTheme.primary),
+                  helperText: 'Opcional: se usará para avisarte y proyectar tu flujo.',
+                ),
+                validator: (v) {
+                  final txt = (v ?? '').trim();
+                  if (txt.isEmpty) {
+                    return _fechaFinPromoCtrl.text.trim().isNotEmpty ? 'Indica el nuevo monto' : null;
+                  }
+                  final parsed = double.tryParse(txt);
+                  if (parsed == null || parsed <= 0) return 'Monto inválido';
+                  return null;
+                },
               ),
               const SizedBox(height: 24),
 

@@ -76,7 +76,11 @@ class HeroDisponible extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         if (b.apertura.abs() >= 1) linea('Tenías al empezar', b.apertura),
-        linea('Ingresos', b.entradas),
+        if (b.cobrosRecibidos >= 1) ...[
+          linea('Ingresos', b.entradas - b.cobrosRecibidos),
+          linea('Cobros recibidos', b.cobrosRecibidos),
+        ] else
+          linea('Ingresos', b.entradas),
         linea('Gastos', -b.otrasSalidas, AppTheme.segGastos),
         linea('Pagos de tarjeta', -b.pagosTarjeta, AppTheme.segCuotas),
         if (b.aportesAhorro >= 1) linea('Aportes a ahorros', -b.aportesAhorro, AppTheme.posColor),
