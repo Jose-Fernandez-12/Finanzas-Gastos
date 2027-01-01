@@ -477,7 +477,7 @@ class _Grafica extends StatelessWidget {
   Widget build(BuildContext context) {
     final saldos = [for (final d in f.dias) d.saldo];
     final saldosEsc = escenario == null ? null : [for (final d in escenario!.dias) d.saldo];
-    final todos = [...saldos, if (saldosEsc != null) ...saldosEsc];
+    final todos = [...saldos, ...?saldosEsc];
     final alto = math.max(0.0, todos.reduce(math.max));
     final bajo = math.min(0.0, todos.reduce(math.min));
     final rango = math.max(1.0, alto - bajo);

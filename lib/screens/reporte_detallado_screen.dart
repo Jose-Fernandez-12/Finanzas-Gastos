@@ -7,8 +7,12 @@ import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/nivel_riesgo.dart';
 import '../providers/dashboard_provider.dart';
+import '../core/csv_exporter.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/pdf_report_generator.dart';
 import '../core/analitica_tablero.dart' show porcentaje;
+import '../providers/analytics_tablero_provider.dart';
+import '../providers/patrimonio_provider.dart';
 
 const _mesesAbrev = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -67,17 +71,62 @@ class ReporteDetalladoView extends ConsumerWidget {
                 const SizedBox(height: 8),
               ],
 
-              // Descargar PDF (bloque arriba, como el tablero)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: AppTheme.onPrimary,
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
-                ),
-                onPressed: () => PdfReportGenerator.generateAndSaveReport(context, data),
-                icon: const Icon(Icons.picture_as_pdf_rounded),
-                label: const Text('Descargar PDF', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              // Descargar PDF + Exportar CSV
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: AppTheme.onPrimary,
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                      ),
+                      onPressed: () async {
+                        final enriquecido = Map<String, dynamic>.from(data);
+                        try {
+                          enriquecido['cuentas'] = await CuentasDao.cuentasConSaldo();
+                        } catch (_) {}
+                        try {
+                          final pat = await ref.read(patrimonioProvider.future);
+                          enriquecido['patrimonio_neto'] = {
+                            'liquido_neto': pat.actual.liquidoNeto,
+                            'total_con_cartera': pat.actual.totalConCartera,
+                            'cuentas': pat.actual.cuentas,
+                            'ahorros': pat.actual.ahorros,
+                            'deuda_tarjetas': pat.actual.deudaTarjetas,
+                            'por_cobrar': pat.actual.porCobrar,
+                          };
+                        } catch (_) {}
+                        try {
+                          final tab = await ref.read(analiticaTableroProvider(mesActual()).future);
+                          enriquecido['categorias'] = [
+                            for (final c in tab.categorias) {'nombre': c.nombre, 'valor': c.valor},
+                          ];
+                        } catch (_) {}
+                        if (context.mounted) {
+                          await PdfReportGenerator.generateAndSaveReport(context, enriquecido);
+                        }
+                      },
+                      icon: const Icon(Icons.picture_as_pdf_rounded),
+                      label: const Text('Descargar PDF', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.textPrimary,
+                        minimumSize: const Size.fromHeight(52),
+                        side: BorderSide(color: AppTheme.borderStrong),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                      ),
+                      onPressed: () => CsvExporter.generarYCompartir(context),
+                      icon: const Icon(Icons.table_chart_outlined),
+                      label: const Text('Exportar CSV', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ],
               ),
 
               // 1. Ingresos frente a egresos (donut: gastos, cuotas, suscripciones y libre)

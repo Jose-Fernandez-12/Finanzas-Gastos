@@ -255,7 +255,7 @@ class _PatrimonioScreenState extends ConsumerState<PatrimonioScreen> {
           ),
           const SizedBox(height: 8),
           GTarjeta(
-            padding: const EdgeInsets.fromLTRB(12, 16, 16, 12),
+            padding: const EdgeInsets.fromLTRB(12, 16, 26, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -432,15 +432,18 @@ class _GraficaPatrimonio extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
+                reservedSize: 28,
                 interval: pasoX,
                 getTitlesWidget: (v, meta) {
                   final i = v.round();
                   if (i < 0 || i >= serie.length || (v - i).abs() > 0.01) {
                     return const SizedBox.shrink();
                   }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(_etiquetaMes(serie[i].mes), style: AppTheme.etiqueta),
+                  return SideTitleWidget(
+                    axisSide: meta.axisSide,
+                    space: 6,
+                    fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                    child: Text(_etiquetaMes(serie[i].mes), maxLines: 1, style: AppTheme.etiqueta),
                   );
                 },
               ),

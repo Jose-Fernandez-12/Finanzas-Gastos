@@ -13,7 +13,10 @@ import '../providers/datos_version_provider.dart';
 import '../providers/inicio_alertas_provider.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/estados.dart';
+import '../widgets/insights_cards.dart';
+import 'ahorros_screen.dart';
 import 'analytics_screen.dart';
+import 'cuentas_cobrar_screen.dart';
 import 'dashboard/inicio_widgets_tablero.dart';
 import 'flujo_caja_screen.dart';
 import 'gastos_mes_screen.dart';
@@ -123,6 +126,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                 const AvisoFlujoCaja(),
                 const AvisoGastosRevisar(),
+                const InsightsCards(),
 
                 // ── Alertas de mora ──────────────────────────────────
                 if (cuentasMora.isNotEmpty) ...[
@@ -155,6 +159,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             pct: cap.pctEndeudamiento,
                             nivel: cap.nivelRiesgo,
                             nota: 'Solo cuotas. Con gastos, ${(cap.egresos / ingresos * 100).round()}%',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const AnalyticsScreen()))
+                                .then((_) { if (mounted) ref.refrescarDatos(); }),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -200,7 +207,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ] else ...[
                   const SizedBox(height: 12),
-                  _TileEndeudamiento(pct: cap.pctEndeudamiento, nivel: cap.nivelRiesgo),
+                  _TileEndeudamiento(
+                    pct: cap.pctEndeudamiento,
+                    nivel: cap.nivelRiesgo,
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const AnalyticsScreen()))
+                        .then((_) { if (mounted) ref.refrescarDatos(); }),
+                  ),
                 ],
 
                 const SizedBox(height: 12),
@@ -209,11 +222,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: GEstadistica(etiqueta: 'Por cobrar', valor: formatCOP(totalCuentasCobrar), tamano: 18),
+                        child: GEstadistica(
+                          etiqueta: 'Por cobrar',
+                          valor: formatCOP(totalCuentasCobrar),
+                          tamano: 18,
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const CuentasCobrarScreen()))
+                              .then((_) { if (mounted) ref.refrescarDatos(); }),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: GEstadistica(etiqueta: 'Ahorros', valor: formatCOP(totalAhorros), tamano: 18),
+                        child: GEstadistica(
+                          etiqueta: 'Ahorros',
+                          valor: formatCOP(totalAhorros),
+                          tamano: 18,
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const AhorrosScreen()))
+                              .then((_) { if (mounted) ref.refrescarDatos(); }),
+                        ),
                       ),
                     ],
                   ),
@@ -420,8 +447,9 @@ class _TileEndeudamiento extends StatelessWidget {
   final double pct;
   final NivelRiesgo nivel;
   final String? nota;
+  final VoidCallback? onTap;
 
-  const _TileEndeudamiento({required this.pct, required this.nivel, this.nota});
+  const _TileEndeudamiento({required this.pct, required this.nivel, this.nota, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -431,6 +459,7 @@ class _TileEndeudamiento extends StatelessWidget {
       NivelRiesgo.alto => GTono.salida,
     };
     return GTarjeta(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
