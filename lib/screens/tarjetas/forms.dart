@@ -178,6 +178,8 @@ class _FormCompraState extends State<FormCompra> {
   final _tasa       = TextEditingController();
   final _fecha      = TextEditingController(text: DateTime.now().toIso8601String().split('T')[0]);
   String _tipoTasa  = 'MENSUAL';
+  int?   _categoriaId;
+  List<Map<String, dynamic>> _categorias = const [];
   bool   _esAvance  = false;
   bool   _saving    = false;
 
@@ -194,9 +196,15 @@ class _FormCompraState extends State<FormCompra> {
       _fecha.text = c['fecha_compra']?.toString() ?? '';
       _tipoTasa = c['tipo_tasa_ingresada']?.toString() ?? 'MENSUAL';
       _esAvance = (c['es_avance'] as int? ?? 0) == 1;
+      _categoriaId = (c['categoria_id'] as num?)?.toInt();
     } else {
       _tasa.text = widget.tasaDefecto.toStringAsFixed(2);
     }
+    LocalRepository.instance.getCategoriasGasto().then((r) {
+      if (!mounted) return;
+      final data = (r['data'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+      setState(() => _categorias = data);
+    });
   }
 
   @override
@@ -233,6 +241,31 @@ class _FormCompraState extends State<FormCompra> {
               const SizedBox(height: 10),
               _Field(ctrl: _desc,    label: _esAvance ? 'Motivo del avance' : 'Descripcion',    hint: _esAvance ? 'Ej: Efectivo para viaje' : 'Ej: Televisor Samsung'),
               if (!_esAvance) _Field(ctrl: _comercio,label: 'Comercio',        hint: 'Ej: Exito (opcional)'),
+              if (_categorias.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppTheme.espacioLg),
+                  child: GCampo(
+                    etiqueta: 'Categoría',
+                    child: DropdownButtonFormField<int?>(
+                      key: ValueKey('cat-${_categorias.length}-$_categoriaId'),
+                      isExpanded: true,
+                      initialValue: _categorias.any((c) => (c['id'] as num?)?.toInt() == _categoriaId)
+                          ? _categoriaId
+                          : null,
+                      decoration: GEntrada.texto(),
+                      dropdownColor: AppTheme.bgCard,
+                      style: TextStyle(color: AppTheme.textPrimary),
+                      items: [
+                        const DropdownMenuItem<int?>(value: null, child: Text('Sin categoría (Otros)')),
+                        ..._categorias.map((c) => DropdownMenuItem<int?>(
+                              value: (c['id'] as num).toInt(),
+                              child: Text('${c['nombre'] ?? ''}', overflow: TextOverflow.ellipsis),
+                            )),
+                      ],
+                      onChanged: (v) => setState(() => _categoriaId = v),
+                    ),
+                  ),
+                ),
               _Field(ctrl: _monto,   label: 'Monto total',    hint: '1500000', keyboardType: TextInputType.number),
               _Field(ctrl: _cuotas,  label: 'Numero de cuotas', hint: '12', keyboardType: TextInputType.number),
 
@@ -295,6 +328,7 @@ class _FormCompraState extends State<FormCompra> {
         'tipo_tasa':      _tipoTasa,
         'fecha_compra':   _fecha.text,
         'es_avance':      _esAvance,
+        'categoria_id':   _categoriaId,
       };
 
       final result = widget.compra == null

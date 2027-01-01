@@ -5,7 +5,9 @@ import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
 import '../../core/dao/cuentas_dao.dart';
+import '../../core/radiografia_tarjetas.dart';
 import '../../providers/tarjetas_provider.dart';
+import '../../providers/radiografia_tarjetas_provider.dart';
 
 import '../../providers/presupuesto_provider.dart';
 import '../../widgets/common_widgets.dart';
@@ -182,6 +184,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     final deuda = cupoTotal - cupoDispo;
     final usoPct = cupoTotal > 0 ? (deuda / cupoTotal * 100).clamp(0.0, 100.0) : 0.0;
     final cupoAvances = ((t.cupoAvancesDisponible as num?)?.toDouble() ?? 0.0).clamp(0.0, cupoDispo);
+    final radiografiaAsync = ref.watch(radiografiaTarjetaProvider(t.id as int));
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -240,6 +243,17 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
                       _Kv(etiqueta: 'Avances disponibles', valor: formatCOP(cupoAvances)),
                     ],
                   ),
+                ),
+                radiografiaAsync.when(
+                  skipLoadingOnReload: true,
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                  data: (radio) => radio == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _RadiografiaAnualCard(radio: radio),
+                        ),
                 ),
                 const SizedBox(height: 12),
 
@@ -370,6 +384,71 @@ class _Kv extends StatelessWidget {
         children: [
           Expanded(child: Text(etiqueta, style: TextStyle(fontSize: 15, color: AppTheme.textSecondary))),
           Text(valor, style: AppTheme.monoStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Radiografía anualizada de costo de la tarjeta (manejo, intereses y avances).
+class _RadiografiaAnualCard extends StatelessWidget {
+  final RadiografiaTarjeta radio;
+  const _RadiografiaAnualCard({required this.radio});
+
+  @override
+  Widget build(BuildContext context) {
+    final avisos = radio.advertencias;
+    return GTarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: GEtiqueta('Radiografía de costo anual')),
+              GCifra(
+                formatCOP(radio.costoAnualEstimado),
+                color: radio.costoAnualEstimado > 0 ? AppTheme.negColor : AppTheme.posColor,
+                tamano: 15,
+                peso: FontWeight.w700,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          _Kv(etiqueta: 'Cuota de manejo (×12)', valor: formatCOP(radio.cuotaManejoAnual)),
+          _Kv(etiqueta: 'Intereses pagados', valor: formatCOP(radio.interesPagado)),
+          _Kv(etiqueta: 'Intereses pendientes', valor: formatCOP(radio.interesPendiente)),
+          _Kv(
+            etiqueta: 'Avances registrados (${radio.numAvances})',
+            valor: formatCOP(radio.montoAvances),
+          ),
+          if (avisos.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final aviso in avisos)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warnColor.withAlpha(24),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.warnColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          aviso,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

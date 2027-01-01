@@ -117,7 +117,13 @@ class TarjetasDao {
 
   Future<List<CompraTarjeta>> getComprasTarjeta(int tarjetaId) async {
     final compras = await DatabaseService.instance.query(
-      "SELECT * FROM compras_tarjeta WHERE tarjeta_id = ? ORDER BY id DESC",
+      '''
+      SELECT c.*, cg.nombre AS categoria_nombre
+      FROM compras_tarjeta c
+      LEFT JOIN categorias_gasto cg ON cg.id = c.categoria_id
+      WHERE c.tarjeta_id = ?
+      ORDER BY c.id DESC
+      ''',
       [tarjetaId]
     );
 

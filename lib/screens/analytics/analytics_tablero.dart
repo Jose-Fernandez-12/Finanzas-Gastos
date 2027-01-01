@@ -75,6 +75,7 @@ class ModulosAnaliticaTablero extends StatefulWidget {
 class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
   double _extraPct = 20;
   bool _soloHabituales = true;
+  bool _incluirTarjetas = false;
 
   @override
   Widget build(BuildContext context) {
@@ -197,22 +198,45 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
 
   Widget _categorias() {
     final hayExtra = d.extraordinarios.isNotEmpty;
-    final cats = hayExtra && _soloHabituales ? d.categoriasHabituales : d.categorias;
+    final hayTarjetas = d.totalComprasTarjetaMes > 0;
+    final usarHabituales = hayExtra && _soloHabituales;
+    final cats = _incluirTarjetas && hayTarjetas
+        ? (usarHabituales ? d.categoriasHabitualesConTarjeta : d.categoriasConTarjeta)
+        : (usarHabituales ? d.categoriasHabituales : d.categorias);
+    final hayDatos = cats.any((c) => c.valor > 0);
     return _Modulo(
       titulo: 'Gastos por categoría',
       subtitulo: _capitalizar(_etiquetaLarga(mes.mes, 0)),
       hijos: [
-        if (cats.every((c) => c.valor <= 0))
+        if (hayExtra && hayDatos) ...[
+          GSegmentado(
+            opciones: const ['Habituales', 'Todos'],
+            seleccionado: _soloHabituales ? 0 : 1,
+            onSelect: (i) => setState(() => _soloHabituales = i == 0),
+          ),
+          const SizedBox(height: AppTheme.espacioSm),
+        ],
+        if (hayTarjetas) ...[
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text('Incluir compras con tarjeta', style: AppTheme.cuerpo),
+              subtitle: Text(
+                '${formatCOP(d.totalComprasTarjetaMes)} en compras del mes',
+                style: AppTheme.cuerpoSecundario,
+              ),
+              activeThumbColor: AppTheme.primary,
+              value: _incluirTarjetas,
+              onChanged: (v) => setState(() => _incluirTarjetas = v),
+            ),
+          ),
+          const SizedBox(height: AppTheme.espacioSm),
+        ],
+        if (!hayDatos)
           const _Texto('Sin gastos registrados para analizar este mes.')
         else ...[
-          if (hayExtra) ...[
-            GSegmentado(
-              opciones: const ['Habituales', 'Todos'],
-              seleccionado: _soloHabituales ? 0 : 1,
-              onSelect: (i) => setState(() => _soloHabituales = i == 0),
-            ),
-            const SizedBox(height: AppTheme.espacioMd),
-          ],
           GDonut(
             items: [for (final (i, c) in cats.indexed) (c.nombre, c.valor, AppTheme.chart(i + 1))],
             centro: formatCOP(cats.fold<double>(0, (a, c) => a + c.valor)),
