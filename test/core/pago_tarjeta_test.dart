@@ -154,6 +154,99 @@ void main() {
       expect(await cuotas(), [('PAGADA', 1050.4), ('PENDIENTE', 309.0), ('PAGADA', 70.0)]);
     });
 
+    group('cupo', () {
+      Future<double> disponible() async =>
+          ((await db.query('SELECT cupo_disponible AS d FROM tarjetas_credito')).single['d'] as num).toDouble();
+      setUp(() => db.update('tarjetas_credito', {'cupo_disponible': 700.0})); // 2000 - (1000 + 300)
+
+      test('pagar libera el capital, no el interés', () async {
+        await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta);
+        expect(await disponible(), closeTo(1700, 0.01));
+      });
+
+      test('lo que se paga de más queda a favor', () async {
+        await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1400.4, cuentaId: cuenta);
+        expect(await disponible(), closeTo(2050, 0.01)); // 1050,40 + 300 y sobran 50
+      });
+
+      test('editar el cupo total no cambia la deuda', () async {
+        for (final total in [1500, 3000]) {
+          await repo.updateTarjeta(nu, {'banco': 'Nu', 'nombre_tarjeta': 'Nu Crédito', 'cupo_total': total,
+            'fecha_corte': 15, 'fecha_pago': 4, 'tasa_interes_mensual': 0, 'cupo_avances_total': 0, 'cuota_manejo': 0, 'color': '#fff'});
+          expect(await disponible(), total - 1300);
+        }
+      });
+
+      test('marcar dos veces la misma cuota libera el cupo una sola vez', () async {
+        final q = (await db.query('SELECT * FROM cuotas_amortizacion ORDER BY id')).first;
+        for (var i = 0; i < 2; i++) {
+          await repo.pagarCuota(nu, q['compra_id'] as int, q['id'] as int);
+        }
+        expect(await disponible(), 1700);
+      });
+
+      Future<List<String>> manejo() async => [
+            for (final c in await db.query("SELECT * FROM compras_tarjeta WHERE descripcion LIKE 'Cuota Manejo%' ORDER BY id"))
+              '${c['descripcion']} ${c['fecha_compra']}',
+          ];
+
+      test('la cuota de manejo se cobra el día antes del corte, una vez por mes', () async {
+        await db.update('tarjetas_credito', {'cuota_manejo': 20.0, 'fecha_corte': 15, 'fecha_pago': 4});
+        await repo.facturarCuotasManejo(hoy: DateTime(2026, 1, 13, 23));
+        expect(await manejo(), isEmpty);
+        for (final d in [14, 20]) {
+          await repo.facturarCuotasManejo(hoy: DateTime(2026, 1, d));
+        }
+        expect(await manejo(), ['Cuota Manejo 2026-01 2026-01-14']);
+        expect((await db.query('SELECT MAX(id), fecha_vencimiento AS f FROM cuotas_amortizacion')).single['f'], '2026-02-04');
+        expect(await disponible(), 680);
+
+        // Eliminarla devuelve el cupo y no reaparece hasta el mes siguiente.
+        final id = (await db.query('SELECT MAX(id) AS id FROM compras_tarjeta')).single['id'] as int;
+        expect((await repo.eliminarCompra(id))['ok'], true);
+        expect(await disponible(), 700);
+        await repo.facturarCuotasManejo(hoy: DateTime(2026, 2, 1));
+        expect(await manejo(), isEmpty);
+        await repo.facturarCuotasManejo(hoy: DateTime(2026, 2, 14));
+        expect(await manejo(), ['Cuota Manejo 2026-02 2026-02-14']);
+      });
+
+      test('activar la cuota de manejo después del cobro empieza el mes siguiente', () async {
+        // Corte 1: el cobro de este mes ya pasó, sea hoy el día que sea.
+        await repo.updateTarjeta(nu, {'banco': 'Nu', 'nombre_tarjeta': 'Nu Crédito', 'cupo_total': 2000,
+          'fecha_corte': 1, 'fecha_pago': 20, 'tasa_interes_mensual': 0, 'cupo_avances_total': 0, 'cuota_manejo': 20.0,
+          'color': '#fff'});
+        await repo.facturarCuotasManejo();
+        expect(await manejo(), isEmpty);
+        final hoy = DateTime.now();
+        await repo.facturarCuotasManejo(hoy: DateTime(hoy.year, hoy.month + 1, 1));
+        expect(await manejo(), hasLength(1));
+      });
+
+      test('no se elimina una compra con cuotas pagadas', () async {
+        await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta);
+        final id = (await db.query('SELECT MIN(id) AS id FROM compras_tarjeta')).single['id'] as int;
+        expect((await repo.eliminarCompra(id))['ok'], false);
+        expect(await disponible(), closeTo(1700, 0.01));
+      });
+
+      test('el cargo de manejo que ya existía cuenta como cobrado al actualizar', () async {
+        final mes = mesActual();
+        await db.insert('compras_tarjeta', {'tarjeta_id': nu, 'descripcion': 'Cuota Manejo $mes', 'monto_total': 20,
+          'fecha_compra': '$mes-01', 'saldo_capital': 20});
+        await db.execute('PRAGMA user_version = 8');
+        await db.cerrar();
+        expect((await db.query('SELECT manejo_cobrado AS m FROM tarjetas_credito')).single['m'], mes);
+      });
+
+      test('al actualizar la app se corrige el cupo descuadrado', () async {
+        await db.update('tarjetas_credito', {'cupo_disponible': 2001.995});
+        await db.execute('PRAGMA user_version = 7');
+        await db.cerrar();
+        expect(await disponible(), 700);
+      });
+    });
+
     test('el mismo pago avisado dos veces se rechaza', () async {
       await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta);
       expect((await repo.registrarPagoTarjeta(tarjetaId: nu, monto: 1050.4, cuentaId: cuenta))['ok'], false);

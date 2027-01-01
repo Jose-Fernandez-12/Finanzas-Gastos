@@ -28,7 +28,11 @@ class DatabaseService {
   ///      (nómina prevista para el flujo de caja).
   /// - 7: `compras_tarjeta.actualizado_en` (en instalaciones nuevas faltaba y
   ///      pagar una cuota fallaba).
-  static const int schemaVersion = 7;
+  /// - 8: recalcula `tarjetas_credito.cupo_disponible` con lo que se debe de las
+  ///      compras: editar el cupo o pagar intereses lo descuadraba.
+  /// - 9: `tarjetas_credito.manejo_cobrado` ('yyyy-MM', último mes en que se cargó
+  ///      la cuota de manejo).
+  static const int schemaVersion = 9;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -320,6 +324,7 @@ class DatabaseService {
     await _seedCuentasPorDefecto(db);
     await _migrarV6(db);
     await _addColumnIfMissing(db, 'compras_tarjeta', 'actualizado_en', 'TEXT');
+    await _addColumnIfMissing(db, 'tarjetas_credito', 'manejo_cobrado', 'TEXT');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -341,7 +346,20 @@ class DatabaseService {
     if (oldVersion < 7) {
       await _addColumnIfMissing(db, 'compras_tarjeta', 'actualizado_en', 'TEXT');
     }
-    // Próximas migraciones: if (oldVersion < 8) { ... }
+    if (oldVersion < 8) {
+      await db.execute('''
+        UPDATE tarjetas_credito SET cupo_disponible = cupo_total - (
+          SELECT COALESCE(SUM(c.saldo_capital), 0) FROM compras_tarjeta c
+          WHERE c.tarjeta_id = tarjetas_credito.id AND c.cuota_actual <= c.num_cuotas)''');
+    }
+    if (oldVersion < 9) {
+      await _addColumnIfMissing(db, 'tarjetas_credito', 'manejo_cobrado', 'TEXT');
+      await db.execute('''
+        UPDATE tarjetas_credito SET manejo_cobrado = (
+          SELECT MAX(substr(c.descripcion, 14)) FROM compras_tarjeta c
+          WHERE c.tarjeta_id = tarjetas_credito.id AND c.descripcion LIKE 'Cuota Manejo ____-__')''');
+    }
+    // Próximas migraciones: if (oldVersion < 10) { ... }
   }
 
   Future<void> _migrarV6(Database db) async {
