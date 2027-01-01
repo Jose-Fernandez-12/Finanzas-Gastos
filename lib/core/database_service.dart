@@ -36,7 +36,9 @@ class DatabaseService {
   ///       consulta y reparación de `categoria_id` huérfanas (p. ej. 9).
   /// - 11: `ingresos.extraordinario`, `suscripciones.fecha_fin_promo` y
   ///       `monto_futuro`, `gastos_fijos.monto_estimado`, `monto_min` y `monto_max`.
-  static const int schemaVersion = 11;
+  /// - 12: tabla `reglas_comercio`, `bolsillos_ahorro.cuenta_id` (+ índice) y
+  ///       `cuentas.exenta_gmf` (default 1).
+  static const int schemaVersion = 12;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -332,6 +334,7 @@ class DatabaseService {
     await _ensureCuentasCobrarPagosSchema(db);
     await _ensureIndexesV10(db);
     await _migrarV11(db);
+    await _migrarV12(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -389,7 +392,34 @@ class DatabaseService {
     if (oldVersion < 11) {
       await _migrarV11(db);
     }
-    // Próximas migraciones: if (oldVersion < 12) { ... }
+    if (oldVersion < 12) {
+      await _migrarV12(db);
+    }
+    // Próximas migraciones: if (oldVersion < 13) { ... }
+  }
+
+  /// Migración aditiva de v12: reglas aprendidas por comercio, cajitas
+  /// vinculadas a una cuenta (`bolsillos_ahorro.cuenta_id`) y marca GMF 4x1000.
+  Future<void> _migrarV12(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reglas_comercio (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        patron         TEXT NOT NULL UNIQUE,
+        tipo           TEXT NOT NULL,
+        categoria_id   INTEGER,
+        cuenta_id      INTEGER,
+        es_fijo        INTEGER,
+        actualizado_en TEXT
+      )
+    ''');
+    await _addColumnIfMissing(db, 'bolsillos_ahorro', 'cuenta_id', 'INTEGER');
+    final bolsillosCols = await db.rawQuery('PRAGMA table_info(bolsillos_ahorro)');
+    if (bolsillosCols.isNotEmpty) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_bolsillos_ahorro_cuenta ON bolsillos_ahorro(cuenta_id)',
+      );
+    }
+    await _addColumnIfMissing(db, 'cuentas', 'exenta_gmf', 'INTEGER DEFAULT 1');
   }
 
   /// Columnas aditivas/nullable de v11: ingresos extraordinarios, promociones

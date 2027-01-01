@@ -1291,40 +1291,63 @@ class LocalRepository {
       'cuota_monto': data['cuota_monto'] ?? 0.0,
       'frecuencia_cuota': data['frecuencia_cuota'] ?? 'Mensual',
       'meses_meta': data['meses_meta'],
+      'cuenta_id': data['cuenta_id'],
     });
   }
 
   Future<void> createAporte(int bolsilloId, Map<String, dynamic> data) async {
     await DatabaseService.instance.transaction((txn) async {
+      final bolsillo = (await txn.query(
+        'bolsillos_ahorro',
+        columns: ['nombre', 'monto_actual', 'cuenta_id'],
+        where: 'id = ?',
+        whereArgs: [bolsilloId],
+      ))
+          .firstOrNull;
+      if (bolsillo == null) {
+        throw ArgumentError('El bolsillo de ahorro no existe.');
+      }
+
+      final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
+      final montoActual = (bolsillo['monto_actual'] as num?)?.toDouble() ?? 0.0;
+      if (monto < 0 && montoActual + monto < -0.005) {
+        throw ArgumentError(
+          'No puedes retirar más de lo disponible en el bolsillo.',
+        );
+      }
+
       final aporteId = await txn.insert('aportes_ahorro', {
         'bolsillo_id': bolsilloId,
-        'monto': data['monto'],
+        'monto': monto,
         'descripcion': data['descripcion'],
-        'fecha': data['fecha']
+        'fecha': data['fecha'],
       });
-      // The trigger 'trg_actualizar_monto_bolsillo' handles updating the balance
-      final cuentaId = data['cuenta_id'] as int?;
-      final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-      if (cuentaId != null && monto > 0) {
-        final bolsillo = (await txn.query(
-          'bolsillos_ahorro',
-          columns: ['nombre'],
-          where: 'id = ?',
-          whereArgs: [bolsilloId],
-        ))
-            .firstOrNull;
-        final nombre = bolsillo?['nombre']?.toString() ?? 'Ahorro';
-        await txn.insert('movimientos_cuenta', {
-          'cuenta_id': cuentaId,
-          'tipo': CuentasDao.transferOut,
-          'monto': monto,
-          'descripcion': 'Aporte ahorro · $nombre',
-          'fecha': _fechaMovimiento(data['fecha']),
-          'origen': 'ahorro',
-          'ref_tabla': 'aportes_ahorro',
-          'ref_id': aporteId,
-        });
-      }
+      // El trigger 'trg_actualizar_monto_bolsillo' actualiza monto_actual
+      // (incluidos los retiros con monto negativo).
+
+      // Cajita virtual vinculada a cuenta: solo vive dentro de la cuenta, así
+      // que no se escribe movimientos_cuenta para evitar doble conteo.
+      final bolsilloCuentaId = (bolsillo['cuenta_id'] as num?)?.toInt();
+      if (bolsilloCuentaId != null) return;
+
+      // Bolsillo externo: mueve la cuenta opcionalmente indicada en [data].
+      final cuentaOrigenId = (data['cuenta_id'] as num?)?.toInt();
+      if (cuentaOrigenId == null || monto.abs() < 0.005) return;
+
+      final nombre = bolsillo['nombre']?.toString() ?? 'Ahorro';
+      final esRetiro = monto < 0;
+      await txn.insert('movimientos_cuenta', {
+        'cuenta_id': cuentaOrigenId,
+        'tipo': esRetiro ? CuentasDao.transferIn : CuentasDao.transferOut,
+        'monto': monto.abs(),
+        'descripcion': esRetiro
+            ? 'Retiro ahorro · $nombre'
+            : 'Aporte ahorro · $nombre',
+        'fecha': _fechaMovimiento(data['fecha']),
+        'origen': 'ahorro',
+        'ref_tabla': 'aportes_ahorro',
+        'ref_id': aporteId,
+      });
     });
   }
 
@@ -1338,6 +1361,7 @@ class LocalRepository {
       'cuota_monto':      data['cuota_monto'] ?? 0.0,
       'frecuencia_cuota': data['frecuencia_cuota'] ?? 'Mensual',
       'meses_meta':       data['meses_meta'],
+      if (data.containsKey('cuenta_id')) 'cuenta_id': data['cuenta_id'],
       'actualizado_en':   DateTime.now().toIso8601String(),
     }, where: 'id = ?', whereArgs: [id]);
   }

@@ -45,8 +45,8 @@ void main() {
   group('Esquema v11', () {
     test('instalación fresca crea versión 11 y todas las columnas nuevas', () async {
       final db = await dbService.database;
-      expect(DatabaseService.schemaVersion, 11);
-      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 11);
+      expect(DatabaseService.schemaVersion, greaterThanOrEqualTo(11));
+      expect((await db.rawQuery('PRAGMA user_version')).first.values.first, DatabaseService.schemaVersion);
 
       expect(await columnasDe(db, 'ingresos'), contains('extraordinario'));
       expect(await columnasDe(db, 'suscripciones'), containsAll(['fecha_fin_promo', 'monto_futuro']));
@@ -171,7 +171,7 @@ void main() {
         await crearBdEnVersion(vOrigen);
 
         final db = await dbService.database;
-        expect((await db.rawQuery('PRAGMA user_version')).first.values.first, 11);
+        expect((await db.rawQuery('PRAGMA user_version')).first.values.first, DatabaseService.schemaVersion);
 
         expect(await columnasDe(db, 'ingresos'), contains('extraordinario'));
         expect(await columnasDe(db, 'suscripciones'), containsAll(['fecha_fin_promo', 'monto_futuro']));
