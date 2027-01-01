@@ -39,8 +39,11 @@ final patrimonioProvider = FutureProvider.autoDispose<DatosPatrimonio>((ref) asy
   final db = DatabaseService.instance;
 
   final cuentasRows = await CuentasDao.cuentasConSaldo();
+  // Las cajitas virtuales (cuenta_id IS NOT NULL) ya están incluidas en el saldo
+  // de su cuenta; solo los bolsillos externos suman aparte para evitar doble conteo.
   final ahorrosRows = await db.query(
-    'SELECT id, nombre, monto_actual FROM bolsillos_ahorro WHERE activo = 1 ORDER BY monto_actual DESC, id',
+    'SELECT id, nombre, monto_actual FROM bolsillos_ahorro '
+    'WHERE activo = 1 AND cuenta_id IS NULL ORDER BY monto_actual DESC, id',
   );
   final tarjetasRows = await db.query(
     'SELECT id, banco, nombre_tarjeta, cupo_total, cupo_disponible '
@@ -84,7 +87,8 @@ final patrimonioProvider = FutureProvider.autoDispose<DatosPatrimonio>((ref) asy
   );
   final aportesRows = await db.query(
     'SELECT a.monto, a.fecha FROM aportes_ahorro a '
-    'JOIN bolsillos_ahorro b ON b.id = a.bolsillo_id WHERE b.activo = 1',
+    'JOIN bolsillos_ahorro b ON b.id = a.bolsillo_id '
+    'WHERE b.activo = 1 AND b.cuenta_id IS NULL',
   );
   // No filtrar cuentas_cobrar por estado: un préstamo cancelado en el mes
   // actual sí tenía saldo pendiente al cierre del mes anterior.

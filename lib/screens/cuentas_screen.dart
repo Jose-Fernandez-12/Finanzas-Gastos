@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/dao/ahorros_dao.dart';
 import '../core/dao/cuentas_dao.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
+import '../providers/datos_version_provider.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
 import '../widgets/tarjeta_visual.dart';
@@ -191,17 +194,30 @@ Future<bool> mostrarTransferencia(BuildContext context, List<Map<String, dynamic
 
 /// Cuentas · sistema G (tablero Open Design): saldo total, reparto por cuenta y
 /// lista de cuentas. Cada fila abre el detalle con sus movimientos.
-class CuentasScreen extends StatefulWidget {
+class CuentasScreen extends ConsumerStatefulWidget {
   const CuentasScreen({super.key});
 
   @override
-  State<CuentasScreen> createState() => _CuentasScreenState();
+  ConsumerState<CuentasScreen> createState() => _CuentasScreenState();
 }
 
-class _CuentasScreenState extends State<CuentasScreen> {
-  late Future<List<Map<String, dynamic>>> _cuentas = CuentasDao.cuentasConSaldo();
+typedef _DatosCuentas = ({
+  List<Map<String, dynamic>> cuentas,
+  Map<int, double> apartados,
+});
 
-  void _recargar() => setState(() => _cuentas = CuentasDao.cuentasConSaldo());
+class _CuentasScreenState extends ConsumerState<CuentasScreen> {
+  late Future<_DatosCuentas> _datos = _cargarDatos();
+
+  Future<_DatosCuentas> _cargarDatos() async {
+    final cuentas = await CuentasDao.cuentasConSaldo();
+    final apartados = await AhorrosDao.instance.apartadoPorCuenta();
+    return (cuentas: cuentas, apartados: apartados);
+  }
+
+  void _recargar() => setState(() {
+        _datos = _cargarDatos();
+      });
 
   List<Color> get _paleta => [
         AppTheme.primary,
@@ -213,22 +229,28 @@ class _CuentasScreenState extends State<CuentasScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(datosVersionProvider, (_, _) => _recargar());
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppTheme.primary,
         onRefresh: () async => _recargar(),
-        child: FutureBuilder<List<Map<String, dynamic>>>(
-          future: _cuentas,
+        child: FutureBuilder<_DatosCuentas>(
+          future: _datos,
           builder: (context, snap) {
             if (!snap.hasData) {
               return ListView(children: [
-                SizedBox(height: 240),
+                const SizedBox(height: 240),
                 Center(child: CircularProgressIndicator(color: AppTheme.primary)),
               ]);
             }
-            final cuentas = snap.data!;
+            final cuentas = snap.data!.cuentas;
+            final apartados = snap.data!.apartados;
             final total = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
+            final totalApartado = cuentas.fold<double>(
+              0,
+              (a, c) => a + (apartados[(c['id'] as num).toInt()] ?? 0.0),
+            );
             final positivas = cuentas.where((c) => (c['saldo'] as num) > 0).toList();
             final sumaPositivas = positivas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
 
@@ -261,7 +283,12 @@ class _CuentasScreenState extends State<CuentasScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text('Débito, billetera y efectivo', style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
+                      Text(
+                        totalApartado > 0.005
+                            ? 'Apartado en metas: ${formatCOP(totalApartado)} · Disponible libre: ${formatCOP(total - totalApartado)}'
+                            : 'Débito, billetera y efectivo',
+                        style: TextStyle(fontSize: 14, color: AppTheme.heroMuted),
+                      ),
                     ],
                   ),
                 ),
@@ -359,17 +386,9 @@ class _CuentasScreenState extends State<CuentasScreen> {
                 else
                   GLista(filas: [
                     for (final c in cuentas)
-                      GFila(
-                        leading: GIcono(iconoCuenta((c['tipo'] as String?) ?? 'debito')),
-                        titulo: '${c['nombre']}',
-                        meta: tiposCuenta[(c['tipo'] as String?) ?? 'debito'] ?? 'Débito',
-                        trailing: GCifra(
-                          formatCOP((c['saldo'] as num).toDouble()),
-                          color: (c['saldo'] as num) < 0 ? AppTheme.negColor : AppTheme.textPrimary,
-                          tamano: 15,
-                          peso: FontWeight.w700,
-                        ),
-                        chevron: true,
+                      _FilaCuenta(
+                        cuenta: c,
+                        apartado: apartados[(c['id'] as num).toInt()] ?? 0.0,
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(builder: (_) => CuentaDetalleScreen(cuenta: c)),
@@ -385,22 +404,102 @@ class _CuentasScreenState extends State<CuentasScreen> {
   }
 }
 
-class CuentaDetalleScreen extends StatefulWidget {
+class _FilaCuenta extends StatelessWidget {
+  final Map<String, dynamic> cuenta;
+  final double apartado;
+  final VoidCallback onTap;
+
+  const _FilaCuenta({
+    required this.cuenta,
+    required this.apartado,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final saldo = (cuenta['saldo'] as num).toDouble();
+    final disponible = saldo - apartado;
+    final tipo = (cuenta['tipo'] as String?) ?? 'debito';
+    final fila = GFila(
+      leading: GIcono(iconoCuenta(tipo)),
+      titulo: '${cuenta['nombre']}',
+      meta: tiposCuenta[tipo] ?? 'Débito',
+      trailing: GCifra(
+        formatCOP(saldo),
+        color: saldo < 0 ? AppTheme.negColor : AppTheme.textPrimary,
+        tamano: 15,
+        peso: FontWeight.w700,
+      ),
+      chevron: true,
+      onTap: apartado > 0.005 ? null : onTap,
+    );
+    if (apartado <= 0.005) return fila;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            fila,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(68, 0, 16, 12),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    'Apartado en metas: ${formatCOP(apartado)}',
+                    style: TextStyle(fontSize: 12, color: AppTheme.primaryTexto, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    'Disponible libre: ${formatCOP(disponible)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: disponible < 0 ? AppTheme.negColor : AppTheme.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CuentaDetalleScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> cuenta;
   const CuentaDetalleScreen({super.key, required this.cuenta});
   @override
-  State<CuentaDetalleScreen> createState() => CuentaDetalleScreenState();
+  ConsumerState<CuentaDetalleScreen> createState() => CuentaDetalleScreenState();
 }
 
-class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
-  late Future<List<Map<String, dynamic>>> _future;
+typedef _DatosDetalleCuenta = ({
+  List<Map<String, dynamic>> movs,
+  double apartado,
+});
+
+class CuentaDetalleScreenState extends ConsumerState<CuentaDetalleScreen> {
+  late Future<_DatosDetalleCuenta> _future;
   late double _saldo = (widget.cuenta['saldo'] as num).toDouble();
+  late bool _exentaGmf = (widget.cuenta['exenta_gmf'] ?? 1) != 0;
+  bool _actualizandoGmf = false;
   int get _id => widget.cuenta['id'] as int;
 
   @override
   void initState() {
     super.initState();
-    _future = CuentasDao.movimientos(_id);
+    _future = _cargarDetalle();
+  }
+
+  Future<_DatosDetalleCuenta> _cargarDetalle() async {
+    final movs = await CuentasDao.movimientos(_id);
+    final apartados = await AhorrosDao.instance.apartadoPorCuenta();
+    return (movs: movs, apartado: apartados[_id] ?? 0.0);
   }
 
   Future<void> _corregir() => _trasGuardar(mostrarCorregirSaldo(context, {...widget.cuenta, 'saldo': _saldo}));
@@ -411,8 +510,31 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
     if (!mounted) return;
     setState(() {
       _saldo = (cuenta['saldo'] as num).toDouble();
-      _future = CuentasDao.movimientos(_id);
+      _exentaGmf = (cuenta['exenta_gmf'] ?? 1) != 0;
+      _future = _cargarDetalle();
     });
+    ref.refrescarDatos();
+  }
+
+  Future<void> _cambiarExentaGmf(bool exenta) async {
+    if (_actualizandoGmf) return;
+    setState(() {
+      _actualizandoGmf = true;
+      _exentaGmf = exenta;
+    });
+    try {
+      await CuentasDao.actualizarExentaGmf(_id, exenta);
+      if (!mounted) return;
+      ref.refrescarDatos();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _exentaGmf = !exenta);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error al actualizar GMF: $e'), backgroundColor: AppTheme.colorGastos),
+      );
+    } finally {
+      if (mounted) setState(() => _actualizandoGmf = false);
+    }
   }
 
   String _etiqueta(String t) => switch (t) {
@@ -434,15 +556,72 @@ class CuentaDetalleScreenState extends State<CuentaDetalleScreen> {
         iconTheme: IconThemeData(color: AppTheme.textPrimary),
         actions: [IconButton(tooltip: 'Corregir saldo', icon: const Icon(Icons.edit_rounded), onPressed: _corregir)],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<_DatosDetalleCuenta>(
         future: _future,
         builder: (context, snap) {
           if (!snap.hasData) return Center(child: CircularProgressIndicator(color: AppTheme.primary));
-          final movs = snap.data!;
+          final movs = snap.data!.movs;
+          final apartado = snap.data!.apartado;
+          final disponible = _saldo - apartado;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Center(child: Text(formatCOP(_saldo), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 28, fontWeight: FontWeight.w800))),
             const SizedBox(height: 4),
             Center(child: Text('Saldo actual', style: TextStyle(color: AppTheme.textMuted))),
+            if (apartado > 0.005) ...[
+              const SizedBox(height: 16),
+              GTarjeta(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const GEtiqueta('Apartado en metas'),
+                          const SizedBox(height: 4),
+                          GCifra(formatCOP(apartado), color: AppTheme.primaryTexto, tamano: 16, peso: FontWeight.w700),
+                        ],
+                      ),
+                    ),
+                    Container(width: 1, height: 34, color: AppTheme.borderSoft),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const GEtiqueta('Disponible libre'),
+                          const SizedBox(height: 4),
+                          GCifra(
+                            formatCOP(disponible),
+                            color: disponible < 0 ? AppTheme.negColor : AppTheme.posColor,
+                            tamano: 16,
+                            peso: FontWeight.w700,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            GTarjeta(
+              padding: EdgeInsets.zero,
+              child: SwitchListTile(
+                title: Text(
+                  'Exenta de 4×1000 (GMF)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                ),
+                subtitle: Text(
+                  _exentaGmf
+                      ? 'No aplica impuesto en retiros o transferencias'
+                      : 'Aplica 0,4% (4×1000) en salidas de dinero',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                ),
+                value: _exentaGmf,
+                activeThumbColor: AppTheme.primary,
+                onChanged: _actualizandoGmf ? null : _cambiarExentaGmf,
+              ),
+            ),
             const SizedBox(height: 20),
             if (movs.isEmpty) Text('Sin movimientos todavía', style: TextStyle(color: AppTheme.textMuted)),
             for (final m in movs)
