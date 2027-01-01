@@ -408,7 +408,9 @@ Future<void> _promptPagoCuotaDirecta(
 
   final mes = mesActual();
   final sobres = await SobresRepository.obtenerSobresDelMes(mes);
+  final cuentas = await CuentasDao.cuentasConSaldo();
   int? sobreSeleccionadoId;
+  int? cuentaSeleccionadaId;
 
   if (sobres.isNotEmpty) {
     for (var s in sobres) {
@@ -453,12 +455,13 @@ Future<void> _promptPagoCuotaDirecta(
                   ],
                 ),
               ),
-              if (sobres.isNotEmpty) ...[
+              if (cuentas.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text('¿De qué cuenta sale? (opcional):', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<int?>(
-                  initialValue: sobreSeleccionadoId,
+                  initialValue: cuentaSeleccionadaId,
+                  isExpanded: true,
                   dropdownColor: AppTheme.bgCard,
                   style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
                   decoration: InputDecoration(
@@ -466,10 +469,33 @@ Future<void> _promptPagoCuotaDirecta(
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
                   ),
                   items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    const DropdownMenuItem<int?>(value: null, child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis)),
+                    ...cuentas.map((c) => DropdownMenuItem<int?>(
+                      value: c['id'] as int,
+                      child: Text('${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})', overflow: TextOverflow.ellipsis),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => cuentaSeleccionadaId = v),
+                ),
+              ],
+              if (sobres.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int?>(
+                  initialValue: sobreSeleccionadoId,
+                  isExpanded: true,
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre', overflow: TextOverflow.ellipsis)),
                     ...sobres.map((s) => DropdownMenuItem<int?>(
                       value: s.id,
-                      child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
+                      child: Text('${s.nombre} (${formatCOP(s.disponible)})', overflow: TextOverflow.ellipsis),
                     )),
                   ],
                   onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
@@ -483,14 +509,18 @@ Future<void> _promptPagoCuotaDirecta(
           onSecundario: () => Navigator.pop(ctx),
           onPrincipal: () async {
             Navigator.pop(ctx);
-            await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId!);
+            await LocalRepository.instance.pagarCuota(
+              tarjetaId,
+              compraId,
+              cuotaId!,
+              cuentaId: cuentaSeleccionadaId,
+            );
             if (sobreSeleccionadoId != null) {
               await SobresRepository.registrarGastoDirecto(
                 sobreSeleccionadoId!,
                 montoCuota,
                 'Pago Cuota Tarjeta - $desc',
               );
-              ref.refrescarDatos();
             }
             ref.refrescarDatos();
             if (onRefresh != null) onRefresh();

@@ -4,6 +4,7 @@ import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
+import '../../core/dao/cuentas_dao.dart';
 import '../../providers/tarjetas_provider.dart';
 
 import '../../providers/presupuesto_provider.dart';
@@ -702,7 +703,9 @@ Future<void> _promptPagoCuotaConSobre(
 ) async {
   final mes = mesActual();
   final sobres = await SobresRepository.obtenerSobresDelMes(mes);
+  final cuentas = await CuentasDao.cuentasConSaldo();
   int? sobreSeleccionadoId;
+  int? cuentaSeleccionadaId;
 
   if (sobres.isNotEmpty) {
     for (var s in sobres) {
@@ -713,64 +716,90 @@ Future<void> _promptPagoCuotaConSobre(
     }
   }
 
-  if (context.mounted) {
-    if (sobres.isEmpty) {
-      await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
+  if (!context.mounted) return;
 
-      onPagoCuota();
-      return;
-    }
+  if (sobres.isEmpty && cuentas.isEmpty) {
+    await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
+    onPagoCuota();
+    return;
+  }
 
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
-          child: GDialogo(
-            icono: Icons.payment_rounded,
-            titulo: 'Confirmar pago de cuota',
-            detalle: 'Monto a pagar: ${formatCOP(montoCuota)}',
-            contenido: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+  await showDialog(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.payment_rounded,
+          titulo: 'Confirmar pago de cuota',
+          detalle: 'Monto a pagar: ${formatCOP(montoCuota)}',
+          contenido: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (cuentas.isNotEmpty) ...[
+                Text('¿De qué cuenta sale? (opcional):', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int?>(
+                  initialValue: cuentaSeleccionadaId,
+                  isExpanded: true,
+                  dropdownColor: AppTheme.surfaceColor,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis)),
+                    ...cuentas.map((c) => DropdownMenuItem<int?>(
+                      value: c['id'] as int,
+                      child: Text('${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})', overflow: TextOverflow.ellipsis),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => cuentaSeleccionadaId = v),
+                ),
+              ],
+              if (sobres.isNotEmpty) ...[
+                if (cuentas.isNotEmpty) const SizedBox(height: 14),
                 Text('Descontar este pago de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int?>(
                   initialValue: sobreSeleccionadoId,
+                  isExpanded: true,
                   dropdownColor: AppTheme.surfaceColor,
                   style: TextStyle(color: AppTheme.textPrimary),
                   items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre', overflow: TextOverflow.ellipsis)),
                     ...sobres.map((s) => DropdownMenuItem<int?>(
                       value: s.id,
-                      child: Text('${s.nombre} (Disp: ${formatCOP(s.disponible)})'),
+                      child: Text('${s.nombre} (Disp: ${formatCOP(s.disponible)})', overflow: TextOverflow.ellipsis),
                     )),
                   ],
                   onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
                 ),
               ],
-            ),
-            textoSecundario: 'Cancelar',
-            textoPrincipal: 'Pagar',
-            onSecundario: () => Navigator.pop(ctx),
-            onPrincipal: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
-              if (sobreSeleccionadoId != null) {
-                await SobresRepository.registrarGastoDirecto(
-                  sobreSeleccionadoId!,
-                  montoCuota,
-                  'Pago Cuota Tarjeta',
-                );
-                ref.refrescarDatos();
-              }
-              onPagoCuota();
-            },
+            ],
           ),
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Pagar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            Navigator.pop(ctx);
+            await LocalRepository.instance.pagarCuota(
+              tarjetaId,
+              compraId,
+              cuotaId,
+              cuentaId: cuentaSeleccionadaId,
+            );
+            if (sobreSeleccionadoId != null) {
+              await SobresRepository.registrarGastoDirecto(
+                sobreSeleccionadoId!,
+                montoCuota,
+                'Pago Cuota Tarjeta',
+              );
+            }
+            ref.refrescarDatos();
+            onPagoCuota();
+          },
         ),
       ),
-    );
-  }
+    ),
+  );
 }

@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/amortization_calculator.dart';
 import '../../core/local_repository.dart';
+import '../../core/dao/cuentas_dao.dart';
 import '../../core/dao/tarjetas_dao.dart';
 import '../../providers/presupuesto_provider.dart';
 
@@ -29,6 +30,8 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
 
   int? _sobreSeleccionadoId;
   List<Sobre> _sobres = [];
+  int? _cuentaSeleccionadaId;
+  List<Map<String, dynamic>> _cuentas = [];
   bool _loadingSobres = true;
   bool _processing = false;
 
@@ -92,8 +95,9 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
         }
       }
 
-      // 2. Cargar sobres
+      // 2. Cargar sobres y cuentas activas
       final sobres = await SobresRepository.obtenerSobresDelMes(mes);
+      final cuentas = await CuentasDao.cuentasConSaldo();
       int? defaultSobreId;
       for (var s in sobres) {
         final n = s.nombre.toLowerCase();
@@ -110,6 +114,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
           _deudaTotalActiva = sumaDeuda;
           _sobres = sobres;
           _sobreSeleccionadoId = defaultSobreId;
+          _cuentas = cuentas;
           _loadingCuotas = false;
           _loadingSobres = false;
           
@@ -456,6 +461,43 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
               const SizedBox(height: 16),
             ],
 
+            // Selector de Cuenta (opcional)
+            if (_cuentas.isNotEmpty) ...[
+              Text(
+                '¿De qué cuenta sale? (opcional):',
+                style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int?>(
+                initialValue: _cuentaSeleccionadaId,
+                isExpanded: true,
+                dropdownColor: AppTheme.surfaceColor,
+                style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  fillColor: AppTheme.surfaceColor,
+                  filled: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.borderLight)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide(color: AppTheme.borderLight)),
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis),
+                  ),
+                  ..._cuentas.map((c) => DropdownMenuItem<int?>(
+                        value: c['id'] as int,
+                        child: Text(
+                          '${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )),
+                ],
+                onChanged: (v) => setState(() => _cuentaSeleccionadaId = v),
+              ),
+              const SizedBox(height: 16),
+            ],
+
             // Selector de Sobre de presupuesto
             Text(
               'Descontar este pago de un sobre de presupuesto:',
@@ -466,6 +508,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                 ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(strokeWidth: 2)))
                 : DropdownButtonFormField<int?>(
                     initialValue: _sobreSeleccionadoId,
+                    isExpanded: true,
                     dropdownColor: AppTheme.surfaceColor,
                     style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
                     decoration: InputDecoration(
@@ -478,11 +521,11 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
                     items: [
                       const DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('No descontar de ningún sobre'),
+                        child: Text('No descontar de ningún sobre', overflow: TextOverflow.ellipsis),
                       ),
                       ..._sobres.where((s) => s.id != null).map((s) => DropdownMenuItem<int?>(
                             value: s.id,
-                            child: Text('${s.nombre} (Disponible: ${formatCOP(s.disponible)})'),
+                            child: Text('${s.nombre} (Disponible: ${formatCOP(s.disponible)})', overflow: TextOverflow.ellipsis),
                           )),
                     ],
                     onChanged: (v) => setState(() => _sobreSeleccionadoId = v),
@@ -554,6 +597,7 @@ class _ModalAdelantarPagoTarjetaState extends ConsumerState<ModalAdelantarPagoTa
         tarjetaId: tId,
         monto: _montoIngresado,
         sobreId: _sobreSeleccionadoId,
+        cuentaId: _cuentaSeleccionadaId,
       );
 
       if (res['ok'] == true) {

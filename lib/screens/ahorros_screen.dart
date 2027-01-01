@@ -12,6 +12,7 @@ import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/flujo_caja.dart' show diaDelMes;
 import '../core/formatters.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/local_repository.dart';
 import '../core/plan_meta.dart';
 import '../providers/ahorros_provider.dart';
@@ -123,55 +124,22 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
     );
   }
 
-  void _showAporteDialog(BuildContext context, WidgetRef ref, BolsilloAhorro bolsillo) {
-    final montoCtrl = TextEditingController();
-    showModalBottomSheet<void>(
+  Future<void> _showAporteDialog(BuildContext context, WidgetRef ref, BolsilloAhorro bolsillo) async {
+    final cuentas = await CuentasDao.cuentasConSaldo();
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       useRootNavigator: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => GHoja(
-          titulo: 'Aportar a ${bolsillo.nombre}',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GCampo(
-                etiqueta: 'Monto del aporte',
-                obligatorio: true,
-                child: TextField(
-                  controller: montoCtrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: AppTheme.monoStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  decoration: GEntrada.importe(hint: '100000'),
-                  onChanged: (_) => set(() {}),
-                ),
-              ),
-              const SizedBox(height: AppTheme.espacioLg),
-              GAcciones(
-                textoSecundario: 'Cancelar',
-                onSecundario: () => Navigator.pop(ctx),
-                textoPrincipal: 'Abonar',
-                onPrincipal: (double.tryParse(montoCtrl.text) ?? 0) > 0
-                    ? () async {
-                        await LocalRepository.instance.createAporte(bolsillo.id, {
-                          'monto':       double.parse(montoCtrl.text),
-                          'fecha':       DateTime.now().toIso8601String().split('T')[0],
-                          'descripcion': 'Aporte manual',
-                        });
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (context.mounted) ref.refrescarDatos();
-                      }
-                    : null,
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _HojaAporteAhorro(
+        bolsillo: bolsillo,
+        cuentas: cuentas,
+        onGuardado: () {
+          if (context.mounted) ref.refrescarDatos();
+        },
       ),
-    ).whenComplete(montoCtrl.dispose);
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, BolsilloAhorro b) async {
@@ -183,6 +151,119 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
     if (ok != true) return;
     await LocalRepository.instance.deleteAhorro(b.id);
     if (context.mounted) ref.refrescarDatos();
+  }
+}
+
+class _HojaAporteAhorro extends StatefulWidget {
+  final BolsilloAhorro bolsillo;
+  final List<Map<String, dynamic>> cuentas;
+  final VoidCallback onGuardado;
+
+  const _HojaAporteAhorro({
+    required this.bolsillo,
+    required this.cuentas,
+    required this.onGuardado,
+  });
+
+  @override
+  State<_HojaAporteAhorro> createState() => _HojaAporteAhorroState();
+}
+
+class _HojaAporteAhorroState extends State<_HojaAporteAhorro> {
+  final _montoCtrl = TextEditingController();
+  int? _cuentaSeleccionadaId;
+  bool _guardando = false;
+
+  @override
+  void dispose() {
+    _montoCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _abonar() async {
+    final monto = double.tryParse(_montoCtrl.text) ?? 0;
+    if (monto <= 0 || _guardando) return;
+    setState(() => _guardando = true);
+    try {
+      await LocalRepository.instance.createAporte(widget.bolsillo.id, {
+        'monto': monto,
+        'fecha': DateTime.now().toIso8601String().split('T')[0],
+        'descripcion': 'Aporte manual',
+        'cuenta_id': _cuentaSeleccionadaId,
+      });
+      if (mounted) Navigator.pop(context);
+      widget.onGuardado();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _guardando = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final montoValido = (double.tryParse(_montoCtrl.text) ?? 0) > 0;
+    return GHoja(
+      titulo: 'Aportar a ${widget.bolsillo.nombre}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GCampo(
+            etiqueta: 'Monto del aporte',
+            obligatorio: true,
+            child: TextField(
+              controller: _montoCtrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: AppTheme.monoStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              decoration: GEntrada.importe(hint: '100000'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          if (widget.cuentas.isNotEmpty) ...[
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: '¿De qué cuenta sale?',
+              child: DropdownButtonFormField<int?>(
+                initialValue: _cuentaSeleccionadaId,
+                isExpanded: true,
+                decoration: GEntrada.texto(),
+                dropdownColor: AppTheme.bgCard,
+                style: TextStyle(color: AppTheme.textPrimary),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis),
+                  ),
+                  for (final c in widget.cuentas)
+                    DropdownMenuItem<int?>(
+                      value: c['id'] as int,
+                      child: Text(
+                        '${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _cuentaSeleccionadaId = v),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppTheme.espacioLg),
+          GAcciones(
+            textoSecundario: 'Cancelar',
+            onSecundario: () => Navigator.pop(context),
+            textoPrincipal: 'Abonar',
+            onPrincipal: montoValido && !_guardando ? _abonar : null,
+            cargando: _guardando,
+          ),
+        ],
+      ),
+    );
   }
 }
 

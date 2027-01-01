@@ -23,18 +23,21 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
   late Set<int> _selectedCompraIds;
   int? _sobreSeleccionadoId;
   List<Sobre> _sobres = [];
+  int? _cuentaSeleccionadaId;
+  List<Map<String, dynamic>> _cuentas = [];
   bool _isProcessing = false;
 
   @override
   void initState() {
     super.initState();
     _selectedCompraIds = widget.compras.map((c) => (c['id'] as num).toInt()).toSet();
-    _cargarSobres();
+    _cargarOpciones();
   }
 
-  Future<void> _cargarSobres() async {
+  Future<void> _cargarOpciones() async {
     final mes = mesActual();
     final list = await SobresRepository.obtenerSobresDelMes(mes);
+    final cuentas = await CuentasDao.cuentasConSaldo();
     int? defaultSobre;
     for (var s in list) {
       if (s.nombre.toLowerCase().contains('deuda') || s.nombre.toLowerCase().contains('tarjeta')) {
@@ -46,6 +49,7 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
       setState(() {
         _sobres = list;
         _sobreSeleccionadoId = defaultSobre;
+        _cuentas = cuentas;
       });
     }
   }
@@ -67,13 +71,12 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
 
     try {
       final comprasAPagar = widget.compras.where((c) => _selectedCompraIds.contains((c['id'] as num).toInt())).toList();
-      
+      final items = <({int tarjetaId, int compraId, int cuotaId})>[];
+
       for (var c in comprasAPagar) {
         final tarjetaId = (c['tarjeta_id'] as num?)?.toInt() ?? 0;
         final compraId = (c['id'] as num?)?.toInt() ?? 0;
         var cuotaId = (c['cuota_id'] as num?)?.toInt();
-        final montoCuota = (c['valor_cuota'] as num?)?.toDouble() ?? 0.0;
-        final desc = c['descripcion']?.toString() ?? 'Compra';
 
         if (cuotaId == null || cuotaId <= 0) {
           final comprasTarjeta = await TarjetasDao.instance.getComprasTarjeta(tarjetaId);
@@ -83,20 +86,14 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
           cuotaId = pendiente.id;
         }
 
-        await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
-
-        if (_sobreSeleccionadoId != null) {
-          await SobresRepository.registrarGastoDirecto(
-            _sobreSeleccionadoId!,
-            montoCuota,
-            'Pago Cuota Tarjeta - $desc',
-          );
-        }
+        items.add((tarjetaId: tarjetaId, compraId: compraId, cuotaId: cuotaId));
       }
 
-      if (_sobreSeleccionadoId != null) {
-        ref.refrescarDatos();
-      }
+      await LocalRepository.instance.pagarCuotasBatch(
+        items,
+        cuentaId: _cuentaSeleccionadaId,
+        sobreId: _sobreSeleccionadoId,
+      );
 
       ref.refrescarDatos();
 
@@ -221,12 +218,13 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
             ),
           ),
           const SizedBox(height: 16),
-          // Selector de sobre opcional
-          if (_sobres.isNotEmpty) ...[
-            Text('Descontar de un sobre (opcional):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+          // Selector de cuenta opcional
+          if (_cuentas.isNotEmpty) ...[
+            Text('¿De qué cuenta sale? (opcional):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
             const SizedBox(height: 6),
             DropdownButtonFormField<int?>(
-              initialValue: _sobreSeleccionadoId,
+              initialValue: _cuentaSeleccionadaId,
+              isExpanded: true,
               dropdownColor: AppTheme.bgCard,
               style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
               decoration: InputDecoration(
@@ -234,10 +232,34 @@ class _ModalPagarCuotasMesState extends ConsumerState<_ModalPagarCuotasMes> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
               ),
               items: [
-                const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                const DropdownMenuItem<int?>(value: null, child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis)),
+                ..._cuentas.map((c) => DropdownMenuItem<int?>(
+                  value: c['id'] as int,
+                  child: Text('${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})', overflow: TextOverflow.ellipsis),
+                )),
+              ],
+              onChanged: (v) => setState(() => _cuentaSeleccionadaId = v),
+            ),
+            const SizedBox(height: 12),
+          ],
+          // Selector de sobre opcional
+          if (_sobres.isNotEmpty) ...[
+            Text('Descontar de un sobre (opcional):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<int?>(
+              initialValue: _sobreSeleccionadoId,
+              isExpanded: true,
+              dropdownColor: AppTheme.bgCard,
+              style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
+              ),
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre', overflow: TextOverflow.ellipsis)),
                 ..._sobres.map((s) => DropdownMenuItem<int?>(
                   value: s.id,
-                  child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
+                  child: Text('${s.nombre} (${formatCOP(s.disponible)})', overflow: TextOverflow.ellipsis),
                 )),
               ],
               onChanged: (v) => setState(() => _sobreSeleccionadoId = v),

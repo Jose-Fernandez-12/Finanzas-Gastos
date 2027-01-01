@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/dao/tarjetas_dao.dart';
 import '../providers/datos_version_provider.dart';
 import '../providers/tarjetas_provider.dart';

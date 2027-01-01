@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/local_repository.dart';
 import '../providers/cuentas_cobrar_provider.dart';
 
@@ -252,49 +253,128 @@ class _CuentaItem extends StatelessWidget {
     );
   }
 
-  void _showPagoDialog(BuildContext context, CuentaCobrar cuenta, Function(double) onPago) {
-    final montoCtrl = TextEditingController();
-    showDialog(
+  Future<void> _showPagoDialog(BuildContext context, CuentaCobrar cuenta, Function(double) onPago) async {
+    final cuentas = await CuentasDao.cuentasConSaldo();
+    if (!context.mounted) return;
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
-        child: GDialogo(
-          icono: Icons.payments_outlined,
-          titulo: 'Pago de ${cuenta.nombreDeudor}',
-          contenido: GCampo(
-            etiqueta: 'Monto recibido',
-            child: TextField(
-              controller: montoCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: TextStyle(color: AppTheme.textPrimary),
-              decoration: GEntrada.importe(hint: 'Máx: ${formatCOP(cuenta.saldoPendiente)}'),
+      builder: (_) => _DialogoPagoCuentaCobrar(
+        cuenta: cuenta,
+        cuentas: cuentas,
+        onPago: onPago,
+      ),
+    );
+  }
+}
+
+class _DialogoPagoCuentaCobrar extends StatefulWidget {
+  final CuentaCobrar cuenta;
+  final List<Map<String, dynamic>> cuentas;
+  final Function(double) onPago;
+
+  const _DialogoPagoCuentaCobrar({
+    required this.cuenta,
+    required this.cuentas,
+    required this.onPago,
+  });
+
+  @override
+  State<_DialogoPagoCuentaCobrar> createState() => _DialogoPagoCuentaCobrarState();
+}
+
+class _DialogoPagoCuentaCobrarState extends State<_DialogoPagoCuentaCobrar> {
+  final _montoCtrl = TextEditingController();
+  int? _cuentaSeleccionadaId;
+  bool _guardando = false;
+
+  @override
+  void dispose() {
+    _montoCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _registrar() async {
+    final monto = double.tryParse(_montoCtrl.text) ?? 0;
+    if (monto <= 0 || _guardando) return;
+    setState(() => _guardando = true);
+    try {
+      await LocalRepository.instance.registrarPago(widget.cuenta.id, {
+        'monto_pagado': monto,
+        'fecha_pago': DateTime.now().toIso8601String().split('T')[0],
+        'cuenta_id': _cuentaSeleccionadaId,
+      });
+      if (mounted) {
+        Navigator.pop(context);
+        widget.onPago(monto);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _guardando = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monto = double.tryParse(_montoCtrl.text) ?? 0;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+      child: GDialogo(
+        icono: Icons.payments_outlined,
+        titulo: 'Pago de ${widget.cuenta.nombreDeudor}',
+        contenido: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GCampo(
+              etiqueta: 'Monto recibido',
+              child: TextField(
+                controller: _montoCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: TextStyle(color: AppTheme.textPrimary),
+                decoration: GEntrada.importe(hint: 'Máx: ${formatCOP(widget.cuenta.saldoPendiente)}'),
+                onChanged: (_) => setState(() {}),
+              ),
             ),
-          ),
-          textoSecundario: 'Cancelar',
-          textoPrincipal: 'Registrar',
-          onSecundario: () => Navigator.pop(ctx),
-          onPrincipal: () async {
-            if (montoCtrl.text.isEmpty) return;
-            try {
-              await LocalRepository.instance.registrarPago(cuenta.id, {
-                'monto_pagado': double.parse(montoCtrl.text),
-                'fecha_pago': DateTime.now().toIso8601String().split('T')[0],
-              });
-              if (ctx.mounted) {
-                Navigator.pop(ctx);
-                onPago(double.parse(montoCtrl.text));
-              }
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
-                );
-              }
-            }
-          },
+            if (widget.cuentas.isNotEmpty) ...[
+              const SizedBox(height: AppTheme.espacioMd),
+              GCampo(
+                etiqueta: '¿A qué cuenta entró?',
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _cuentaSeleccionadaId,
+                  isExpanded: true,
+                  decoration: GEntrada.texto(),
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis),
+                    ),
+                    for (final c in widget.cuentas)
+                      DropdownMenuItem<int?>(
+                        value: c['id'] as int,
+                        child: Text(
+                          '${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _cuentaSeleccionadaId = v),
+                ),
+              ),
+            ],
+          ],
         ),
+        textoSecundario: 'Cancelar',
+        textoPrincipal: 'Registrar',
+        onSecundario: () => Navigator.pop(context),
+        onPrincipal: monto > 0 && !_guardando ? _registrar : null,
       ),
     );
   }

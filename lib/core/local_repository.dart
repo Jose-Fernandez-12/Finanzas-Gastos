@@ -551,10 +551,57 @@ class LocalRepository {
     });
   }
 
-  Future<void> pagarCuota(int tarjetaId, int compraId, int cuotaId) async {
+  /// Garantiza un timestamp ISO-8601 (>= 16 chars) para `movimientos_cuenta.fecha`.
+  static String _fechaMovimiento([Object? fecha]) {
+    final ahora = DateTime.now().toIso8601String();
+    final f = fecha?.toString() ?? '';
+    if (f.length >= 16) return f;
+    final dia = DateTime.tryParse(f);
+    if (dia == null || ahora.startsWith(f)) return ahora;
+    return DateTime(dia.year, dia.month, dia.day, 12).toIso8601String();
+  }
+
+  /// Registra el débito en `movimientos_cuenta` por un pago de tarjeta.
+  /// Usa `ref_tabla: 'tarjetas_credito'` y `origen: 'pago_tarjeta'` para cuadrar
+  /// con `BalanceMes.pagosTarjeta`, `getPagosTarjeta` y el guard de duplicados.
+  Future<void> _registrarDebitoPagoTarjeta(
+    DatabaseExecutor txn, {
+    required int tarjetaId,
+    required int cuentaId,
+    required double monto,
+    String? descripcion,
+  }) async {
+    if (monto <= 0) return;
+    var desc = descripcion;
+    if (desc == null || desc.isEmpty) {
+      final t = (await txn.query(
+        'tarjetas_credito',
+        columns: ['nombre_tarjeta', 'banco'],
+        where: 'id = ?',
+        whereArgs: [tarjetaId],
+      ))
+          .firstOrNull;
+      final nombre = (t?['nombre_tarjeta']?.toString().isNotEmpty ?? false)
+          ? t!['nombre_tarjeta'].toString()
+          : (t?['banco']?.toString() ?? 'Tarjeta');
+      desc = 'Pago $nombre';
+    }
+    await txn.insert('movimientos_cuenta', {
+      'cuenta_id': cuentaId,
+      'tipo': CuentasDao.gasto,
+      'monto': monto,
+      'descripcion': desc,
+      'fecha': DateTime.now().toIso8601String(),
+      'origen': 'pago_tarjeta',
+      'ref_tabla': 'tarjetas_credito',
+      'ref_id': tarjetaId,
+    });
+  }
+
+  Future<void> pagarCuota(int tarjetaId, int compraId, int cuotaId, {int? cuentaId}) async {
     await DatabaseService.instance.transaction((txn) async {
       final marcadas = await txn.rawUpdate(
-        "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ? AND compra_id = ? AND estado = 'PENDIENTE'",
+        "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') WHERE id = ? AND compra_id = ? AND UPPER(estado) = 'PENDIENTE'",
         [cuotaId, compraId]
       );
       if (marcadas == 0) return; // ya estaba pagada: no liberar el cupo dos veces
@@ -568,7 +615,101 @@ class LocalRepository {
           "UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible + ?, actualizado_en = datetime('now') WHERE id = ?",
           [cuota['valor_capital'], tarjetaId]
         );
+        if (cuentaId != null) {
+          final valorCuota = (cuota['valor_cuota'] as num?)?.toDouble() ?? 0.0;
+          await _registrarDebitoPagoTarjeta(
+            txn,
+            tarjetaId: tarjetaId,
+            cuentaId: cuentaId,
+            monto: valorCuota,
+          );
+        }
       }
+    });
+  }
+
+  /// Paga en una sola transacción un lote de cuotas seleccionadas. Si se indica
+  /// [cuentaId], inserta **un solo débito agrupado por tarjeta** (por la suma
+  /// pagada a esa tarjeta) para que coincida con la notificación bancaria y el
+  /// guard de duplicados de [registrarPagoTarjeta].
+  Future<Map<String, dynamic>> pagarCuotasBatch(
+    List<({int tarjetaId, int compraId, int cuotaId})> items, {
+    int? cuentaId,
+    int? sobreId,
+  }) async {
+    if (items.isEmpty) {
+      return {'ok': true, 'cuotasPagadas': 0, 'totalPagado': 0.0};
+    }
+    return DatabaseService.instance.transaction((txn) async {
+      final totalPorTarjeta = <int, double>{};
+      var cuotasPagadas = 0;
+      var totalPagado = 0.0;
+
+      for (final item in items) {
+        final marcadas = await txn.rawUpdate(
+          "UPDATE cuotas_amortizacion SET estado = 'PAGADA', fecha_pago_real = date('now', 'localtime') "
+          "WHERE id = ? AND compra_id = ? AND UPPER(estado) = 'PENDIENTE'",
+          [item.cuotaId, item.compraId],
+        );
+        if (marcadas == 0) continue;
+
+        final cuota = (await txn.rawQuery("SELECT * FROM cuotas_amortizacion WHERE id = ?", [item.cuotaId])).firstOrNull;
+        if (cuota == null) continue;
+
+        final valorCapital = (cuota['valor_capital'] as num?)?.toDouble() ?? 0.0;
+        final valorCuota = (cuota['valor_cuota'] as num?)?.toDouble() ?? 0.0;
+
+        await txn.rawUpdate(
+          "UPDATE compras_tarjeta SET saldo_capital = saldo_capital - ?, cuota_actual = cuota_actual + 1, "
+          "actualizado_en = datetime('now') WHERE id = ?",
+          [valorCapital, item.compraId],
+        );
+        await txn.rawUpdate(
+          "UPDATE tarjetas_credito SET cupo_disponible = cupo_disponible + ?, actualizado_en = datetime('now') WHERE id = ?",
+          [valorCapital, item.tarjetaId],
+        );
+
+        cuotasPagadas++;
+        totalPagado += valorCuota;
+        totalPorTarjeta[item.tarjetaId] = (totalPorTarjeta[item.tarjetaId] ?? 0.0) + valorCuota;
+
+        if (sobreId != null && valorCuota > 0) {
+          final compra = (await txn.query(
+            'compras_tarjeta',
+            columns: ['descripcion'],
+            where: 'id = ?',
+            whereArgs: [item.compraId],
+          ))
+              .firstOrNull;
+          final desc = compra?['descripcion']?.toString() ?? 'Compra';
+          await txn.insert('presupuesto_sobre_gastos', {
+            'sobre_id': sobreId,
+            'monto': valorCuota,
+            'concepto': 'Pago Cuota Tarjeta - $desc',
+            'fecha': DateTime.now().toIso8601String(),
+          });
+        }
+      }
+
+      if (cuentaId != null) {
+        for (final entry in totalPorTarjeta.entries) {
+          final montoTarjeta = double.parse(entry.value.toStringAsFixed(2));
+          if (montoTarjeta > 0) {
+            await _registrarDebitoPagoTarjeta(
+              txn,
+              tarjetaId: entry.key,
+              cuentaId: cuentaId,
+              monto: montoTarjeta,
+            );
+          }
+        }
+      }
+
+      return {
+        'ok': true,
+        'cuotasPagadas': cuotasPagadas,
+        'totalPagado': double.parse(totalPagado.toStringAsFixed(2)),
+      };
     });
   }
 
@@ -619,10 +760,11 @@ class LocalRepository {
     required int compraId,
     required int cantidadCuotas,
     int? sobreId,
+    int? cuentaId,
   }) async {
     return await DatabaseService.instance.transaction((txn) async {
       final cuotasPendientes = await txn.rawQuery(
-        "SELECT * FROM cuotas_amortizacion WHERE compra_id = ? AND estado = 'PENDIENTE' ORDER BY numero_cuota ASC",
+        "SELECT * FROM cuotas_amortizacion WHERE compra_id = ? AND UPPER(estado) = 'PENDIENTE' ORDER BY numero_cuota ASC",
         [compraId]
       );
 
@@ -681,6 +823,16 @@ class LocalRepository {
         );
       }
 
+      // Si se especificó una cuenta bancaria/billetera, descontar el capital pagado
+      if (cuentaId != null && capitalTotal > 0) {
+        await _registrarDebitoPagoTarjeta(
+          txn,
+          tarjetaId: tarjetaId,
+          cuentaId: cuentaId,
+          monto: capitalTotal,
+        );
+      }
+
       return {
         'ok': true,
         'cuotasAnticipadas': cuotasAProcesar,
@@ -699,12 +851,29 @@ class LocalRepository {
     required double monto,
     int? sobreId,
     String? concepto,
+    int? cuentaId,
   }) async {
     if (monto <= 0) {
       return {'ok': false, 'error': 'El monto a abonar debe ser mayor a cero.'};
     }
-    return DatabaseService.instance.transaction(
-        (txn) => _abonarATarjeta(txn, tarjetaId: tarjetaId, monto: monto, sobreId: sobreId, concepto: concepto));
+    return DatabaseService.instance.transaction((txn) async {
+      final res = await _abonarATarjeta(
+        txn,
+        tarjetaId: tarjetaId,
+        monto: monto,
+        sobreId: sobreId,
+        concepto: concepto,
+      );
+      if (res['ok'] == true && cuentaId != null) {
+        await _registrarDebitoPagoTarjeta(
+          txn,
+          tarjetaId: tarjetaId,
+          cuentaId: cuentaId,
+          monto: monto,
+        );
+      }
+      return res;
+    });
   }
 
   /// [facturadoHasta] ('yyyy-MM-dd'): las cuotas que vencen hasta ese día ya
@@ -981,6 +1150,7 @@ class LocalRepository {
     required int compraId,
     required double monto,
     int? sobreId,
+    int? cuentaId,
   }) async {
     if (monto <= 0) {
       return {'ok': false, 'error': 'El monto a abonar debe ser mayor a cero.'};
@@ -988,7 +1158,7 @@ class LocalRepository {
 
     return await DatabaseService.instance.transaction((txn) async {
       final cuotasPendientes = await txn.rawQuery(
-        "SELECT * FROM cuotas_amortizacion WHERE compra_id = ? AND estado = 'PENDIENTE' ORDER BY numero_cuota ASC",
+        "SELECT * FROM cuotas_amortizacion WHERE compra_id = ? AND UPPER(estado) = 'PENDIENTE' ORDER BY numero_cuota ASC",
         [compraId]
       );
 
@@ -1062,10 +1232,20 @@ class LocalRepository {
         );
       }
 
+      final capitalRedondeado = double.parse(capitalAmortizado.toStringAsFixed(2));
+      if (cuentaId != null && capitalRedondeado > 0) {
+        await _registrarDebitoPagoTarjeta(
+          txn,
+          tarjetaId: tarjetaId,
+          cuentaId: cuentaId,
+          monto: capitalRedondeado,
+        );
+      }
+
       return {
         'ok': true,
         'montoAbonado': monto,
-        'capitalAmortizado': double.parse(capitalAmortizado.toStringAsFixed(2)),
+        'capitalAmortizado': capitalRedondeado,
         'interesAhorrado': double.parse(interesAhorrado.toStringAsFixed(2)),
         'cuotasLiquidadas': cuotasLiquidadas,
       };
@@ -1104,13 +1284,35 @@ class LocalRepository {
 
   Future<void> createAporte(int bolsilloId, Map<String, dynamic> data) async {
     await DatabaseService.instance.transaction((txn) async {
-      await txn.insert('aportes_ahorro', {
+      final aporteId = await txn.insert('aportes_ahorro', {
         'bolsillo_id': bolsilloId,
         'monto': data['monto'],
         'descripcion': data['descripcion'],
         'fecha': data['fecha']
       });
       // The trigger 'trg_actualizar_monto_bolsillo' handles updating the balance
+      final cuentaId = data['cuenta_id'] as int?;
+      final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
+      if (cuentaId != null && monto > 0) {
+        final bolsillo = (await txn.query(
+          'bolsillos_ahorro',
+          columns: ['nombre'],
+          where: 'id = ?',
+          whereArgs: [bolsilloId],
+        ))
+            .firstOrNull;
+        final nombre = bolsillo?['nombre']?.toString() ?? 'Ahorro';
+        await txn.insert('movimientos_cuenta', {
+          'cuenta_id': cuentaId,
+          'tipo': CuentasDao.transferOut,
+          'monto': monto,
+          'descripcion': 'Aporte ahorro · $nombre',
+          'fecha': _fechaMovimiento(data['fecha']),
+          'origen': 'ahorro',
+          'ref_tabla': 'aportes_ahorro',
+          'ref_id': aporteId,
+        });
+      }
     });
   }
 
@@ -1283,13 +1485,35 @@ class LocalRepository {
 
   Future<void> registrarPago(int cuentaId, Map<String, dynamic> data) async {
     await DatabaseService.instance.transaction((txn) async {
-      await txn.insert('pagos_cuenta_cobrar', {
+      final pagoId = await txn.insert('pagos_cuenta_cobrar', {
         'cuenta_id': cuentaId,
         'monto_pagado': data['monto_pagado'],
         'fecha_pago': data['fecha_pago'],
         'notas': data['notas']
       });
       // The trigger 'trg_actualizar_saldo_cuenta' will update saldo_pendiente and estado
+      final cuentaDestinoId = data['cuenta_id'] as int?;
+      final monto = (data['monto_pagado'] as num?)?.toDouble() ?? 0.0;
+      if (cuentaDestinoId != null && monto > 0) {
+        final cc = (await txn.query(
+          'cuentas_cobrar',
+          columns: ['nombre_deudor'],
+          where: 'id = ?',
+          whereArgs: [cuentaId],
+        ))
+            .firstOrNull;
+        final nombreDeudor = cc?['nombre_deudor']?.toString() ?? 'Deudor';
+        await txn.insert('movimientos_cuenta', {
+          'cuenta_id': cuentaDestinoId,
+          'tipo': CuentasDao.transferIn,
+          'monto': monto,
+          'descripcion': 'Cobro · $nombreDeudor',
+          'fecha': _fechaMovimiento(data['fecha_pago']),
+          'origen': 'cuenta_cobrar',
+          'ref_tabla': 'pagos_cuenta_cobrar',
+          'ref_id': pagoId,
+        });
+      }
     });
   }
 

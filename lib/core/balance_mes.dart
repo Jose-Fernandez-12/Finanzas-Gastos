@@ -29,6 +29,12 @@ class BalanceMes {
   final double gastosSinIdentificar;
   final double pagosTarjeta;
 
+  /// Aportes a metas de ahorro salidos de cuentas activas este mes.
+  final double aportesAhorro;
+
+  /// Cobros de cuentas por cobrar recibidos en cuentas activas este mes.
+  final double cobrosRecibidos;
+
   /// Correcciones sin clasificar y registros sin cuenta: lo que falta para cuadrar.
   final double porClasificar;
   final double porPagar;
@@ -42,6 +48,8 @@ class BalanceMes {
     required this.gastos,
     required this.gastosSinIdentificar,
     required this.pagosTarjeta,
+    this.aportesAhorro = 0.0,
+    this.cobrosRecibidos = 0.0,
     required this.porClasificar,
     required this.porPagar,
   });
@@ -49,13 +57,13 @@ class BalanceMes {
   /// Lo que había al empezar el mes, más las cuentas que se abrieron con saldo.
   double get apertura => inicioMes + (antes > 0 ? antes : 0);
 
-  /// Todo lo que salió sin ser pago de tarjeta, esté identificado o no. Un gasto
-  /// anotado sin cuenta deja [porClasificar] en positivo: aún no ha salido.
+  /// Todo lo que salió sin ser pago de tarjeta ni aporte de ahorro, esté identificado
+  /// o no. Un gasto anotado sin cuenta deja [porClasificar] en positivo: aún no ha salido.
   double get _gastosNetos => gastos + gastosSinIdentificar - porClasificar - (antes < 0 ? antes : 0);
 
   double get otrasSalidas => _gastosNetos > 0 ? _gastosNetos : 0;
-  double get entradas => ingresos + (_gastosNetos < 0 ? -_gastosNetos : 0);
-  double get salidas => otrasSalidas + pagosTarjeta;
+  double get entradas => ingresos + cobrosRecibidos + (_gastosNetos < 0 ? -_gastosNetos : 0);
+  double get salidas => otrasSalidas + pagosTarjeta + aportesAhorro;
 
   /// Lo que se puede gastar cada día sin tocar lo que falta por pagar este mes.
   double libreDiario(int diasRestantes) {
@@ -148,6 +156,14 @@ class BalanceMes {
         "SELECT COALESCE(SUM(monto), 0) FROM movimientos_cuenta WHERE ref_tabla = 'tarjetas_credito' "
         "AND tipo = 'GASTO' AND substr(fecha, 1, 7) = ?",
         [mes]);
+    final aportesAhorro = await suma(
+        "SELECT COALESCE(SUM(m.monto), 0) $deActivas AND m.ref_tabla = 'aportes_ahorro' "
+        "AND m.tipo = 'TRANSFER_OUT' AND substr(m.fecha, 1, 7) = ?",
+        [mes]);
+    final cobrosRecibidos = await suma(
+        "SELECT COALESCE(SUM(m.monto), 0) $deActivas AND m.ref_tabla = 'pagos_cuenta_cobrar' "
+        "AND m.tipo = 'TRANSFER_IN' AND substr(m.fecha, 1, 7) = ?",
+        [mes]);
 
     var porPagar = (await fijosPorPagar(mes)).fold<double>(0, (a, g) => a + _num(g['monto']));
     for (final q in await cuotasPorPagar(mes)) {
@@ -168,7 +184,10 @@ class BalanceMes {
       gastos: gastos,
       gastosSinIdentificar: identificar,
       pagosTarjeta: pagos,
-      porClasificar: disponible - (inicioMes + antes + ingresos - gastos - identificar - pagos),
+      aportesAhorro: aportesAhorro,
+      cobrosRecibidos: cobrosRecibidos,
+      porClasificar:
+          disponible - (inicioMes + antes + ingresos + cobrosRecibidos - gastos - identificar - pagos - aportesAhorro),
       porPagar: porPagar,
     );
   }

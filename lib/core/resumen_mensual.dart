@@ -165,6 +165,26 @@ class ResumenMensual {
         if (p['sin_cuenta'] != 1)
           {'nombre': 'Pago ${p['nombre_tarjeta']}', 'monto': p['monto'], 'detalle': 'Día ${'${p['fecha']}'.substring(8, 10)}'},
     ];
+    final aportesRows = await _db.query('''
+      SELECT m.monto, m.descripcion, substr(m.fecha, 1, 10) AS fecha,
+             COALESCE(b.nombre, 'Ahorro') AS bolsillo_nombre
+      FROM movimientos_cuenta m
+      JOIN cuentas c ON c.id = m.cuenta_id
+      LEFT JOIN aportes_ahorro a ON a.id = m.ref_id
+      LEFT JOIN bolsillos_ahorro b ON b.id = a.bolsillo_id
+      WHERE c.activa = 1 AND m.ref_tabla = 'aportes_ahorro'
+        AND m.tipo = 'TRANSFER_OUT' AND substr(m.fecha, 1, 7) = ?
+      ORDER BY m.fecha DESC, m.id DESC''', [mes]);
+    final aportes = [
+      for (final a in aportesRows)
+        {
+          'nombre': (a['descripcion'] as String?)?.isNotEmpty == true
+              ? a['descripcion']
+              : 'Aporte ahorro · ${a['bolsillo_nombre']}',
+          'monto': a['monto'],
+          'detalle': 'Día ${'${a['fecha']}'.length >= 10 ? '${a['fecha']}'.substring(8, 10) : a['fecha']}',
+        },
+    ];
     final balance = await BalanceMes.cargar(mes);
     if (balance != null) {
       if (balance.antes <= -1) {
@@ -190,6 +210,7 @@ class ResumenMensual {
         if (identificados.extraordinarios.isNotEmpty) 'Extraordinarios': identificados.extraordinarios.map(fila).toList(),
         if (sinNombre.isNotEmpty) sinIdentificar: sinNombre,
         'Pagos de tarjeta': pagos,
+        if (aportes.isNotEmpty) 'Aportes a ahorros': aportes,
       },
       aparte: {
         if (fijos.isNotEmpty || pendientes.isNotEmpty) 'Por pagar': [...fijos.map(fila), ...pendientes.map(cuota)],

@@ -71,6 +71,7 @@ class HeroDisponible extends StatelessWidget {
         GReparto(partes: [
           (b.otrasSalidas, AppTheme.segGastos),
           (b.pagosTarjeta, AppTheme.segCuotas),
+          if (b.aportesAhorro >= 1) (b.aportesAhorro, AppTheme.posColor),
           (b.disponible > 0 ? b.disponible : 0, AppTheme.segLibre),
         ]),
         const SizedBox(height: 8),
@@ -78,6 +79,7 @@ class HeroDisponible extends StatelessWidget {
         linea('Ingresos', b.entradas),
         linea('Gastos', -b.otrasSalidas, AppTheme.segGastos),
         linea('Pagos de tarjeta', -b.pagosTarjeta, AppTheme.segCuotas),
+        if (b.aportesAhorro >= 1) linea('Aportes a ahorros', -b.aportesAhorro, AppTheme.posColor),
         const SizedBox(height: 8),
         Container(height: 1, color: AppTheme.borderSoft),
         const SizedBox(height: 10),
