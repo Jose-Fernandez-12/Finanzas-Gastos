@@ -100,6 +100,18 @@ class FlujoCajaScreen extends ConsumerStatefulWidget {
 
 class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
   bool _conDiario = false;
+  bool _incluirCobros = false;
+  bool _incluirAhorros = false;
+  bool _whatIfAbonoTC = false;
+  double _whatIfMonto = 0;
+  int _whatIfDia = 15;
+  late final TextEditingController _whatIfCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _whatIfCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -115,10 +127,32 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
   }
 
   Widget _contenido(DatosFlujo d) {
-    final f = d.calcular(conGastoDiario: _conDiario);
+    final fBase = d.calcular(
+      conGastoDiario: _conDiario,
+      incluirCobros: _incluirCobros,
+      incluirAhorros: _incluirAhorros,
+    );
+    final escenario = EscenarioWhatIf(
+      monto: _whatIfMonto,
+      diaOffset: _whatIfDia,
+      esAbonoTarjeta: _whatIfAbonoTC,
+    );
+    final f = escenario.activo
+        ? d.calcular(
+            conGastoDiario: _conDiario,
+            incluirCobros: _incluirCobros,
+            incluirAhorros: _incluirAhorros,
+            extra: [escenario.aEvento(DateTime.now())],
+          )
+        : fBase;
     final r = resumenFlujo(d, f);
     final falta = f.primerFaltante;
     final dias = [for (final x in f.dias) if (x.eventos.isNotEmpty) x];
+    final totalCobros = d.eventosCobros.fold<double>(0, (s, e) => s + e.monto);
+    final totalAhorros = d.eventosAhorros.fold<double>(0, (s, e) => s + e.monto.abs());
+    final hoy = soloDia(DateTime.now());
+    final fechaWhatIf = DateTime(hoy.year, hoy.month, hoy.day + _whatIfDia);
+
     return ListView(
       padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
       children: [
@@ -140,7 +174,15 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
               const SizedBox(height: 4),
               Text(r.detalle, style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
               const SizedBox(height: 16),
-              _Grafica(f),
+              _Grafica(fBase, escenario: escenario.activo ? f : null),
+              if (escenario.activo) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Línea punteada: escenario con ${_whatIfAbonoTC ? 'abono extra TC' : 'gasto puntual'} '
+                  'de ${formatCOP(_whatIfMonto)} el ${formatDiaMes(fechaWhatIf)}',
+                  style: TextStyle(fontSize: 12, color: AppTheme.negColor, fontWeight: FontWeight.w600),
+                ),
+              ],
               const SizedBox(height: 8),
               Text('Hoy tienes ${formatCOP(d.saldo)} en tus cuentas', style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
             ],
@@ -158,19 +200,111 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
                   : 'Recibiste ${formatCOP(d.ultimaNomina!.monto)} el ${formatDiaMes(d.ultimaNomina!.fecha)}',
           onTap: () => _editarNomina(d),
         ),
-        if (d.gastoDiario > 0) ...[
+        if (d.gastoDiario > 0 || d.eventosCobros.isNotEmpty || d.eventosAhorros.isNotEmpty) ...[
           const SizedBox(height: 12),
           GTarjeta(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _conDiario,
-              onChanged: (v) => setState(() => _conDiario = v),
-              title: Text('Contar el gasto del día a día', style: AppTheme.cuerpo),
-              subtitle: Text('Unos ${formatCOP(d.gastoDiario)} diarios, según este mes', style: AppTheme.cuerpoSecundario),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (d.gastoDiario > 0)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _conDiario,
+                    onChanged: (v) => setState(() => _conDiario = v),
+                    title: Text('Contar el gasto del día a día', style: AppTheme.cuerpo),
+                    subtitle: Text('Unos ${formatCOP(d.gastoDiario)} diarios · promedio 30 días', style: AppTheme.cuerpoSecundario),
+                  ),
+                if (d.eventosCobros.isNotEmpty) ...[
+                  if (d.gastoDiario > 0) Divider(height: 1, color: AppTheme.borderSoft),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _incluirCobros,
+                    onChanged: (v) => setState(() => _incluirCobros = v),
+                    title: Text('Incluir cobros esperados', style: AppTheme.cuerpo),
+                    subtitle: Text('+${formatCOP(totalCobros)} en los próximos $diasFlujo días', style: AppTheme.cuerpoSecundario),
+                  ),
+                ],
+                if (d.eventosAhorros.isNotEmpty) ...[
+                  if (d.gastoDiario > 0 || d.eventosCobros.isNotEmpty) Divider(height: 1, color: AppTheme.borderSoft),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _incluirAhorros,
+                    onChanged: (v) => setState(() => _incluirAhorros = v),
+                    title: Text('Incluir metas de ahorro', style: AppTheme.cuerpo),
+                    subtitle: Text('−${formatCOP(totalAhorros)} en los próximos $diasFlujo días', style: AppTheme.cuerpoSecundario),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        GTarjeta(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: GEtiqueta('¿Qué pasa si...?')),
+                  if (escenario.activo)
+                    TextButton(
+                      onPressed: () {
+                        _whatIfCtrl.clear();
+                        setState(() => _whatIfMonto = 0);
+                      },
+                      child: const Text('Limpiar'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              GSegmentado(
+                opciones: const ['Gasto puntual', 'Abono extra TC'],
+                seleccionado: _whatIfAbonoTC ? 1 : 0,
+                onSelect: (i) => setState(() => _whatIfAbonoTC = i == 1),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _whatIfCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 18, fontWeight: FontWeight.w600),
+                decoration: GEntrada.importe(),
+                onChanged: (raw) => setState(() => _whatIfMonto = double.tryParse(raw) ?? 0),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Fecha: ${formatDiaMes(fechaWhatIf)} (en $_whatIfDia ${_whatIfDia == 1 ? 'día' : 'días'})',
+                      style: AppTheme.cuerpoSecundario,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                value: _whatIfDia.toDouble(),
+                min: 0,
+                max: diasFlujo.toDouble(),
+                divisions: diasFlujo,
+                activeColor: AppTheme.primary,
+                onChanged: (v) => setState(() => _whatIfDia = v.round()),
+              ),
+              if (escenario.activo) ...[
+                Text(
+                  'Saldo más bajo: ${formatCOP(fBase.minimo.saldo)} → ${formatCOP(f.minimo.saldo)}',
+                  style: AppTheme.monoStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: f.minimo.saldo < 0 ? AppTheme.negColor : AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
         const SizedBox(height: 20),
         const GSeccion(titulo: 'Lo que viene'),
         const SizedBox(height: 8),
@@ -192,8 +326,8 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
           ]),
         const SizedBox(height: 12),
         Text(
-          'Incluye las cuotas pendientes, las suscripciones y los gastos fijos. Lo que se cobra a una tarjeta sale el '
-          'día en que pagas ese extracto. No cuenta lo que te deben ni los aportes a tus metas.',
+          'Incluye cuotas pendientes, suscripciones (con fin de promoción si aplica) y gastos fijos. '
+          'Activa los interruptores para sumar cobros esperados, metas de ahorro o simular un gasto puntual.',
           style: AppTheme.cuerpoSecundario,
         ),
       ],
@@ -205,6 +339,8 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
         TipoFlujo.cuota => Icons.credit_card_rounded,
         TipoFlujo.suscripcion => Icons.autorenew_rounded,
         TipoFlujo.gastoFijo => Icons.home_rounded,
+        TipoFlujo.cobro => Icons.call_received_rounded,
+        TipoFlujo.ahorro => Icons.savings_rounded,
       };
 
   Future<void> _editarNomina(DatosFlujo d) async {
@@ -331,15 +467,19 @@ class _FormNominaState extends State<_FormNomina> {
 }
 
 /// Saldo previsto en escalera: se mantiene plano hasta que algo entra o sale.
+/// Cuando [escenario] está presente, se superpone como línea punteada.
 class _Grafica extends StatelessWidget {
   final FlujoCaja f;
-  const _Grafica(this.f);
+  final FlujoCaja? escenario;
+  const _Grafica(this.f, {this.escenario});
 
   @override
   Widget build(BuildContext context) {
     final saldos = [for (final d in f.dias) d.saldo];
-    final alto = math.max(0.0, saldos.reduce(math.max));
-    final bajo = math.min(0.0, saldos.reduce(math.min));
+    final saldosEsc = escenario == null ? null : [for (final d in escenario!.dias) d.saldo];
+    final todos = [...saldos, if (saldosEsc != null) ...saldosEsc];
+    final alto = math.max(0.0, todos.reduce(math.max));
+    final bajo = math.min(0.0, todos.reduce(math.min));
     final rango = math.max(1.0, alto - bajo);
     return SizedBox(
       height: 170,
@@ -384,7 +524,9 @@ class _Grafica extends StatelessWidget {
             getTooltipItems: (ps) => [
               for (final p in ps)
                 LineTooltipItem(
-                  '${formatDiaMes(f.dias[p.x.toInt()].fecha)}\n${p.y < 0 ? '−' : ''}${formatCOP(p.y.abs())}',
+                  '${formatDiaMes(f.dias[p.x.toInt()].fecha)}'
+                  '${saldosEsc != null ? (p.barIndex == 0 ? ' · Base' : ' · Qué pasa si') : ''}'
+                  '\n${p.y < 0 ? '−' : ''}${formatCOP(p.y.abs())}',
                   TextStyle(color: AppTheme.bgCard, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
             ],
@@ -401,6 +543,16 @@ class _Grafica extends StatelessWidget {
             belowBarData: BarAreaData(show: true, cutOffY: 0, applyCutOffY: true, color: AppTheme.chartHi.withAlpha(30)),
             aboveBarData: BarAreaData(show: true, cutOffY: 0, applyCutOffY: true, color: AppTheme.negColor.withAlpha(50)),
           ),
+          if (saldosEsc != null)
+            LineChartBarData(
+              spots: [for (final (i, s) in saldosEsc.indexed) FlSpot(i.toDouble(), s)],
+              isStepLineChart: true,
+              lineChartStepData: const LineChartStepData(stepDirection: 0),
+              color: AppTheme.negColor,
+              barWidth: 2,
+              dashArray: [6, 4],
+              dotData: const FlDotData(show: false),
+            ),
         ],
       )),
     );

@@ -18,6 +18,15 @@ class CapacidadMes {
   final double pctEndeudamiento;
   final NivelRiesgo nivelRiesgo;
 
+  /// True si `ingresos` proviene de `ingresos_esperados` (solo meses futuros sin ingresos reales).
+  final bool usandoNominaBase;
+
+  /// Suma mensual configurada en `ingresos_esperados` (0 si no hay).
+  final double nominaBase;
+
+  /// Parte de los ingresos reales marcada/detectada como extraordinaria.
+  final double ingresosExtraordinarios;
+
   const CapacidadMes({
     required this.ingresos,
     required this.gastosFijos,
@@ -27,6 +36,9 @@ class CapacidadMes {
     required this.pctEndeudamiento,
     required this.nivelRiesgo,
     this.extraordinarios = 0,
+    this.usandoNominaBase = false,
+    this.nominaBase = 0,
+    this.ingresosExtraordinarios = 0,
   });
 
   /// Gastos fijos + cuotas de tarjeta del mes + suscripciones (mensualizadas).
@@ -46,6 +58,9 @@ class CapacidadMes {
       extraordinarios: n('gastos_extraordinarios'),
       pctEndeudamiento: n('porcentaje_endeudamiento'),
       nivelRiesgo: NivelRiesgo.parse(m['nivel_riesgo'] as String?),
+      usandoNominaBase: m['usando_nomina_base'] == true,
+      nominaBase: n('nomina_base'),
+      ingresosExtraordinarios: n('ingresos_extraordinarios'),
     );
   }
 }

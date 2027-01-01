@@ -17,6 +17,7 @@ import 'ahorros_screen.dart';
 import 'analytics_screen.dart';
 import 'cuentas_screen.dart';
 import 'cuentas_cobrar_screen.dart';
+import 'flujo_caja_screen.dart';
 import 'gastos_mes_screen.dart';
 import 'gastos_screen.dart';
 import 'historial_movimientos_screen.dart';
@@ -125,6 +126,12 @@ class _MasScreenState extends ConsumerState<MasScreen> {
                   titulo: 'Ahorros y metas',
                   meta: _metaAhorros(ahorros.value),
                   onTap: () => _abrir(const AhorrosScreen()),
+                ),
+                _Fila(
+                  icono: Icons.show_chart_rounded,
+                  titulo: 'Flujo de caja',
+                  meta: 'Proyección de saldo a 60 días',
+                  onTap: () => _abrir(const FlujoCajaScreen()),
                 ),
                 _Fila(
                   icono: Icons.science_rounded,

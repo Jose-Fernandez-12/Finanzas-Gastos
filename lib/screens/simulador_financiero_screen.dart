@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../widgets/estados.dart';
 import '../widgets/diseno_g.dart';
+import '../widgets/modal_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../core/nivel_riesgo.dart';
@@ -25,14 +27,53 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   double _tasaInteres = 2.0; // % mensual
   int _plazoMeses = 12;
   bool _haSimulado = false;
+  bool _usarNominaBase = false;
+  bool _actualizandoDesdeSlider = false;
+
+  late final TextEditingController _montoCtrl = TextEditingController(text: '0');
 
   HealthScore? _scoreActual;
   HealthScore? _scoreSimulado;
   double _pctActual = 0;
   double _pctSimulado = 0;
   double _cuotaMensualSimulada = 0;
+  double _interesTotalSimulado = 0;
   double _ingresosActuales = 0;
+  double _liquidezActual = 0;
   double _liquidezSimulada = 0;
+  bool _usoNominaEnSimulacion = false;
+  double _maxCupoTarjeta = 0;
+  double _cupoTotalTarjetas = 0;
+  String? _nombreMejorTarjeta;
+  bool _hayTarjetas = false;
+
+  @override
+  void dispose() {
+    _montoCtrl.dispose();
+    super.dispose();
+  }
+
+  void _aplicarMontoDesdeTexto(String raw) {
+    if (_actualizandoDesdeSlider) return;
+    final limpio = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    final valor = limpio.isEmpty ? 0.0 : double.tryParse(limpio) ?? 0.0;
+    setState(() {
+      _montoCredito = valor;
+      _haSimulado = false;
+    });
+  }
+
+  void _aplicarMontoDesdeSlider(double v) {
+    final redondeado = (v / 1000).round() * 1000.0;
+    _actualizandoDesdeSlider = true;
+    _montoCtrl.text = redondeado.round().toString();
+    _montoCtrl.selection = TextSelection.collapsed(offset: _montoCtrl.text.length);
+    _actualizandoDesdeSlider = false;
+    setState(() {
+      _montoCredito = redondeado;
+      _haSimulado = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +94,13 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   }
 
   Widget _buildBody(Map<String, dynamic> data) {
+    final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
+    final ingresosMes = (cap['ingresos_mes'] as num?)?.toDouble() ?? 0.0;
+    final nominaBase = (cap['nomina_base'] as num?)?.toDouble() ?? 0.0;
+    final ingresosExtra = (cap['ingresos_extraordinarios'] as num?)?.toDouble() ?? 0.0;
+    final mostrarToggleNomina = nominaBase > 0 && (ingresosMes <= 0 || ingresosExtra > 0);
+    final maxSlider = math.max(50000000.0, _montoCredito);
+
     return ListView(
       padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
       children: [
@@ -70,7 +118,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
               Text('Simula antes de decidir', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
               const SizedBox(height: 4),
               Text(
-                'Mueve los controles y mira cómo una compra a crédito cambia tu mes.',
+                'Escribe el monto exacto o mueve los controles para ver cómo cambia tu mes.',
                 style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
               ),
             ],
@@ -87,20 +135,30 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
               _Control(
                 etiqueta: 'Monto del crédito o compra',
                 valor: formatCOP(_montoCredito),
-                child: Slider(
-                  value: _montoCredito,
-                  min: 0,
-                  max: 50000000,
-                  divisions: 100,
-                  activeColor: AppTheme.primary,
-                  label: formatCOP(_montoCredito),
-                  onChanged: (v) => setState(() {
-                    _montoCredito = v;
-                    _haSimulado = false;
-                  }),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _montoCtrl,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 20, fontWeight: FontWeight.w700),
+                      decoration: GEntrada.importe(),
+                      onChanged: _aplicarMontoDesdeTexto,
+                    ),
+                    Slider(
+                      value: _montoCredito.clamp(0.0, maxSlider),
+                      min: 0,
+                      max: maxSlider,
+                      activeColor: AppTheme.primary,
+                      label: formatCOP(_montoCredito),
+                      onChanged: _aplicarMontoDesdeSlider,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _Control(
                 etiqueta: 'Plazo',
                 valor: '$_plazoMeses ${_plazoMeses == 1 ? 'mes' : 'meses'}',
@@ -132,6 +190,24 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
                   }),
                 ),
               ),
+              if (mostrarToggleNomina) ...[
+                Divider(height: 24, color: AppTheme.borderSoft),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _usarNominaBase,
+                  onChanged: (v) => setState(() {
+                    _usarNominaBase = v;
+                    _haSimulado = false;
+                  }),
+                  title: Text('Simular con nómina base', style: AppTheme.cuerpo),
+                  subtitle: Text(
+                    ingresosMes <= 0
+                        ? 'Aún sin ingresos este mes · usa ${formatCOP(nominaBase)}/mes'
+                        : 'Este mes tiene ingresos extraordinarios · compara con ${formatCOP(nominaBase)}/mes',
+                    style: AppTheme.cuerpoSecundario,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -156,6 +232,10 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
           GSeccion(titulo: 'Resultado'),
           const SizedBox(height: 8),
           _buildResultCard(),
+          if (_hayTarjetas) ...[
+            const SizedBox(height: 12),
+            _buildCupoCard(),
+          ],
           const SizedBox(height: 12),
           GTarjeta(
             padding: const EdgeInsets.all(16),
@@ -166,6 +246,10 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
                 _buildComparisonRow('Endeudamiento', _pctActual, _pctSimulado, suffix: '%', menorEsMejor: true),
                 Divider(height: 24, color: AppTheme.borderSoft),
                 _buildComparisonRow('Cuota nueva', 0, _cuotaMensualSimulada, suffix: '', isCurrency: true, menorEsMejor: true),
+                Divider(height: 24, color: AppTheme.borderSoft),
+                _buildComparisonRow('Interés total', 0, _interesTotalSimulado, suffix: '', isCurrency: true, menorEsMejor: true),
+                Divider(height: 24, color: AppTheme.borderSoft),
+                _buildComparisonRow('Liquidez restante', _liquidezActual, _liquidezSimulada, suffix: '', isCurrency: true, menorEsMejor: false),
               ],
             ),
           ),
@@ -180,14 +264,42 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
 
     final data = dashData['data'] as Map<String, dynamic>;
     final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
-    final ingresos = (cap['ingresos_mes'] as num).toDouble();
+    final ingresosReales = (cap['ingresos_mes'] as num).toDouble();
+    final nominaBase = (cap['nomina_base'] as num?)?.toDouble() ?? 0.0;
+    final ingresosExtra = (cap['ingresos_extraordinarios'] as num?)?.toDouble() ?? 0.0;
+    final puedeUsarNomina = nominaBase > 0 && (ingresosReales <= 0 || ingresosExtra > 0);
+    final usarNomina = _usarNominaBase && puedeUsarNomina;
+    final ingresos = usarNomina ? nominaBase : ingresosReales;
     final gastosFijos = (cap['total_gastos_fijos'] as num).toDouble();
     final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num).toDouble();
-    final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
+    final suscripciones = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
+    final pctEndeudamiento = usarNomina
+        ? ResumenMensual.endeudamiento(cuotas: cuotasTarj, ingresos: ingresos)
+        : (cap['porcentaje_endeudamiento'] as num).toDouble();
 
     final totales = data['totales'] as Map<String, dynamic>;
     final deudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
     final totalAhorros = (totales['total_ahorros'] as num).toDouble();
+    final liquidezBase = ingresos - gastosFijos - cuotasTarj - suscripciones;
+
+    // Verificar cupo disponible de tarjetas activas
+    final tarjetasRaw = (data['tarjetas'] as List<dynamic>?) ?? const [];
+    final activas = [
+      for (final raw in tarjetasRaw)
+        if (raw is Map && raw['activa'] != 0) Map<String, dynamic>.from(raw),
+    ];
+    double maxCupo = 0;
+    double cupoTotal = 0;
+    String? mejorNombre;
+    for (final t in activas) {
+      final disp = ((t['cupo_disponible'] as num?)?.toDouble() ?? 0.0).clamp(0.0, double.infinity);
+      cupoTotal += disp;
+      if (disp >= maxCupo) {
+        maxCupo = disp;
+        final nt = '${t['nombre_tarjeta'] ?? ''}'.trim();
+        mejorNombre = nt.isNotEmpty ? nt : '${t['banco'] ?? 'Tarjeta'}';
+      }
+    }
 
     // Calcular cuota mensual del nuevo crédito (fórmula de amortización francesa)
     final tasaMensual = _tasaInteres / 100;
@@ -198,15 +310,28 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     } else {
       cuotaMensual = _montoCredito / _plazoMeses;
     }
+    final interesTotal = math.max(0.0, (cuotaMensual * _plazoMeses) - _montoCredito);
 
-    // Score actual
-    _scoreActual = calculateHealthScore(data);
+    final baseData = usarNomina
+        ? {
+            ...data,
+            'capacidad_crediticia': {
+              ...cap,
+              'ingresos_mes': ingresos,
+              'liquidez_disponible': liquidezBase,
+              'porcentaje_endeudamiento': pctEndeudamiento,
+              'nivel_riesgo': NivelRiesgo.desdePorcentaje(pctEndeudamiento).codigo,
+            },
+          }
+        : data;
+
+    // Score actual (real o con nómina base si se activó el toggle)
+    _scoreActual = calculateHealthScore(baseData);
     _pctActual = pctEndeudamiento;
 
     // Datos simulados: sumar la nueva deuda y la nueva cuota
     final newCuotasTarj = cuotasTarj + cuotaMensual;
     final newDeudaTarjetas = deudaTarjetas + _montoCredito;
-    final suscripciones = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
     final newLiquidez = ingresos - gastosFijos - newCuotasTarj - suscripciones;
     final newPctEndeudamiento = ResumenMensual.endeudamiento(cuotas: newCuotasTarj, ingresos: ingresos);
 
@@ -233,8 +358,15 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     _scoreSimulado = calculateHealthScore(dataSimulado);
     _pctSimulado = newPctEndeudamiento;
     _cuotaMensualSimulada = cuotaMensual;
+    _interesTotalSimulado = interesTotal;
     _ingresosActuales = ingresos;
+    _liquidezActual = liquidezBase;
     _liquidezSimulada = newLiquidez;
+    _usoNominaEnSimulacion = usarNomina;
+    _hayTarjetas = activas.isNotEmpty;
+    _maxCupoTarjeta = maxCupo;
+    _cupoTotalTarjetas = cupoTotal;
+    _nombreMejorTarjeta = mejorNombre;
 
     setState(() => _haSimulado = true);
   }
@@ -305,6 +437,57 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
                   mensaje,
                   style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
                 ),
+                if (_usoNominaEnSimulacion) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Calculado usando tu nómina base (${formatCOP(_ingresosActuales)}/mes).',
+                    style: AppTheme.cuerpoSecundario,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCupoCard() {
+    final cabeUna = _montoCredito <= _maxCupoTarjeta;
+    final cabeTotal = _montoCredito <= _cupoTotalTarjetas;
+    final GTono tono = cabeUna
+        ? GTono.entrada
+        : cabeTotal
+            ? GTono.alerta
+            : GTono.salida;
+    final String titulo = cabeUna
+        ? 'Cabe en tu cupo disponible'
+        : cabeTotal
+            ? 'Cupo dividido entre tarjetas'
+            : 'Excede tu cupo disponible';
+    final String detalle = cabeUna
+        ? 'Hasta ${formatCOP(_maxCupoTarjeta)} disponibles en ${_nombreMejorTarjeta ?? 'tu tarjeta'}.'
+        : cabeTotal
+            ? 'Máximo ${formatCOP(_maxCupoTarjeta)} en una tarjeta; ${formatCOP(_cupoTotalTarjetas)} sumando todas.'
+            : 'Tienes ${formatCOP(_cupoTotalTarjetas)} disponibles en total frente a ${formatCOP(_montoCredito)}.';
+
+    return GTarjeta(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          GIcono(
+            cabeUna ? Icons.credit_card_rounded : Icons.credit_card_off_rounded,
+            tono: tono,
+            tamano: 40,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulo, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                const SizedBox(height: 2),
+                Text(detalle, style: AppTheme.cuerpoSecundario),
               ],
             ),
           ),
