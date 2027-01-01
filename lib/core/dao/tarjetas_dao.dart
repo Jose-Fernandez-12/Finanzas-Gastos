@@ -59,8 +59,9 @@ class TarjetasDao {
 
       double cuotaManejo = (data['cuota_manejo'] as num?)?.toDouble() ?? 0;
       if (cuotaManejo > 0) {
+        final otrosId = await DatabaseService.instance.categoriaGastoOtrosId(txn);
         await txn.insert('gastos_fijos', {
-          'categoria_id': 9, // Otros
+          'categoria_id': otrosId,
           'nombre': 'Cuota Manejo ${data['nombre_tarjeta']}',
           'monto': cuotaManejo,
           'dia_pago': data['fecha_pago'],
@@ -97,8 +98,9 @@ class TarjetasDao {
             'dia_pago': data['fecha_pago']
           }, where: 'id = ?', whereArgs: [res.first['id']]);
         } else {
+          final otrosId = await DatabaseService.instance.categoriaGastoOtrosId(txn);
           await txn.insert('gastos_fijos', {
-            'categoria_id': 9,
+            'categoria_id': otrosId,
             'nombre': nombreGasto,
             'monto': cuotaManejo,
             'dia_pago': data['fecha_pago'],

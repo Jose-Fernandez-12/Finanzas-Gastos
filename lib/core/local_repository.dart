@@ -57,6 +57,7 @@ class LocalRepository {
       final tarjetas = await DatabaseService.instance.query(
           "SELECT * FROM tarjetas_credito WHERE activa = 1 AND cuota_manejo > 0 AND COALESCE(manejo_cobrado, '') < ?",
           [mes]);
+      final otrosId = await DatabaseService.instance.categoriaGastoOtrosId();
       for (final t in tarjetas) {
         final fecha = _cobroManejo(hoy, (t['fecha_corte'] as num).toInt());
         if (hoy.isBefore(fecha)) continue;
@@ -69,7 +70,7 @@ class LocalRepository {
           'tipo_tasa': 'MENSUAL',
           'fecha_compra': DateFormat('yyyy-MM-dd').format(fecha),
           'es_avance': false,
-          'categoria_id': 9, // Otros
+          'categoria_id': otrosId,
           'notas': 'Cobro automático de cuota de manejo'
         });
         if (r['ok'] == true) {
