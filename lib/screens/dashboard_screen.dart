@@ -18,6 +18,7 @@ import 'dashboard/inicio_widgets_tablero.dart';
 import 'flujo_caja_screen.dart';
 import 'gastos_mes_screen.dart';
 import 'ingresos_screen.dart';
+import 'patrimonio_screen.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
 
 /// Inicio · sistema G (tablero Open Design): cabecera, héroe blanco con el
@@ -217,6 +218,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ],
                   ),
                 ),
+
+                const TarjetaPatrimonioNeto(),
 
                 // ── Próximas cuotas ──────────────────────────────────
                 if (proximasCuotas.isNotEmpty) ...[
