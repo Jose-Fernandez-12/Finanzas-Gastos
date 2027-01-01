@@ -6,7 +6,9 @@ import '../../core/theme.dart';
 import '../../core/transaction_classifier.dart';
 import '../../core/local_repository.dart';
 import '../../core/pago_tarjeta.dart';
+import '../../core/balance_mes.dart';
 import '../../core/dao/cuentas_dao.dart';
+import '../../core/dao/reglas_comercio_dao.dart';
 import '../../core/notification_listener_channel.dart';
 import '../../models/tarjeta_credito.dart';
 import '../../providers/datos_version_provider.dart';
@@ -57,6 +59,16 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
   Map<String, dynamic>? _porIdentificar; // corrección de saldo por este mismo monto
   bool _identifica = true;
   Map<String, dynamic>? _duplicado; // mismo monto ya registrado hace poco (otra vía de aviso)
+  Map<String, dynamic>? _reglaPendiente;
+  bool _catsCargadas = false;
+  bool _cuentasCargadas = false;
+  bool _tipoReglaAplicado = false;
+  bool _catReglaAplicada = false;
+  bool _cuentaReglaAplicada = false;
+  bool _reglaAplicada = false;
+  bool _recordarRegla = true;
+  bool _usuarioEdito = false;
+  int _reglaRevision = 0;
 
   @override
   void initState() {
@@ -111,6 +123,96 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
     _loadCategorias();
     if (_usaTarjeta) _loadTarjetas();
     _loadCuentas();
+    _cargarReglaAprendida();
+  }
+
+  Future<void> _cargarReglaAprendida() async {
+    if (widget.classification.route == TransactionRoute.cardPayment ||
+        widget.classification.route == TransactionRoute.atmWithdrawal) {
+      return;
+    }
+    try {
+      final comercio = (widget.rawData['comercio'] as String? ?? '').trim();
+      final texto = comercio.isNotEmpty
+          ? comercio
+          : '${widget.rawData['titulo'] ?? ''} ${widget.rawData['cuerpo'] ?? ''}'.trim();
+      if (texto.isEmpty) return;
+      final regla = await ReglasComercioDao.instance.buscarParaTexto(texto);
+      if (!mounted || regla == null) return;
+      _reglaPendiente = regla;
+      _aplicarReglaSiLista();
+    } catch (_) {}
+  }
+
+  void _aplicarReglaSiLista() {
+    final regla = _reglaPendiente;
+    if (!mounted || _usuarioEdito || regla == null) return;
+    if (widget.classification.route == TransactionRoute.cardPayment ||
+        widget.classification.route == TransactionRoute.atmWithdrawal) {
+      return;
+    }
+
+    var cambio = false;
+    var debeBuscarPar = false;
+
+    if (!_tipoReglaAplicado) {
+      final tipoRaw = (regla['tipo']?.toString() ?? '').trim().toLowerCase();
+      String? tipoRegla;
+      if (tipoRaw == 'ingreso') {
+        tipoRegla = 'ingreso';
+      } else if (tipoRaw == 'credito') {
+        tipoRegla = 'credito';
+      } else if (tipoRaw == 'gasto' || tipoRaw == 'simple') {
+        tipoRegla = 'simple';
+      }
+      if (tipoRegla != null && tipoRegla != _tipoSeleccionado) {
+        _tipoSeleccionado = tipoRegla;
+        cambio = true;
+        debeBuscarPar = true;
+        if (tipoRegla == 'credito' && _tarjetas.isEmpty) _loadTarjetas();
+      }
+      _tipoReglaAplicado = true;
+      if (tipoRegla != null) _reglaAplicada = true;
+    }
+
+    if (_catsCargadas && !_catReglaAplicada) {
+      final catRegla = (regla['categoria_id'] as num?)?.toInt();
+      if (catRegla != null) {
+        if (_tipoSeleccionado == 'ingreso' &&
+            _categoriasIngreso.any((c) => c['id'] == catRegla)) {
+          _categoriaIngresoId = catRegla;
+          cambio = true;
+          _reglaAplicada = true;
+        } else if ((_tipoSeleccionado == 'simple' || _tipoSeleccionado == 'credito') &&
+            _categoriasGasto.any((c) => c['id'] == catRegla)) {
+          _categoriaGastoId = catRegla;
+          cambio = true;
+          _reglaAplicada = true;
+        }
+      }
+      _catReglaAplicada = true;
+    }
+
+    if (_cuentasCargadas && !_cuentaReglaAplicada) {
+      final cuentaRegla = (regla['cuenta_id'] as num?)?.toInt();
+      if (cuentaRegla != null &&
+          _tipoSeleccionado != 'credito' &&
+          !_esTransferencia &&
+          _cuentas.any((c) => c['id'] == cuentaRegla)) {
+        if (_cuentaId != cuentaRegla) {
+          _cuentaId = cuentaRegla;
+          debeBuscarPar = true;
+        }
+        cambio = true;
+        _reglaAplicada = true;
+      }
+      _cuentaReglaAplicada = true;
+    }
+
+    if (cambio) {
+      setState(() => _reglaRevision++);
+      if (debeBuscarPar) _buscarPar();
+    }
   }
 
   bool get _esPagoTarjeta => _tipoSeleccionado == 'pago_tarjeta';
@@ -153,7 +255,9 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         _categoriasIngreso = ingresos;
         _categoriaGastoId = _resolverCategoriaValida(_categoriaGastoId, gastos);
         _categoriaIngresoId = _resolverCategoriaValida(_categoriaIngresoId, ingresos);
+        _catsCargadas = true;
       });
+      _aplicarReglaSiLista();
     } catch (_) {}
   }
 
@@ -207,7 +311,9 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         } else {
           _cuentaId = sugerida ?? (cuentas.isNotEmpty ? cuentas.first['id'] as int : null);
         }
+        _cuentasCargadas = true;
       });
+      _aplicarReglaSiLista();
     } catch (_) {
       if (mounted && _esTransferencia) {
         setState(() => _tipoSeleccionado = 'simple');
@@ -483,6 +589,37 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
         }
       }
 
+      // Guardar o actualizar regla aprendida para futuros avisos.
+      if (_recordarRegla &&
+          (_tipoSeleccionado == 'simple' ||
+              _tipoSeleccionado == 'credito' ||
+              _tipoSeleccionado == 'ingreso') &&
+          !(_esTransfer && _parTransfer != null && !_identificando) &&
+          !_desdeCuentaPropia) {
+        final rawComercio = (widget.rawData['comercio'] as String? ?? '').trim();
+        final patron = rawComercio.isNotEmpty ? rawComercio : descTrim;
+        final patronNorm = ReglasComercioDao.normalizarPatron(patron);
+        const genericos = {
+          'compra detectada',
+          'ingreso detectado',
+          'retiro en cajero',
+        };
+        if (patronNorm.isNotEmpty &&
+            patronNorm != ReglasComercioDao.normalizarPatron(sinIdentificar) &&
+            !genericos.contains(patronNorm)) {
+          final tipoRegla = esEntrada
+              ? 'ingreso'
+              : (_tipoSeleccionado == 'credito' ? 'credito' : 'gasto');
+          await ReglasComercioDao.instance.upsertRegla(
+            patron: patron,
+            tipo: tipoRegla,
+            categoriaId: esEntrada ? catIngreso : catGasto,
+            cuentaId: _tipoSeleccionado == 'credito' ? null : _cuentaId,
+            esFijo: 0,
+          );
+        }
+      }
+
       if (widget.pendingIndex >= 0) {
         await NotificationListenerChannel.instance.dismissPendingTransaction(widget.pendingIndex);
       }
@@ -629,31 +766,53 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
           ),
           const SizedBox(height: 4),
           // Badge tipo
-          if (tipoTarjeta.isNotEmpty && !_esPagoTarjeta)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: tipoTarjeta == 'ingreso'
-                    ? AppTheme.colorIngresos.withAlpha(20)
-                    : tipoTarjeta.contains('credito')
-                        ? AppTheme.primary.withAlpha(20)
-                        : AppTheme.colorAlDia.withAlpha(20),
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-              ),
-              child: Text(
-                tipoTarjeta == 'ingreso' ? 'Ingreso 💰'
-                    : tipoTarjeta == 'credito' ? 'Tarjeta de credito'
-                    : tipoTarjeta == 'credito_avance' ? 'Avance de efectivo'
-                    : tipoTarjeta == 'retiro_atm' ? 'Retiro en cajero'
-                    : tipoTarjeta == 'debito' ? 'Debito'
-                    : 'Tipo desconocido',
-                style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w600,
-                  color: tipoTarjeta == 'ingreso'
-                      ? AppTheme.colorIngresos
-                      : tipoTarjeta.contains('credito') ? AppTheme.primary : AppTheme.colorAlDia,
-                ),
-              ),
+          if ((tipoTarjeta.isNotEmpty && !_esPagoTarjeta) || _reglaAplicada)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (tipoTarjeta.isNotEmpty && !_esPagoTarjeta)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: tipoTarjeta == 'ingreso'
+                          ? AppTheme.colorIngresos.withAlpha(20)
+                          : tipoTarjeta.contains('credito')
+                              ? AppTheme.primary.withAlpha(20)
+                              : AppTheme.colorAlDia.withAlpha(20),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    ),
+                    child: Text(
+                      tipoTarjeta == 'ingreso' ? 'Ingreso 💰'
+                          : tipoTarjeta == 'credito' ? 'Tarjeta de credito'
+                          : tipoTarjeta == 'credito_avance' ? 'Avance de efectivo'
+                          : tipoTarjeta == 'retiro_atm' ? 'Retiro en cajero'
+                          : tipoTarjeta == 'debito' ? 'Debito'
+                          : 'Tipo desconocido',
+                      style: TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w600,
+                        color: tipoTarjeta == 'ingreso'
+                            ? AppTheme.colorIngresos
+                            : tipoTarjeta.contains('credito') ? AppTheme.primary : AppTheme.colorAlDia,
+                      ),
+                    ),
+                  ),
+                if (_reglaAplicada)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accentSoft,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    ),
+                    child: Text(
+                      'Regla aplicada',
+                      style: TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryTexto,
+                      ),
+                    ),
+                  ),
+              ],
             ),
 
           const SizedBox(height: 20),
@@ -719,6 +878,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                       selected: _tipoSeleccionado == 'simple',
                       onTap: () {
                         setState(() {
+                          _usuarioEdito = true;
                           _tipoSeleccionado = 'simple';
                           _repetidoAceptado = false;
                         });
@@ -731,6 +891,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                       selected: _tipoSeleccionado == 'credito',
                       onTap: () {
                         setState(() {
+                          _usuarioEdito = true;
                           _tipoSeleccionado = 'credito';
                           _repetidoAceptado = false;
                         });
@@ -744,6 +905,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                       selected: _esPagoTarjeta,
                       onTap: () {
                         setState(() {
+                          _usuarioEdito = true;
                           _tipoSeleccionado = 'pago_tarjeta';
                           _parTransfer = null;
                           _duplicado = null;
@@ -759,6 +921,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                       selected: _tipoSeleccionado == 'ingreso',
                       onTap: () {
                         setState(() {
+                          _usuarioEdito = true;
                           _tipoSeleccionado = 'ingreso';
                           _repetidoAceptado = false;
                         });
@@ -772,6 +935,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                         selected: _esTransferencia,
                         onTap: () {
                           setState(() {
+                            _usuarioEdito = true;
                             _tipoSeleccionado = 'transferencia';
                             _parTransfer = null;
                             _porIdentificar = null;
@@ -792,7 +956,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
           if (_mostrarCategoria && categoriasActivas.isNotEmpty) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
-              key: ValueKey('cat-${esIngresoCat ? 'ingreso' : 'gasto'}-${categoriasActivas.length}'),
+              key: ValueKey('cat-${esIngresoCat ? 'ingreso' : 'gasto'}-${categoriasActivas.length}-$_reglaRevision'),
               initialValue: _resolverCategoriaValida(categoriaSeleccionada, categoriasActivas),
               dropdownColor: AppTheme.bgCard,
               decoration: const InputDecoration(labelText: 'Categoría'),
@@ -805,6 +969,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
                   .toList(),
               onChanged: (id) {
                 setState(() {
+                  _usuarioEdito = true;
                   if (esIngresoCat) {
                     _categoriaIngresoId = id;
                   } else {
@@ -864,6 +1029,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
           if (_tipoSeleccionado != 'credito' && !_esTransferencia && _cuentas.isNotEmpty) ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              key: ValueKey('cuenta-${_cuentas.length}-$_reglaRevision'),
               initialValue: _cuentaId,
               dropdownColor: AppTheme.bgCard,
               decoration: InputDecoration(labelText: _tipoSeleccionado == 'ingreso' ? 'Entró a la cuenta' : 'Se pagó desde la cuenta'),
@@ -871,6 +1037,7 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
               items: _cuentas.map((c) => DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['nombre']}'))).toList(),
               onChanged: (id) {
                 setState(() {
+                  _usuarioEdito = true;
                   _cuentaId = id;
                   if (_origenPropio == id) _origenPropio = null;
                   _repetidoAceptado = false;
@@ -1015,7 +1182,21 @@ class _GastoDetectadoDialogState extends ConsumerState<GastoDetectadoDialog> {
             ),
           ],
 
-          const SizedBox(height: 24),
+          if (_mostrarCategoria) ...[
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _recordarRegla,
+              onChanged: (v) => setState(() => _recordarRegla = v),
+              activeThumbColor: AppTheme.primary,
+              title: Text(
+                'Recordar esta categoría para futuros avisos',
+                style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 16),
 
           // Botones
           Row(

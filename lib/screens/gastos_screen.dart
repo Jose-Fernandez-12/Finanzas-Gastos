@@ -15,7 +15,9 @@ import '../providers/gastos_provider.dart';
 
 import '../providers/presupuesto_provider.dart';
 import '../models/gasto_fijo.dart';
+import '../core/balance_mes.dart';
 import '../core/dao/cuentas_dao.dart';
+import '../core/dao/reglas_comercio_dao.dart';
 import 'cuentas/elegir_cuenta.dart';
 
 /// Gastos · sistema G (tablero Open Design): total del mes con reparto
@@ -328,6 +330,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
   bool  _saving = false;
   List<Map<String, dynamic>> _cuentas = [];
   int?  _cuentaId; // 0: ninguna; null: sin elegir todavía
+  bool  _recordarRegla = false;
 
   @override
   void initState() {
@@ -345,6 +348,7 @@ class _FormGastoState extends ConsumerState<FormGasto> {
       _montoEstimado = g.esEstimado;
       if (g.montoMin != null) _montoMin.text = g.montoMin!.toStringAsFixed(0);
       if (g.montoMax != null) _montoMax.text = g.montoMax!.toStringAsFixed(0);
+      if (g.nombre == sinIdentificar) _recordarRegla = true;
     }
     LocalRepository.instance.getCategoriasGasto().then((r) {
       setState(() {
@@ -507,16 +511,19 @@ class _FormGastoState extends ConsumerState<FormGasto> {
               ),
             ],
             const SizedBox(height: AppTheme.espacioLg),
-            SwitchListTile(
-              value: _montoEstimado,
-              onChanged: (v) => setState(() => _montoEstimado = v),
-              title: Text('Monto estimado / variable', style: AppTheme.cuerpo),
-              subtitle: Text(
-                'Útil para servicios que varían cada mes; confirmarás el valor real al pagar.',
-                style: AppTheme.cuerpoSecundario,
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: _montoEstimado,
+                onChanged: (v) => setState(() => _montoEstimado = v),
+                title: Text('Monto estimado / variable', style: AppTheme.cuerpo),
+                subtitle: Text(
+                  'Útil para servicios que varían cada mes; confirmarás el valor real al pagar.',
+                  style: AppTheme.cuerpoSecundario,
+                ),
+                activeThumbColor: AppTheme.primary,
+                contentPadding: EdgeInsets.zero,
               ),
-              activeThumbColor: AppTheme.primary,
-              contentPadding: EdgeInsets.zero,
             ),
             if (_montoEstimado) ...[
               const SizedBox(height: AppTheme.espacioMd),
@@ -557,16 +564,19 @@ class _FormGastoState extends ConsumerState<FormGasto> {
               ]),
             ],
             const SizedBox(height: AppTheme.espacioMd),
-            SwitchListTile(
-              value: _esFijo,
-              onChanged: (v) => setState(() => _esFijo = v),
-              title: Text('¿Es gasto fijo mensual?', style: AppTheme.cuerpo),
-              subtitle: Text(
-                'Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual.',
-                style: AppTheme.cuerpoSecundario,
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: _esFijo,
+                onChanged: (v) => setState(() => _esFijo = v),
+                title: Text('¿Es gasto fijo mensual?', style: AppTheme.cuerpo),
+                subtitle: Text(
+                  'Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual.',
+                  style: AppTheme.cuerpoSecundario,
+                ),
+                activeThumbColor: AppTheme.colorGastos,
+                contentPadding: EdgeInsets.zero,
               ),
-              activeThumbColor: AppTheme.colorGastos,
-              contentPadding: EdgeInsets.zero,
             ),
             if (!_esFijo) ...[
               const SizedBox(height: AppTheme.espacioMd),
@@ -587,7 +597,19 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                 ),
               ),
             ],
-            const SizedBox(height: AppTheme.espacioLg),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                value: _recordarRegla,
+                onChanged: (v) => setState(() => _recordarRegla = v),
+                title: Text('Recordar esta categoría para futuros avisos', style: AppTheme.cuerpoSecundario),
+                activeThumbColor: AppTheme.primary,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioSm),
             GAcciones(
               textoSecundario: 'Cancelar',
               onSecundario: () => Navigator.of(context).maybePop(),
@@ -691,6 +713,21 @@ class _FormGastoState extends ConsumerState<FormGasto> {
       } else {
         await LocalRepository.instance.createGastoFijo(data);
 
+      }
+      final nombreTrim = _nombre.text.trim();
+      if (_recordarRegla &&
+          nombreTrim.isNotEmpty &&
+          ReglasComercioDao.normalizarPatron(nombreTrim) !=
+              ReglasComercioDao.normalizarPatron(sinIdentificar)) {
+        await ReglasComercioDao.instance.upsertRegla(
+          patron: nombreTrim,
+          tipo: 'gasto',
+          categoriaId: _categoriaId,
+          cuentaId: (_cuentas.isNotEmpty && _cuentaId != null && _cuentaId != 0)
+              ? _cuentaId
+              : null,
+          esFijo: _esFijo ? 1 : 0,
+        );
       }
       if (mounted) { Navigator.pop(context); widget.onSave(double.parse(_monto.text)); }
     } catch (e) {

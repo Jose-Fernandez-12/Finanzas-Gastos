@@ -3,7 +3,7 @@ import '../core/resumen_mensual.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
 import '../widgets/diseno_g.dart';
-import 'cuentas_screen.dart';
+import 'cuentas/bandeja_aclarar_screen.dart';
 import 'gastos_screen.dart';
 
 typedef _Detalle = ({Map<String, List<Map<String, dynamic>>> grupos, Map<String, List<Map<String, dynamic>>> aparte});
@@ -28,7 +28,7 @@ class _GastosMesScreenState extends State<GastosMesScreen> {
   Future<_Detalle> _load() => ResumenMensual.instance.detalleSalidas(mesActual());
 
   Future<void> _aclarar() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const CuentasScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const BandejaAclararScreen()));
     if (!mounted) return;
     setState(() {
       _future = _load();

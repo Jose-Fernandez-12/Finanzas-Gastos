@@ -10,8 +10,10 @@ import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
+import '../core/balance_mes.dart';
 import '../core/reglas_mes.dart';
 import '../core/dao/cuentas_dao.dart';
+import '../core/dao/reglas_comercio_dao.dart';
 import '../providers/ingresos_provider.dart';
 
 import '../models/ingreso.dart';
@@ -249,12 +251,22 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
   int?          _cuentaId; // null: no suma al saldo de ninguna cuenta
   bool          _esFijo  = true;
   int?          _extraordinario; // null = automático, 0 = no, 1 = sí
+  bool          _recordarRegla = false;
   bool          _saving  = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.ingreso?.descripcion == sinIdentificar) _recordarRegla = true;
     _loadCategorias();
+  }
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    _monto.dispose();
+    _fecha.dispose();
+    super.dispose();
   }
 
   Future<void> _loadCategorias() async {
@@ -401,7 +413,19 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
                 onChanged: (v) => setState(() => _extraordinario = v),
               ),
             ),
-            const SizedBox(height: AppTheme.espacioLg),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                value: _recordarRegla,
+                onChanged: (v) => setState(() => _recordarRegla = v),
+                title: Text('Recordar esta categoría para futuros avisos', style: AppTheme.cuerpoSecundario),
+                activeThumbColor: AppTheme.primary,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioSm),
             GAcciones(
               textoSecundario: 'Cancelar',
               onSecundario: () => Navigator.of(context).maybePop(),
@@ -474,6 +498,20 @@ class _FormIngresoState extends ConsumerState<FormIngreso> {
           }
         } else {
           await LocalRepository.instance.updateIngreso(widget.ingreso!.id, reqData);
+        }
+        final descTrim = _desc.text.trim();
+        if (_recordarRegla &&
+            monto > 0 &&
+            descTrim.isNotEmpty &&
+            ReglasComercioDao.normalizarPatron(descTrim) !=
+                ReglasComercioDao.normalizarPatron(sinIdentificar)) {
+          await ReglasComercioDao.instance.upsertRegla(
+            patron: descTrim,
+            tipo: 'ingreso',
+            categoriaId: _categoriaId,
+            cuentaId: _cuentas.isNotEmpty ? _cuentaId : null,
+            esFijo: _esFijo ? 1 : 0,
+          );
         }
       }
       if (mounted) { Navigator.pop(context); widget.onSave(monto); }
