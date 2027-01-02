@@ -7,17 +7,22 @@ import 'package:gastos_e_ingresos/core/flujo_caja.dart';
 import 'package:gastos_e_ingresos/core/formatters.dart';
 import 'package:gastos_e_ingresos/models/compra_tarjeta.dart';
 import 'package:gastos_e_ingresos/models/gasto_fijo.dart';
+import 'package:gastos_e_ingresos/models/ingreso.dart';
 import 'package:gastos_e_ingresos/providers/balance_provider.dart';
 import 'package:gastos_e_ingresos/providers/gastos_provider.dart';
 import 'package:gastos_e_ingresos/providers/ingresos_provider.dart';
 import 'package:gastos_e_ingresos/providers/pagos_tarjeta_provider.dart';
+import 'package:gastos_e_ingresos/screens/gastos_screen.dart';
+import 'package:gastos_e_ingresos/screens/ingresos_screen.dart';
+import 'package:gastos_e_ingresos/screens/historial_movimientos_screen.dart';
 import 'package:gastos_e_ingresos/screens/movimientos_screen.dart';
 import 'package:gastos_e_ingresos/widgets/g_donut.dart';
+import 'package:gastos_e_ingresos/widgets/resaltar_al_llegar.dart';
 
-GastoFijo _gasto({int esFijo = 1, int dia = 15, String? pago}) => GastoFijo(
-      id: 1,
+GastoFijo _gasto({int id = 1, String nombre = 'Internet', int esFijo = 1, int dia = 15, String? pago}) => GastoFijo(
+      id: id,
       categoriaId: 1,
-      nombre: 'Internet',
+      nombre: nombre,
       monto: 100000,
       diaPago: dia,
       esFijo: esFijo,
@@ -71,8 +76,92 @@ void main() {
         .difference(DateTime.utc(esperado.year, esperado.month, esperado.day))
         .inDays;
     final etiqueta = switch (dias) { 0 => 'Hoy', 1 => 'Ayer', _ => fechaLarga(esperado) };
-    expect(find.text('Gasto · Por pagar'), findsOneWidget);
+    expect(find.text('Por pagar'), findsOneWidget);
+    expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
+    // Aquí solo se ve: nada de eliminar.
+    expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
     expect(find.text(etiqueta), findsOneWidget);
+  });
+
+  group('Movimientos lleva a la vista de cada registro', () {
+    final mes = mesActual();
+    final variables = [for (var i = 1; i <= 40; i++) _gasto(id: i, nombre: 'Gasto $i', esFijo: 0, pago: '$mes-01')];
+    final ingreso = Ingreso(
+        id: 7, categoriaId: 1, descripcion: 'Pago', monto: 500, esFijo: 0, fecha: '$mes-01', mesReferencia: mes);
+
+    Future<void> abrir(WidgetTester tester, Widget pantalla, List<GastoFijo> gastos) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ingresosProvider.overrideWith((ref, mes) async => [ingreso]),
+          gastosProvider.overrideWith((ref, mes) async => gastos),
+          allIngresosProvider.overrideWith((ref) async => const []),
+          allGastosProvider.overrideWith((ref) async => gastos),
+          nominaPorLlegarProvider.overrideWith((ref, mes) async => const []),
+          pagosTarjetaProvider.overrideWith((ref, mes) async => const []),
+          balanceProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(home: pantalla),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    /// La fila iluminada, que debe haber quedado dentro de la pantalla.
+    void esperaEnPantalla(WidgetTester tester, String texto) {
+      final fila = find.descendant(
+          of: find.byWidgetPredicate((w) => w is ResaltarAlLlegar && w.activo), matching: find.text(texto));
+      expect(fila, findsOneWidget);
+      expect(tester.getRect(fila).top, inInclusiveRange(0, 2400 / 2.5 - 40));
+    }
+
+    testWidgets('Entradas y Salidas abren Ingresos y Gastos', (tester) async {
+      await abrir(tester, const MovimientosScreen(), variables);
+      await tester.tap(find.text('ENTRADAS'));
+      await tester.pumpAndSettle();
+      expect(find.byType(IngresosScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SALIDAS'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GastosScreen), findsOneWidget);
+    });
+
+    testWidgets('un gasto del final de la lista queda a la vista en Gastos', (tester) async {
+      await abrir(tester, const MovimientosScreen(), variables);
+      await tester.ensureVisible(find.text('Gasto 40'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gasto 40'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FormGasto), findsNothing);
+      esperaEnPantalla(tester, 'Gasto 40');
+    });
+
+    testWidgets('un ingreso abre Ingresos en su fila', (tester) async {
+      await abrir(tester, const MovimientosScreen(), const []);
+      await tester.tap(find.text('Pago'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FormIngreso), findsNothing);
+      esperaEnPantalla(tester, 'Pago');
+    });
+
+    testWidgets('un fijo por pagar lleva a su fila con «Marcar pagado»', (tester) async {
+      await abrir(tester, const MovimientosScreen(), [_gasto()]);
+      await tester.tap(find.text('Internet'));
+      await tester.pumpAndSettle();
+      esperaEnPantalla(tester, 'Marcar pagado');
+    });
+
+    testWidgets('desde el historial se abre Gastos en el mes del gasto, sin pagar ni crear', (tester) async {
+      await abrir(tester, const HistorialMovimientosScreen(), [_gasto(pago: '2026-11-15')]);
+      await tester.tap(find.text('Internet'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GastosScreen>(find.byType(GastosScreen)).mes, '2026-11');
+      esperaEnPantalla(tester, 'Internet');
+      expect(find.text('Nuevo gasto'), findsNothing);
+      expect(find.text('Marcar pagado'), findsNothing);
+    });
   });
 
   testWidgets('la cifra central de GDonut cabe en el hueco del anillo', (tester) async {

@@ -331,12 +331,12 @@ class _TxItem {
   });
 }
 
-class _TransactionRow extends ConsumerWidget {
+class _TransactionRow extends StatelessWidget {
   final _TxItem tx;
   const _TransactionRow({required this.tx});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final color = tx.isIngreso ? AppTheme.posColor : AppTheme.textPrimary;
 
     return GFila(
@@ -352,33 +352,18 @@ class _TransactionRow extends ConsumerWidget {
         tamano: 14,
         peso: FontWeight.w700,
       ),
-      onTap: () {
-        if (tx.isIngreso && tx.ingreso != null) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => FormIngreso(
-              ingreso: tx.ingreso,
-              onSave: (_) {
-                ref.refrescarDatos();
-              },
-            ),
-          );
-        } else if (!tx.isIngreso && tx.gasto != null) {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => FormGasto(
-              gastoExistente: tx.gasto,
-              onSave: (_) {
-                ref.refrescarDatos();
-              },
-            ),
-          );
-        }
-      },
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _vista())),
     );
+  }
+
+  /// La vista del movimiento en su mes, colocada en su fila.
+  Widget _vista() {
+    String? mes(String f) => f.length >= 7 ? f.substring(0, 7) : null;
+    if (tx.ingreso case final i?) {
+      return IngresosScreen(mes: mes(i.mesReferencia) ?? mes(i.fecha), resaltarId: i.id);
+    }
+    final g = tx.gasto!;
+    // Un fijo se busca en el mes en que se pagó; uno puntual solo existe en el suyo.
+    return GastosScreen(mes: mes(g.esFijo == 1 ? tx.fecha : g.mesReferencia) ?? mes(tx.fecha), resaltarId: g.id);
   }
 }

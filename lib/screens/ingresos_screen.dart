@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/resaltar_al_llegar.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
 import '../widgets/dialogo_g.dart';
@@ -29,13 +30,22 @@ class IngresosScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
 
-  const IngresosScreen({super.key, this.abrirFormulario = false});
+  /// Mes 'yyyy-MM' que se muestra; null = el actual.
+  final String? mes;
+
+  /// Ingreso al que hay que ir al abrir (se llega tocándolo en Movimientos).
+  final int? resaltarId;
+
+  const IngresosScreen({super.key, this.abrirFormulario = false, this.mes, this.resaltarId});
   @override
   ConsumerState<IngresosScreen> createState() => _IngresosScreenState();
 }
 
 class _IngresosScreenState extends ConsumerState<IngresosScreen> {
-  final String _mes = mesActual();
+  late final String _mes = widget.mes ?? mesActual();
+
+  /// En un mes pasado solo se consulta y corrige: crear sería en el actual.
+  late final bool _esMesActual = _mes == mesActual();
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +70,8 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
               final variables = total - fijos;
 
               return ListView(
+                // Para llegar al ingreso pedido, su fila tiene que estar construida.
+                scrollCacheExtent: widget.resaltarId == null ? null : const ScrollCacheExtent.pixels(5000),
                 padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
                 children: [
                   GCabeceraSecundaria(
@@ -122,21 +134,23 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: AppTheme.onPrimary,
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                  if (_esMesActual) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.onPrimary,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: const Text('Nuevo ingreso', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                        onPressed: () => _showForm(context, ref),
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text('Nuevo ingreso', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                      onPressed: () => _showForm(context, ref),
                     ),
-                  ),
+                  ],
 
                   // ── Nómina esperada: se reemplaza sola por el pago real ──
                   if (porLlegar.isNotEmpty) ...[
@@ -172,16 +186,19 @@ class _IngresosScreenState extends ConsumerState<IngresosScreen> {
                     else
                       GLista(filas: [
                         for (final i in ([...ingresosList]..sort((a, b) => b.fecha.compareTo(a.fecha))))
-                          _FilaIngreso(
-                            ingreso: i,
-                            esExtraordinario: esIngresoExtraordinario(
-                              marca: i.extraordinario,
-                              esFijo: i.esFijo == 1,
-                              monto: i.monto,
-                              totalMes: total,
-                              cantidadMes: ingresosList.length,
+                          ResaltarAlLlegar(
+                            activo: i.id == widget.resaltarId,
+                            child: _FilaIngreso(
+                              ingreso: i,
+                              esExtraordinario: esIngresoExtraordinario(
+                                marca: i.extraordinario,
+                                esFijo: i.esFijo == 1,
+                                monto: i.monto,
+                                totalMes: total,
+                                cantidadMes: ingresosList.length,
+                              ),
+                              onTap: () => _showForm(context, ref, ingreso: i),
                             ),
-                            onTap: () => _showForm(context, ref, ingreso: i),
                           ),
                       ]),
                   ],

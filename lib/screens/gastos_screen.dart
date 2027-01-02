@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/resaltar_al_llegar.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/modal_g.dart';
 import '../widgets/dialogo_g.dart';
@@ -26,7 +27,13 @@ class GastosScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
 
-  const GastosScreen({super.key, this.abrirFormulario = false});
+  /// Mes 'yyyy-MM' que se muestra; null = el actual.
+  final String? mes;
+
+  /// Gasto al que hay que ir al abrir (se llega tocándolo en Movimientos).
+  final int? resaltarId;
+
+  const GastosScreen({super.key, this.abrirFormulario = false, this.mes, this.resaltarId});
   @override
   ConsumerState<GastosScreen> createState() => _GastosScreenState();
 }
@@ -38,6 +45,10 @@ bool _pagadoEsteMes(GastoFijo g) {
   return ultimo != null && ultimo.startsWith(mesActualStr);
 }
 
+/// ¿Está pagado visto desde [mes]? Un fijo solo guarda su último pago: si es
+/// posterior, ese mes ya quedó atrás.
+bool _pagadoEn(GastoFijo g, String mes) => (g.fechaUltimoPago ?? '').compareTo(mes) >= 0;
+
 String _metaPendienteGasto(GastoFijo g) {
   if (!g.esEstimado) return 'Día ${g.diaPago} · ${formatCOP(g.monto)}';
   final rango = (g.montoMin != null && g.montoMax != null)
@@ -47,7 +58,10 @@ String _metaPendienteGasto(GastoFijo g) {
 }
 
 class _GastosScreenState extends ConsumerState<GastosScreen> {
-  final String _mes = mesActual();
+  late final String _mes = widget.mes ?? mesActual();
+
+  /// En un mes pasado solo se consulta y corrige: pagar o crear sería en el actual.
+  late final bool _esMesActual = _mes == mesActual();
 
   @override
   Widget build(BuildContext context) {
@@ -69,10 +83,14 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
               final fijos = gastosList.where((g) => g.esFijo == 1).fold<double>(0, (s, g) => s + g.monto);
               final variables = total - fijos;
               final conTarjeta = gastosList.where((g) => g.conTarjeta).fold<double>(0, (s, g) => s + g.monto);
-              final pendientes = gastosList.where((g) => g.esFijo == 1 && !_pagadoEsteMes(g)).toList();
+              final pendientes = [
+                if (_esMesActual) ...gastosList.where((g) => g.esFijo == 1 && !_pagadoEn(g, _mes)),
+              ];
               final ordenados = [...gastosList]..sort((a, b) => b.mesReferencia.compareTo(a.mesReferencia));
 
               return ListView(
+                // Para llegar al gasto pedido, su fila tiene que estar construida.
+                scrollCacheExtent: widget.resaltarId == null ? null : const ScrollCacheExtent.pixels(5000),
                 padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
                 children: [
                   GCabeceraSecundaria(
@@ -126,21 +144,23 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: AppTheme.onPrimary,
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                  if (_esMesActual) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: AppTheme.onPrimary,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: const Text('Nuevo gasto', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                        onPressed: () => _showForm(context, ref),
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text('Nuevo gasto', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                      onPressed: () => _showForm(context, ref),
                     ),
-                  ),
+                  ],
 
                   // ── Pendientes de pago ─────────────────────────────
                   if (pendientes.isNotEmpty) ...[
@@ -149,19 +169,23 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                     const SizedBox(height: 8),
                     GLista(filas: [
                       for (final g in pendientes)
-                        GFila(
-                          leading: GIcono(getCategoryIcon(g.categoriaIcono ?? 'shopping_cart'), tono: GTono.alerta),
-                          titulo: g.nombre,
-                          meta: _metaPendienteGasto(g),
-                          trailing: TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(44, 44),
-                              foregroundColor: AppTheme.posColor,
+                        ResaltarAlLlegar(
+                          activo: g.id == widget.resaltarId,
+                          child: GFila(
+                            leading: GIcono(getCategoryIcon(g.categoriaIcono ?? 'shopping_cart'), tono: GTono.alerta),
+                            titulo: g.nombre,
+                            meta: _metaPendienteGasto(g),
+                            trailing: TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(44, 44),
+                                foregroundColor: AppTheme.posColor,
+                              ),
+                              onPressed: () async {
+                                if (await pagarGastoEligiendoCuenta(context, g) && context.mounted) ref.refrescarDatos();
+                              },
+                              child: const Text('Marcar pagado', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                             ),
-                            onPressed: () async {
-                              if (await pagarGastoEligiendoCuenta(context, g) && context.mounted) ref.refrescarDatos();
-                            },
-                            child: const Text('Marcar pagado', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            onTap: () => _showForm(context, ref, gasto: g),
                           ),
                         ),
                     ]),
@@ -181,10 +205,16 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                   else
                     GLista(filas: [
                       for (final g in ordenados)
-                        _FilaGasto(
-                          gasto: g,
-                          onEdit: () => _showForm(context, ref, gasto: g),
-                          onDelete: () => _confirmDelete(context, ref, g),
+                        ResaltarAlLlegar(
+                          // Si está por pagar, se va a su fila de arriba.
+                          activo: g.id == widget.resaltarId && !pendientes.contains(g),
+                          child: _FilaGasto(
+                            gasto: g,
+                            pagado: _pagadoEn(g, _mes),
+                            sePuedePagar: _esMesActual,
+                            onEdit: () => _showForm(context, ref, gasto: g),
+                            onDelete: () => _confirmDelete(context, ref, g),
+                          ),
                         ),
                     ]),
                 ],
@@ -251,13 +281,20 @@ class _Clave extends StatelessWidget {
 /// Fila del historial: monto, marcar pagado si aplica, editar o eliminar.
 class _FilaGasto extends ConsumerWidget {
   final GastoFijo gasto;
+  final bool pagado;
+  final bool sePuedePagar;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
-  const _FilaGasto({required this.gasto, required this.onEdit, required this.onDelete});
+  const _FilaGasto({
+    required this.gasto,
+    required this.pagado,
+    required this.sePuedePagar,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pagado = _pagadoEsteMes(gasto);
     final esFijo = gasto.esFijo == 1;
     final mesRef = gasto.mesReferencia.isNotEmpty ? gasto.mesReferencia : DateTime.now().toString().substring(0, 7);
     final estimadoTag = gasto.esEstimado ? ' · Estimado' : '';
@@ -291,7 +328,7 @@ class _FilaGasto extends ConsumerWidget {
               if (val == 'delete') onDelete();
             },
             itemBuilder: (ctx) => [
-              if (!pagado)
+              if (!pagado && sePuedePagar)
                 PopupMenuItem(value: 'pay', child: Text('Marcar pagado', style: TextStyle(color: AppTheme.posColor, fontWeight: FontWeight.bold))),
               const PopupMenuItem(value: 'edit', child: Text('Editar')),
               PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor))),
