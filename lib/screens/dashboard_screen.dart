@@ -54,6 +54,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       case DestinoHero.ahorros:
         vista = const AhorrosScreen();
     }
+    await _abrirVista(vista);
+  }
+
+  Future<void> _abrirVista(Widget vista) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => vista));
     if (mounted) ref.refrescarDatos();
   }
@@ -259,11 +263,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   GSeccion(
                     titulo: 'Metas de ahorro',
                     accionLabel: 'Ver todas',
-                    onAccion: () => widget.onNavigate?.call(2),
+                    onAccion: () => _abrirVista(const AhorrosScreen()),
                   ),
                   const SizedBox(height: 8),
                   for (final a in ahorros) ...[
-                    _MetaAhorro(a: Map<String, dynamic>.from(a)),
+                    _MetaAhorro(
+                      a: Map<String, dynamic>.from(a),
+                      onTap: () => _abrirVista(AhorrosScreen(resaltarId: (a['id'] as num?)?.toInt())),
+                    ),
                     const SizedBox(height: 8),
                   ],
                 ],
@@ -596,8 +603,9 @@ class _FilaCuota extends ConsumerWidget {
 
 class _MetaAhorro extends StatelessWidget {
   final Map<String, dynamic> a;
+  final VoidCallback onTap;
 
-  const _MetaAhorro({required this.a});
+  const _MetaAhorro({required this.a, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -605,6 +613,7 @@ class _MetaAhorro extends StatelessWidget {
     final actual = (a['monto_actual'] as num?)?.toDouble() ?? 0.0;
     final pct = meta > 0 ? (actual / meta).clamp(0.0, 1.0) : 0.0;
     return GTarjeta(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

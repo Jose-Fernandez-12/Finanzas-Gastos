@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/estados.dart';
 import '../widgets/abrir_al_iniciar.dart';
+import '../widgets/resaltar_al_llegar.dart';
 import '../widgets/diseno_g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +35,10 @@ class AhorrosScreen extends ConsumerStatefulWidget {
   /// Si es true, abre el formulario de "nuevo" al entrar (botón Agregar).
   final bool abrirFormulario;
 
-  const AhorrosScreen({super.key, this.abrirFormulario = false});
+  /// Meta a la que hay que ir al abrir (se llega tocándola en Inicio).
+  final int? resaltarId;
+
+  const AhorrosScreen({super.key, this.abrirFormulario = false, this.resaltarId});
   @override
   ConsumerState<AhorrosScreen> createState() => _AhorrosScreenState();
 }
@@ -61,6 +65,8 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
               final totalMeta = ahorrosList.fold<double>(0, (s, b) => s + b.metaMonto);
 
               return ListView(
+                // Para llegar a la meta pedida, su tarjeta tiene que estar construida.
+                scrollCacheExtent: widget.resaltarId == null ? null : const ScrollCacheExtent.pixels(5000),
                 padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
                 children: [
                   GCabeceraSecundaria(
@@ -93,18 +99,22 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
                     )
                   else
                     for (final b in ahorrosList) ...[
-                      _BolsilloCard(
-                        bolsillo: b,
-                        nombreCuenta: b.cuentaId != null ? nombresCuentas[b.cuentaId!] : null,
-                        onAporte: () => _showMovimientoDialog(context, ref, b, esRetiro: false),
-                        onRetiro: () => _showMovimientoDialog(context, ref, b, esRetiro: true),
-                        onHistorial: () => _showHistorialDialog(context, ref, b),
-                        onEdit: () => _showForm(context, ref, bolsillo: b),
-                        onDelete: () => _confirmDelete(context, ref, b),
-                        onAjustar: (cuota) async {
-                          await LocalRepository.instance.ajustarCuotaAhorro(b.id, cuota);
-                          ref.refrescarDatos();
-                        },
+                      ResaltarAlLlegar(
+                        activo: b.id == widget.resaltarId,
+                        radioTarjeta: AppTheme.radiusLg,
+                        child: _BolsilloCard(
+                          bolsillo: b,
+                          nombreCuenta: b.cuentaId != null ? nombresCuentas[b.cuentaId!] : null,
+                          onAporte: () => _showMovimientoDialog(context, ref, b, esRetiro: false),
+                          onRetiro: () => _showMovimientoDialog(context, ref, b, esRetiro: true),
+                          onHistorial: () => _showHistorialDialog(context, ref, b),
+                          onEdit: () => _showForm(context, ref, bolsillo: b),
+                          onDelete: () => _confirmDelete(context, ref, b),
+                          onAjustar: (cuota) async {
+                            await LocalRepository.instance.ajustarCuotaAhorro(b.id, cuota);
+                            ref.refrescarDatos();
+                          },
+                        ),
                       ),
                       const SizedBox(height: 12),
                     ],

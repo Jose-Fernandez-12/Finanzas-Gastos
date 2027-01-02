@@ -8,9 +8,12 @@ import '../core/theme.dart';
 /// debe estar construido: si la lista es perezosa, dale `scrollCacheExtent`.
 class ResaltarAlLlegar extends StatefulWidget {
   final bool activo;
+
+  /// Radio si el hijo es una tarjeta: tiene fondo propio y el brillo va encima.
+  final double? radioTarjeta;
   final Widget child;
 
-  const ResaltarAlLlegar({super.key, required this.activo, required this.child});
+  const ResaltarAlLlegar({super.key, required this.activo, this.radioTarjeta, required this.child});
 
   @override
   State<ResaltarAlLlegar> createState() => _ResaltarAlLlegarState();
@@ -40,11 +43,17 @@ class _ResaltarAlLlegarState extends State<ResaltarAlLlegar> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     if (!widget.activo) return widget.child;
+    final radio = widget.radioTarjeta;
     return AnimatedBuilder(
       animation: _brillo,
-      builder: (_, child) => ColoredBox(
-        // Se mantiene encendido al principio y luego se apaga.
-        color: AppTheme.primary.withAlpha((70 * (1 - const Interval(0.5, 1).transform(_brillo.value))).round()),
+      builder: (_, child) => DecoratedBox(
+        position: radio == null ? DecorationPosition.background : DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          // Se mantiene encendido al principio y luego se apaga.
+          color: AppTheme.primary.withAlpha(
+              ((radio == null ? 70 : 40) * (1 - const Interval(0.5, 1).transform(_brillo.value))).round()),
+          borderRadius: radio == null ? null : BorderRadius.circular(radio),
+        ),
         child: child,
       ),
       child: widget.child,
