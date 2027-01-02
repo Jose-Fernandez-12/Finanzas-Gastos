@@ -3,6 +3,7 @@ import '../../models/gasto_fijo.dart';
 import '../../models/categoria.dart';
 import '../database_service.dart';
 import '../reglas_mes.dart';
+import 'cuentas_dao.dart';
 
 class GastosDao {
   static final GastosDao instance = GastosDao._();
@@ -76,11 +77,34 @@ class GastosDao {
     await DatabaseService.instance.delete('movimientos_cuenta', where: "ref_tabla = 'gastos_fijos' AND ref_id = ?", whereArgs: [id]);
   }
 
-  Future<void> pagarGastoFijo(int id) async {
-    await DatabaseService.instance.update('gastos_fijos', {
-      'fecha_ultimo_pago': DateTime.now().toIso8601String().split('T')[0],
-      'actualizado_en': DateTime.now().toIso8601String()
-    }, where: 'id = ?', whereArgs: [id]);
+  Future<void> pagarGastoFijo(int id, {int? cuentaId, double? montoReal}) async {
+    if (montoReal != null && montoReal <= 0) {
+      throw ArgumentError.value(montoReal, 'montoReal', 'Debe ser mayor que cero');
+    }
+    final ahora = DateTime.now().toIso8601String();
+    final fecha = ahora.split('T')[0];
+    await DatabaseService.instance.transaction((txn) async {
+      final gasto = (await txn.query('gastos_fijos', where: 'id = ?', whereArgs: [id])).firstOrNull;
+      if (gasto == null) return;
+      final montoFinal = montoReal ?? (gasto['monto'] as num).toDouble();
+      final valores = <String, dynamic>{
+        'fecha_ultimo_pago': fecha,
+        'actualizado_en': ahora,
+        if (montoReal != null) 'monto': montoFinal,
+      };
+      await txn.update('gastos_fijos', valores, where: 'id = ?', whereArgs: [id]);
+      if (cuentaId != null) {
+        await CuentasDao.sincronizarGasto(
+          txn,
+          id,
+          cuentaId: cuentaId,
+          monto: montoFinal,
+          fecha: fecha,
+          descripcion: gasto['nombre'] as String?,
+          esFijo: (gasto['es_fijo'] ?? 1) == 1,
+        );
+      }
+    });
   }
 
   Future<List<Categoria>> getCategoriasGasto() async {

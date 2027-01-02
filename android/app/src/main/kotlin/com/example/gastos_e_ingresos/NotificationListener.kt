@@ -158,15 +158,21 @@ class NotificationListener : NotificationListenerService() {
                 ),
                 // "Compra por $150,000 en EXITO con tu tarjeta"
                 Triple(
-                    Regex("""(?:[\$\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
+                    Regex("""compra\b.*?(?:[\$\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
                     Regex("""en\s+(.+?)\s+con\s+tu""", RegexOption.IGNORE_CASE),
                     "credito"
                 ),
-                // "Retiro $150,000 — debito"
+                // "Retiro $150,000 — cajero/ATM"
+                Triple(
+                    Regex("""(?:retiro|retiraste)\b.*?(?:[\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
+                    Regex("""Retiro|ATM""", RegexOption.IGNORE_CASE),
+                    "retiro_atm"
+                ),
+                // Fallback de compra con tarjeta sin palabra "compra"
                 Triple(
                     Regex("""(?:[\$\$]|COP[\$\s]*)\s*([\d.,]+)""", RegexOption.IGNORE_CASE),
-                    Regex("""Retiro|ATM""", RegexOption.IGNORE_CASE),
-                    "debito"
+                    Regex("""en\s+(.+?)\s+con\s+tu""", RegexOption.IGNORE_CASE),
+                    "credito"
                 )
             ),
             "com.rappi.pay" to listOf(
@@ -375,7 +381,7 @@ class NotificationListener : NotificationListenerService() {
         // "Sacaste $60000" (retiro en cajero)
         Regex("""sacaste\s+\$\s*([\d.,]+)""", RegexOption.IGNORE_CASE).find(texto)?.let { m ->
             val monto = parseAmount(m.groupValues[1].trimEnd('.', ',')) ?: return@let
-            return Triple(monto, "Retiro en cajero", "debito")
+            return Triple(monto, "Retiro en cajero", "retiro_atm")
         }
         return null
     }
@@ -457,6 +463,17 @@ class NotificationListener : NotificationListenerService() {
         // 4. Detectar tipo según keywords en el texto (tanto español como inglés)
         val pagoTarjeta = esPagoTarjeta(texto)
         if (pagoTarjeta) comercioEncontrado = "Pago tarjeta ${SUPPORTED_PACKAGES[pkg] ?: ""}".trim()
+        val retiroAtmRegex = Regex(
+            """retiro.*(?:cajero|atm|corresponsal)|sacaste\s+(?:cop\s*)?\$|retiraste\s+(?:cop\s*)?\$""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        val esRetiroAtm = !texto.contains("avance", ignoreCase = true) &&
+            (tipoEncontrado == "retiro_atm" || retiroAtmRegex.containsMatchIn(texto))
+        if (esRetiroAtm && (comercioEncontrado.isBlank() ||
+            comercioEncontrado.equals(SUPPORTED_PACKAGES[pkg], ignoreCase = true) ||
+            comercioEncontrado.equals("Ingreso / Transferencia", ignoreCase = true))) {
+            comercioEncontrado = "Retiro en cajero"
+        }
         val tipoFinal = when {
             pagoTarjeta -> "pago_tarjeta"
             texto.contains("recibiste", ignoreCase = true) ||
@@ -471,6 +488,7 @@ class NotificationListener : NotificationListenerService() {
             texto.contains("te enviaron", ignoreCase = true) ||
             tipoEncontrado == "ingreso" -> "ingreso"
             texto.contains("avance", ignoreCase = true) -> "credito_avance"
+            esRetiroAtm -> "retiro_atm"
             texto.contains("débito", ignoreCase = true) ||
             texto.contains("debito", ignoreCase = true) ||
             texto.contains("debit", ignoreCase = true) ||
@@ -615,6 +633,7 @@ class NotificationListener : NotificationListenerService() {
             val tipoTexto = when (tipoTarjeta) {
                 "ingreso" -> "Ingreso detectado"
                 "pago_tarjeta" -> "Pago de tarjeta detectado"
+                "retiro_atm" -> "Retiro en cajero detectado"
                 "credito_avance" -> "Avance detectado"
                 "credito" -> "Compra detectada"
                 "debito" -> "Gasto débito detectado"

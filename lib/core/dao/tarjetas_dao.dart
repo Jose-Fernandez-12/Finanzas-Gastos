@@ -59,8 +59,9 @@ class TarjetasDao {
 
       double cuotaManejo = (data['cuota_manejo'] as num?)?.toDouble() ?? 0;
       if (cuotaManejo > 0) {
+        final otrosId = await DatabaseService.instance.categoriaGastoOtrosId(txn);
         await txn.insert('gastos_fijos', {
-          'categoria_id': 9, // Otros
+          'categoria_id': otrosId,
           'nombre': 'Cuota Manejo ${data['nombre_tarjeta']}',
           'monto': cuotaManejo,
           'dia_pago': data['fecha_pago'],
@@ -97,8 +98,9 @@ class TarjetasDao {
             'dia_pago': data['fecha_pago']
           }, where: 'id = ?', whereArgs: [res.first['id']]);
         } else {
+          final otrosId = await DatabaseService.instance.categoriaGastoOtrosId(txn);
           await txn.insert('gastos_fijos', {
-            'categoria_id': 9,
+            'categoria_id': otrosId,
             'nombre': nombreGasto,
             'monto': cuotaManejo,
             'dia_pago': data['fecha_pago'],
@@ -115,7 +117,13 @@ class TarjetasDao {
 
   Future<List<CompraTarjeta>> getComprasTarjeta(int tarjetaId) async {
     final compras = await DatabaseService.instance.query(
-      "SELECT * FROM compras_tarjeta WHERE tarjeta_id = ? ORDER BY id DESC",
+      '''
+      SELECT c.*, cg.nombre AS categoria_nombre
+      FROM compras_tarjeta c
+      LEFT JOIN categorias_gasto cg ON cg.id = c.categoria_id
+      WHERE c.tarjeta_id = ?
+      ORDER BY c.id DESC
+      ''',
       [tarjetaId]
     );
 

@@ -17,30 +17,55 @@ class PdfReportGenerator {
   static const deudaColor = PdfColor.fromInt(0xFFE8A100);
   static const bgLight = PdfColor.fromInt(0xFFF3F4F6);
 
-  static Future<void> generateAndSaveReport(material.BuildContext context, Map<String, dynamic> data) async {
-    material.ScaffoldMessenger.of(context).showSnackBar(
-      const material.SnackBar(content: material.Text('Generando reporte PDF con gráficas...')),
+  /// Suma los egresos mensuales de [cap] incluyendo suscripciones,
+  /// para que `ingresos - totalEgresos == liquidez_disponible`.
+  static double calcularTotalEgresos(Map<String, dynamic> cap) {
+    final gastosFijos = (cap['total_gastos_fijos'] as num?)?.toDouble() ?? 0.0;
+    final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num?)?.toDouble() ?? 0.0;
+    final suscripciones = (cap['total_suscripciones'] as num?)?.toDouble() ?? 0.0;
+    return gastosFijos + cuotasTarj + suscripciones;
+  }
+
+  static pw.Document buildDocument(Map<String, dynamic> data) {
+    final pdf = pw.Document();
+
+    final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
+    final ingresos = (cap['ingresos_mes'] as num).toDouble();
+    final totalEgresos = calcularTotalEgresos(cap);
+    final liquidez = (cap['liquidez_disponible'] as num).toDouble();
+    final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
+
+    final totales = data['totales'] as Map<String, dynamic>;
+    final totalAhorros = (totales['total_ahorros'] as num).toDouble();
+    final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
+    final deudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
+
+    final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
+    final cuentas = (data['cuentas'] as List<dynamic>?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final categorias = (data['categorias'] as List<dynamic>?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final ahorros = (data['ahorros'] as List<dynamic>?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final patrimonioRaw = data['patrimonio_neto'] as Map<String, dynamic>?;
+    final totalCuentas = cuentas.fold<double>(
+      0.0,
+      (s, c) => s + ((c['saldo'] as num?)?.toDouble() ?? 0.0),
     );
+    final liquidoNeto = patrimonioRaw != null
+        ? ((patrimonioRaw['liquido_neto'] as num?)?.toDouble() ?? 0.0)
+        : (totalCuentas + totalAhorros - deudaTarjetas);
+    final totalConCartera = patrimonioRaw != null
+        ? ((patrimonioRaw['total_con_cartera'] as num?)?.toDouble() ?? 0.0)
+        : (liquidoNeto + totalCuentasCobrar);
 
-    try {
-      final pdf = pw.Document();
-
-      final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
-      final ingresos = (cap['ingresos_mes'] as num).toDouble();
-      final gastosFijos = (cap['total_gastos_fijos'] as num).toDouble();
-      final cuotasTarj = (cap['cuotas_tarjetas_mes'] as num).toDouble();
-      final totalEgresos = gastosFijos + cuotasTarj;
-      final liquidez = (cap['liquidez_disponible'] as num).toDouble();
-      final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
-
-      final totales = data['totales'] as Map<String, dynamic>;
-      final totalAhorros = (totales['total_ahorros'] as num).toDouble();
-      final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
-      final deudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
-
-      final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
-
-      pdf.addPage(
+    pdf.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(32),
@@ -101,7 +126,7 @@ class PdfReportGenerator {
                           pw.Container(
                             padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: pw.BoxDecoration(color: switch (NivelRiesgo.desdePorcentaje(pctEndeudamiento)) { NivelRiesgo.alto => gastosColor, NivelRiesgo.medio => deudaColor, NivelRiesgo.bajo => ingresosColor }, borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6))),
-                            child: pw.Text('Nivel de Endeudamiento: ${pctEndeudamiento.toStringAsFixed(1)}%', style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 10)),
+                            child: pw.Text('Nivel de Endeudamiento: ${pctEndeudamiento.toStringAsFixed(1)}%${((cap['nomina_pendiente'] as num?) ?? 0) > 0 ? ' (con nómina por llegar)' : ''}', style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 10)),
                           ),
                         ],
                       ),
@@ -131,23 +156,127 @@ class PdfReportGenerator {
                   ],
                 ),
               ),
-              pw.SizedBox(height: 30),
+              pw.SizedBox(height: 24),
 
-              // 2. Análisis de Patrimonio
-              pw.Text('ANÁLISIS DE PATRIMONIO Y RESPALDO', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: primaryDarkColor)),
+              // 2. Análisis de Patrimonio (Líquido vs Con cartera)
+              pw.Text('PATRIMONIO NETO Y RESPALDO', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: primaryDarkColor)),
               pw.Divider(color: PdfColors.grey400),
               pw.SizedBox(height: 10),
               pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
+                  _buildCardStat('Patrimonio Líquido', liquidoNeto, liquidoNeto < 0 ? gastosColor : ingresosColor),
+                  _buildCardStat('Total con Cartera', totalConCartera, primaryDarkColor),
                   _buildCardStat('Deuda en Tarjetas', deudaTarjetas, deudaColor),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildCardStat('Saldo en Cuentas', totalCuentas, primaryColor),
                   _buildCardStat('Fondo de Ahorros', totalAhorros, ahorrosColor),
                   _buildCardStat('Cuentas por Cobrar', totalCuentasCobrar, ingresosColor),
                 ],
               ),
-              pw.SizedBox(height: 30),
+              pw.SizedBox(height: 24),
 
-              // 3. Próximas Cuotas Detalladas
+              // 3. Resumen de Cuentas
+              if (cuentas.isNotEmpty) ...[
+                pw.Text('RESUMEN DE CUENTAS', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: primaryDarkColor)),
+                pw.Divider(color: PdfColors.grey400),
+                pw.SizedBox(height: 8),
+                pw.TableHelper.fromTextArray(
+                  context: ctx,
+                  headerDecoration: const pw.BoxDecoration(color: primaryColor),
+                  headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                  cellAlignment: pw.Alignment.centerLeft,
+                  rowDecoration: const pw.BoxDecoration(
+                    border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+                  ),
+                  cellStyle: const pw.TextStyle(fontSize: 10),
+                  data: <List<String>>[
+                    <String>['Cuenta', 'Tipo', 'Saldo (COP)'],
+                    ...cuentas.map((c) => <String>[
+                          c['nombre']?.toString() ?? 'Cuenta',
+                          c['tipo']?.toString() ?? 'debito',
+                          formatCOP((c['saldo'] as num?)?.toDouble() ?? 0.0),
+                        ]),
+                  ],
+                ),
+                pw.SizedBox(height: 24),
+              ],
+
+              // 4. Desglose por Categoría
+              if (categorias.isNotEmpty) ...[
+                pw.Text('GASTOS POR CATEGORÍA', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: primaryDarkColor)),
+                pw.Divider(color: PdfColors.grey400),
+                pw.SizedBox(height: 8),
+                pw.TableHelper.fromTextArray(
+                  context: ctx,
+                  headerDecoration: const pw.BoxDecoration(color: primaryColor),
+                  headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                  cellAlignment: pw.Alignment.centerLeft,
+                  rowDecoration: const pw.BoxDecoration(
+                    border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+                  ),
+                  cellStyle: const pw.TextStyle(fontSize: 10),
+                  data: <List<String>>[
+                    <String>['Categoría', 'Monto (COP)', '% del total'],
+                    ...(() {
+                      final totalCat = categorias.fold<double>(
+                        0.0,
+                        (s, c) => s + ((c['valor'] as num?)?.toDouble() ?? 0.0),
+                      );
+                      return categorias.map((c) {
+                        final v = (c['valor'] as num?)?.toDouble() ?? 0.0;
+                        final pct = totalCat > 0 ? '${(v / totalCat * 100).round()}%' : '0%';
+                        return <String>[
+                          c['nombre']?.toString() ?? 'Otros',
+                          formatCOP(v),
+                          pct,
+                        ];
+                      });
+                    })(),
+                  ],
+                ),
+                pw.SizedBox(height: 24),
+              ],
+
+              // 5. Metas de Ahorro
+              if (ahorros.isNotEmpty) ...[
+                pw.Text('METAS DE AHORRO', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: primaryDarkColor)),
+                pw.Divider(color: PdfColors.grey400),
+                pw.SizedBox(height: 8),
+                pw.TableHelper.fromTextArray(
+                  context: ctx,
+                  headerDecoration: const pw.BoxDecoration(color: primaryColor),
+                  headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                  cellAlignment: pw.Alignment.centerLeft,
+                  rowDecoration: const pw.BoxDecoration(
+                    border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+                  ),
+                  cellStyle: const pw.TextStyle(fontSize: 10),
+                  data: <List<String>>[
+                    <String>['Meta', 'Ahorrado', 'Objetivo', 'Avance'],
+                    ...ahorros.map((a) {
+                      final nombre = (a['nombre'] ?? a['nombre_bolsillo'] ?? 'Ahorro').toString();
+                      final actual = (a['monto_actual'] as num?)?.toDouble() ?? 0.0;
+                      final meta = ((a['meta_monto'] ?? a['meta']) as num?)?.toDouble() ?? 0.0;
+                      final avance = meta > 0 ? '${(actual / meta * 100).round()}%' : 'Sin meta';
+                      return <String>[
+                        nombre,
+                        formatCOP(actual),
+                        meta > 0 ? formatCOP(meta) : '-',
+                        avance,
+                      ];
+                    }),
+                  ],
+                ),
+                pw.SizedBox(height: 24),
+              ],
+
+              // 6. Próximas Cuotas Detalladas
               if (proximasCuotas.isNotEmpty) ...[
                 pw.Text('PRÓXIMOS VENCIMIENTOS (45 DÍAS)', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: primaryDarkColor)),
                 pw.Divider(color: PdfColors.grey400),
@@ -190,7 +319,16 @@ class PdfReportGenerator {
           },
         ),
       );
+      return pdf;
+  }
 
+  static Future<void> generateAndSaveReport(material.BuildContext context, Map<String, dynamic> data) async {
+    material.ScaffoldMessenger.of(context).showSnackBar(
+      const material.SnackBar(content: material.Text('Generando reporte PDF con gráficas...')),
+    );
+
+    try {
+      final pdf = buildDocument(data);
       final output = await getTemporaryDirectory();
       final file = File('${output.path}/Reporte_Financiero_Detallado.pdf');
       await file.writeAsBytes(await pdf.save());

@@ -11,6 +11,10 @@ class Suscripcion {
   final String? fechaUltimoCobro;
   /// Tarjeta de crédito con la que se paga (null = débito/efectivo).
   final int? tarjetaId;
+  /// Fecha ISO ('yyyy-MM-dd') en que termina el precio promocional.
+  final String? fechaFinPromo;
+  /// Monto que se cobrará después de [fechaFinPromo].
+  final double? montoFuturo;
 
   Suscripcion({
     required this.id,
@@ -24,6 +28,8 @@ class Suscripcion {
     this.activa = 1,
     this.fechaUltimoCobro,
     this.tarjetaId,
+    this.fechaFinPromo,
+    this.montoFuturo,
   });
 
   factory Suscripcion.fromMap(Map<String, dynamic> map) {
@@ -39,6 +45,8 @@ class Suscripcion {
       activa: map['activa'] ?? 1,
       fechaUltimoCobro: map['fecha_ultimo_cobro'],
       tarjetaId: map['tarjeta_id'] as int?,
+      fechaFinPromo: map['fecha_fin_promo'] as String?,
+      montoFuturo: (map['monto_futuro'] as num?)?.toDouble(),
     );
   }
 
@@ -55,7 +63,40 @@ class Suscripcion {
       'activa': activa,
       'fecha_ultimo_cobro': fechaUltimoCobro,
       'tarjeta_id': tarjetaId,
+      'fecha_fin_promo': fechaFinPromo,
+      'monto_futuro': montoFuturo,
     };
+  }
+
+  /// Monto vigente en [fecha]: si tiene promo ([fechaFinPromo] y [montoFuturo])
+  /// y [fecha] es posterior a [fechaFinPromo] (por día calendario), devuelve
+  /// [montoFuturo]; de lo contrario, [monto].
+  double montoEnFecha(DateTime fecha) {
+    final finStr = fechaFinPromo;
+    final futuro = montoFuturo;
+    if (finStr == null || finStr.trim().isEmpty || futuro == null) return monto;
+    final fin = DateTime.tryParse(finStr.trim());
+    if (fin == null) return monto;
+    final diaFecha = DateTime(fecha.year, fecha.month, fecha.day);
+    final diaFin = DateTime(fin.year, fin.month, fin.day);
+    return diaFecha.isAfter(diaFin) ? futuro : monto;
+  }
+
+  /// Días calendario que faltan para [fechaFinPromo] respecto a [hoy] (negativo si ya venció).
+  int? diasParaFinPromo(DateTime hoy) {
+    final finStr = fechaFinPromo;
+    if (finStr == null || finStr.trim().isEmpty || montoFuturo == null) return null;
+    final fin = DateTime.tryParse(finStr.trim());
+    if (fin == null) return null;
+    final diaHoy = DateTime(hoy.year, hoy.month, hoy.day);
+    final diaFin = DateTime(fin.year, fin.month, fin.day);
+    return diaFin.difference(diaHoy).inDays;
+  }
+
+  /// True si la promoción vence entre [hoy] y [dias] días después (inclusive).
+  bool promoVencePronto(DateTime hoy, {int dias = 15}) {
+    final restantes = diasParaFinPromo(hoy);
+    return restantes != null && restantes >= 0 && restantes <= dias;
   }
 
   /// Indica si ya se pago en el periodo actual (mes, semana, anio)
@@ -118,6 +159,9 @@ class Suscripcion {
       default:        return monto * 12; // Mensual
     }
   }
+
+  /// Costo mensual equivalente segun la frecuencia (coincide con [ResumenMensual]).
+  double get costoMensual => costoAnual / 12.0;
 
   /// Devuelve el color de marca de servicios conocidos
   static String colorParaServicio(String nombre) {

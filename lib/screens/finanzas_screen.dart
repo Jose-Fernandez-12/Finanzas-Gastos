@@ -1,17 +1,20 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/dao/tarjetas_dao.dart';
 import '../providers/datos_version_provider.dart';
 import '../providers/tarjetas_provider.dart';
+import '../providers/radiografia_tarjetas_provider.dart';
 import '../providers/ahorros_provider.dart';
 import '../providers/cuentas_cobrar_provider.dart';
 import '../providers/cuentas_provider.dart';
 import '../providers/presupuesto_provider.dart';
+import '../core/radiografia_tarjetas.dart';
+import '../models/compra_tarjeta.dart' show avanceCuotas;
 import '../models/tarjeta_credito.dart';
 import '../models/bolsillo_ahorro.dart';
 import '../widgets/diseno_g.dart';
@@ -27,8 +30,8 @@ import 'cuentas_screen.dart';
 part 'finanzas/finanzas_widgets.dart';
 part 'finanzas/modal_pagar_cuotas.dart';
 
-/// Finanzas · tablero Open Design (G): resumen de deuda y cupo, donut por tarjeta,
-/// carrusel de tarjetas, cuotas del mes y compras activas. Se conservan las cuentas
+/// Finanzas · tablero Open Design (G): carrusel de tarjetas y cuentas, deuda y cupo
+/// por tarjeta, cuotas del mes y compras a cuotas plegables. Se conservan las cuentas
 /// de débito/billetera/efectivo, las pestañas Activas/Pagadas, metas y cuentas por cobrar.
 class FinanzasScreen extends ConsumerStatefulWidget {
   const FinanzasScreen({super.key});
@@ -40,6 +43,7 @@ class FinanzasScreen extends ConsumerStatefulWidget {
 class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
   int _cardIndex = 0;
   bool _verPagadas = false;
+  bool _comprasAbiertas = false;
   final _pageController = PageController();
 
   void _menuAgregar(BuildContext context, List<Map<String, dynamic>> cuentas, VoidCallback alVolver) {
@@ -95,6 +99,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
   @override
   Widget build(BuildContext context) {
     final tarjetasAsync        = ref.watch(tarjetasProvider);
+    final mejorTarjetaAsync    = ref.watch(mejorTarjetaHoyProvider);
     final comprasActivasAsync  = ref.watch(comprasActivasProvider);
     final todasLasComprasAsync = ref.watch(todasLasComprasProvider);
     final ahorrosAsync         = ref.watch(ahorrosProvider);
@@ -112,43 +117,20 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
           children: [
             GCabecera(eyebrow: 'Tarjetas y deudas', titulo: 'Finanzas'),
 
-            // ── Resumen de deuda y cupo (tablero) ──────────────────────
             FutureBuilder<List<Map<String, dynamic>>>(
               future: ref.watch(cuentasProvider.future),
               builder: (context, snap) {
                 final cuentas = snap.data ?? const <Map<String, dynamic>>[];
                 final tarjetas = tarjetasAsync.asData?.value ?? const <TarjetaCredito>[];
                 final enCuentas = cuentas.fold<double>(0, (a, c) => a + (c['saldo'] as num).toDouble());
-                final deuda = tarjetas.fold<double>(0, (a, t) => a + (t.cupoTotal - t.cupoDisponible));
-                final cupoTotal = tarjetas.fold<double>(0, (a, t) => a + t.cupoTotal);
-                final cupoDisponible = tarjetas.fold<double>(0, (a, t) => a + t.cupoDisponible);
                 final anchoTarjeta = MediaQuery.sizeOf(context).width - 32;
                 final tarjetasItems = tarjetas;
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _ResumenDeuda(
-                        enCuentas: enCuentas,
-                        deuda: deuda,
-                        cupoTotal: cupoTotal,
-                        cupoDisponible: cupoDisponible,
-                        numTarjetas: tarjetas.length,
-                      ),
-                    ),
-                    if (deuda > 0) ...[
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: _DeudaPorTarjeta(tarjetas: tarjetas, deuda: deuda),
-                      ),
-                    ],
-
                     // ── Un solo carrusel: tarjetas de crédito y después cuentas ──
                     // (débito, billetera y efectivo se conservan; cada una lleva su etiqueta).
-                    const SizedBox(height: 20),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: GSeccion(
@@ -184,6 +166,27 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                       ),
                       _Puntos(total: tarjetasItems.length + cuentas.length, actual: _cardIndex),
                     ],
+
+                    // ── Deuda y cupo, repartidos por tarjeta ───────────────
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _ResumenDeuda(tarjetas: tarjetas, enCuentas: enCuentas),
+                    ),
+                    if ((mejorTarjetaAsync.asData?.value ?? const <OpcionTarjetaHoy>[]).isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _MejorTarjetaHoyCard(
+                          ranking: mejorTarjetaAsync.asData!.value,
+                          tarjetas: tarjetas,
+                          onAbrir: (t) => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: t)),
+                          ).then((_) => alVolver()),
+                        ),
+                      ),
+                    ],
                   ],
                 );
               },
@@ -211,23 +214,16 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
               },
             ),
 
-            // ── Compras activas / pagadas (tablero: «Compras activas») ──
+            // ── Compras a cuotas: resumen que se despliega al tocarlo ──
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
               child: GSeccion(
-                titulo: _verPagadas ? 'Compras pagadas' : 'Compras activas',
+                titulo: 'Compras a cuotas',
                 accionLabel: '+ Registrar',
                 onAccion: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const TarjetasScreen()),
                 ).then((_) => ref.refrescarDatos()),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: _SubTabBar(
-                selected: _verPagadas ? 1 : 0,
-                onSelect: (i) => setState(() => _verPagadas = i == 1),
               ),
             ),
             Padding(
@@ -239,22 +235,19 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                   child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
                 ),
                 error: (_, _) => const SizedBox.shrink(),
-                data: (compras) {
-                  final filtradas = compras.where((c) => (c['pagada'] == true) == _verPagadas).toList();
-                  if (filtradas.isEmpty) {
-                    return _EmptySection(
-                      icon: Icons.shopping_bag_outlined,
-                      message: _verPagadas
-                          ? 'Sin compras pagadas'
-                          : 'Sin compras a cuotas. Registra una compra desde el detalle de cualquier tarjeta.',
-                    );
-                  }
-                  return _ComprasList(
-                    compras: filtradas,
-                    isPagadas: _verPagadas,
-                    onRefresh: () => ref.refrescarDatos(),
-                  );
-                },
+                data: (compras) => compras.isEmpty
+                    ? const _EmptySection(
+                        icon: Icons.shopping_bag_outlined,
+                        message: 'Sin compras a cuotas. Registra una compra desde el detalle de cualquier tarjeta.',
+                      )
+                    : _ComprasPlegables(
+                        compras: compras,
+                        abiertas: _comprasAbiertas,
+                        verPagadas: _verPagadas,
+                        onAlternar: () => setState(() => _comprasAbiertas = !_comprasAbiertas),
+                        onFiltro: (pagadas) => setState(() => _verPagadas = pagadas),
+                        onRefresh: () => ref.refrescarDatos(),
+                      ),
               ),
             ),
 
@@ -390,6 +383,90 @@ class _Puntos extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppTheme.radiusPill),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bloque compacto "¿Qué tarjeta usar hoy?" según días hasta el primer pago sin interés.
+class _MejorTarjetaHoyCard extends StatelessWidget {
+  final List<OpcionTarjetaHoy> ranking;
+  final List<TarjetaCredito> tarjetas;
+  final ValueChanged<TarjetaCredito> onAbrir;
+
+  const _MejorTarjetaHoyCard({
+    required this.ranking,
+    required this.tarjetas,
+    required this.onAbrir,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final top = ranking.first;
+    final siguiente = ranking.length > 1 ? ranking[1] : null;
+    TarjetaCredito? match;
+    for (final t in tarjetas) {
+      if (t.id == top.tarjetaId) {
+        match = t;
+        break;
+      }
+    }
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
+      onTap: match != null ? () => onAbrir(match!) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: GEtiqueta('Mejor tarjeta hoy')),
+              GPildora(
+                '${top.diasSinInteres} ${top.diasSinInteres == 1 ? 'día' : 'días'}',
+                tono: top.tieneCupo ? GTono.entrada : GTono.alerta,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: AppTheme.legible(hexToColor(top.color)),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  top.nombreVisible,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                ),
+              ),
+              if (match != null) Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            top.tieneCupo
+                ? 'Primer pago ${formatDiaMes(top.fechaPrimerPago)} · Cupo disp. ${formatCOP(top.cupoDisponible)}'
+                : 'Sin cupo disponible · Primer pago ${formatDiaMes(top.fechaPrimerPago)}',
+            style: AppTheme.cuerpoSecundario,
+          ),
+          if (siguiente != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Siguiente: ${siguiente.nombreVisible} (${siguiente.diasSinInteres} d)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.etiqueta,
+            ),
+          ],
         ],
       ),
     );

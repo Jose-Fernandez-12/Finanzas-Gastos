@@ -1,25 +1,24 @@
 part of '../finanzas_screen.dart';
 
-// ── Resumen (tablero: «Deuda total» / «Cupo disponible» + barra de uso) ──
+// ── Deuda y cupo: una barra del cupo total, con un tramo por tarjeta ─────
 
 class _ResumenDeuda extends StatelessWidget {
+  final List<TarjetaCredito> tarjetas;
   final double enCuentas;
-  final double deuda;
-  final double cupoTotal;
-  final double cupoDisponible;
-  final int numTarjetas;
 
-  const _ResumenDeuda({
-    required this.enCuentas,
-    required this.deuda,
-    required this.cupoTotal,
-    required this.cupoDisponible,
-    required this.numTarjetas,
-  });
+  const _ResumenDeuda({required this.tarjetas, required this.enCuentas});
 
   @override
   Widget build(BuildContext context) {
+    final cupoTotal = tarjetas.fold<double>(0, (a, t) => a + t.cupoTotal);
+    final cupoDisponible = tarjetas.fold<double>(0, (a, t) => a + t.cupoDisponible);
+    final deuda = cupoTotal - cupoDisponible;
     final uso = cupoTotal > 0 ? (deuda / cupoTotal).clamp(0.0, 1.0) : 0.0;
+    final conDeuda = [
+      for (final (i, t) in tarjetas.indexed)
+        if (t.cupoTotal - t.cupoDisponible > 0)
+          (nombre: t.nombreTarjeta, valor: t.cupoTotal - t.cupoDisponible, color: AppTheme.chart(i + 1)),
+    ];
     return GTarjeta(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -32,13 +31,34 @@ class _ResumenDeuda extends StatelessWidget {
               Expanded(child: _Dato(etiqueta: 'Cupo disponible', valor: formatCOP(cupoDisponible), color: AppTheme.textPrimary)),
             ],
           ),
-          if (numTarjetas > 0) ...[
+          if (tarjetas.isNotEmpty) ...[
             const SizedBox(height: 14),
-            GBarra(valor: uso, color: AppTheme.primary, semantica: 'Uso del cupo'),
+            GReparto(partes: [
+              for (final t in conDeuda) (t.valor, t.color),
+              (cupoDisponible > 0 ? cupoDisponible : 0, AppTheme.bgCardWarm),
+            ]),
             const SizedBox(height: 8),
             Text(
-              'Usas ${(uso * 100).round()}% de ${formatCOP(cupoTotal)} entre $numTarjetas ${numTarjetas == 1 ? 'tarjeta' : 'tarjetas'}',
+              'Usas ${(uso * 100).round()}% de ${formatCOP(cupoTotal)} entre ${tarjetas.length} ${tarjetas.length == 1 ? 'tarjeta' : 'tarjetas'}',
               style: AppTheme.cuerpoSecundario,
+            ),
+          ],
+          for (final t in conDeuda) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(width: 10, height: 10, decoration: BoxDecoration(color: t.color, borderRadius: BorderRadius.circular(3))),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(t.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario),
+                ),
+                // Con una sola tarjeta siempre sería el 100 %.
+                if (conDeuda.length > 1) ...[
+                  Text('${(t.valor / deuda * 100).round()}%', style: AppTheme.cuerpoSecundario),
+                  const SizedBox(width: 10),
+                ],
+                GCifra(formatCOP(t.valor), tamano: 15, peso: FontWeight.w700),
+              ],
             ),
           ],
           // Lo que no está en el tablero: saldo de cuentas de débito, billeteras y efectivo.
@@ -49,98 +69,6 @@ class _ResumenDeuda extends StatelessWidget {
             children: [
               Expanded(child: Text('En tus cuentas', style: AppTheme.cuerpoSecundario)),
               GCifra(formatCOP(enCuentas), color: AppTheme.posColor, tamano: 15, peso: FontWeight.w700),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Deuda por tarjeta (tablero: donut «Reparto de la deuda por tarjeta») ──
-
-class _DeudaPorTarjeta extends StatelessWidget {
-  final List<TarjetaCredito> tarjetas;
-  final double deuda;
-
-  const _DeudaPorTarjeta({required this.tarjetas, required this.deuda});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = <({String nombre, double valor, Color color})>[];
-    for (var i = 0; i < tarjetas.length; i++) {
-      final v = tarjetas[i].cupoTotal - tarjetas[i].cupoDisponible;
-      if (v > 0) items.add((nombre: tarjetas[i].nombreTarjeta, valor: v, color: AppTheme.chart(i + 1)));
-    }
-    return GTarjeta(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GEtiqueta('Deuda por tarjeta'),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              SizedBox(
-                width: 104,
-                height: 104,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    PieChart(PieChartData(
-                      sectionsSpace: 2,
-                      centerSpaceRadius: 36,
-                      startDegreeOffset: -90,
-                      sections: [
-                        for (final it in items)
-                          PieChartSectionData(color: it.color, value: it.valor, radius: 14, showTitle: false),
-                      ],
-                    )),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(formatCOP(deuda), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
-                        ),
-                        Text('deuda', style: AppTheme.etiqueta),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final it in items)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          children: [
-                            Container(width: 10, height: 10, decoration: BoxDecoration(color: it.color, borderRadius: BorderRadius.circular(3))),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(it.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario),
-                                  Text(formatCOP(it.valor),
-                                      style: AppTheme.monoStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                            Text('${deuda > 0 ? (it.valor / deuda * 100).round() : 0}%',
-                                style: AppTheme.monoStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             ],
           ),
         ],
@@ -254,6 +182,78 @@ class _SubTabBar extends StatelessWidget {
   }
 }
 
+// ── Compras plegables: resumen siempre visible y lista al desplegar ───────
+
+class _ComprasPlegables extends StatelessWidget {
+  final List<Map<String, dynamic>> compras;
+  final bool abiertas;
+  final bool verPagadas;
+  final VoidCallback onAlternar;
+  final ValueChanged<bool> onFiltro;
+  final VoidCallback onRefresh;
+
+  const _ComprasPlegables({
+    required this.compras,
+    required this.abiertas,
+    required this.verPagadas,
+    required this.onAlternar,
+    required this.onFiltro,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final activas = compras.where((c) => c['pagada'] != true).toList();
+    final filtradas = verPagadas ? compras.where((c) => c['pagada'] == true).toList() : activas;
+    final n = activas.length;
+    final saldo = activas.fold<double>(0, (a, c) => a + ((c['saldo_capital'] as num?)?.toDouble() ?? 0));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: abiertas,
+          child: GLista(filas: [
+            GFila(
+              leading: const GIcono(Icons.shopping_bag_outlined),
+              titulo: n == 0 ? 'Sin compras activas' : '$n ${n == 1 ? 'compra activa' : 'compras activas'}',
+              meta: n == 0 ? 'Todas están pagadas' : 'Faltan ${formatCOP(saldo)}',
+              trailing: AnimatedRotation(
+                turns: abiertas ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Icons.expand_more_rounded, color: AppTheme.textMuted),
+              ),
+              onTap: onAlternar,
+            ),
+          ]),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: !abiertas
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 10),
+                    _SubTabBar(selected: verPagadas ? 1 : 0, onSelect: (i) => onFiltro(i == 1)),
+                    const SizedBox(height: 10),
+                    if (filtradas.isEmpty)
+                      _EmptySection(
+                        icon: Icons.shopping_bag_outlined,
+                        message: verPagadas ? 'Sin compras pagadas' : 'Sin compras activas',
+                      )
+                    else
+                      _ComprasList(compras: filtradas, isPagadas: verPagadas, onRefresh: onRefresh),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 // ── Compras en cuotas ─────────────────────────────────────────────────────
 
 class _ComprasList extends ConsumerWidget {
@@ -287,9 +287,10 @@ class _ComprasList extends ConsumerWidget {
   }
 
   Widget _fila(BuildContext context, WidgetRef ref, Map<String, dynamic> c) {
-    final cuotaActual = (c['cuota_actual'] as num?)?.toInt() ?? 1;
     final numCuotas = (c['num_cuotas'] as num?)?.toInt() ?? 1;
-    final pct = (cuotaActual / numCuotas).clamp(0.0, 1.0);
+    // Una compra saldada llega con su última cuota como actual: ya no falta ninguna.
+    final cuotaActual = isPagadas ? numCuotas + 1 : (c['cuota_actual'] as num?)?.toInt() ?? 1;
+    final pct = avanceCuotas(cuotaActual, numCuotas);
     final valorCuota = (c['valor_cuota'] as num?)?.toDouble() ?? 0.0;
     final tarjetaNombre = c['nombre_tarjeta']?.toString() ?? '';
     final color = AppTheme.legible(_parseColor(c['tarjeta_color']?.toString()));
@@ -408,7 +409,9 @@ Future<void> _promptPagoCuotaDirecta(
 
   final mes = mesActual();
   final sobres = await SobresRepository.obtenerSobresDelMes(mes);
+  final cuentas = await CuentasDao.cuentasConSaldo();
   int? sobreSeleccionadoId;
+  int? cuentaSeleccionadaId;
 
   if (sobres.isNotEmpty) {
     for (var s in sobres) {
@@ -453,12 +456,13 @@ Future<void> _promptPagoCuotaDirecta(
                   ],
                 ),
               ),
-              if (sobres.isNotEmpty) ...[
+              if (cuentas.isNotEmpty) ...[
                 const SizedBox(height: 14),
-                Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text('¿De qué cuenta sale? (opcional):', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<int?>(
-                  initialValue: sobreSeleccionadoId,
+                  initialValue: cuentaSeleccionadaId,
+                  isExpanded: true,
                   dropdownColor: AppTheme.bgCard,
                   style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
                   decoration: InputDecoration(
@@ -466,10 +470,33 @@ Future<void> _promptPagoCuotaDirecta(
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
                   ),
                   items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    const DropdownMenuItem<int?>(value: null, child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis)),
+                    ...cuentas.map((c) => DropdownMenuItem<int?>(
+                      value: c['id'] as int,
+                      child: Text('${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})', overflow: TextOverflow.ellipsis),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => cuentaSeleccionadaId = v),
+                ),
+              ],
+              if (sobres.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text('Descontar de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<int?>(
+                  initialValue: sobreSeleccionadoId,
+                  isExpanded: true,
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm), borderSide: BorderSide(color: AppTheme.borderLight)),
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre', overflow: TextOverflow.ellipsis)),
                     ...sobres.map((s) => DropdownMenuItem<int?>(
                       value: s.id,
-                      child: Text('${s.nombre} (${formatCOP(s.disponible)})'),
+                      child: Text('${s.nombre} (${formatCOP(s.disponible)})', overflow: TextOverflow.ellipsis),
                     )),
                   ],
                   onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
@@ -483,14 +510,18 @@ Future<void> _promptPagoCuotaDirecta(
           onSecundario: () => Navigator.pop(ctx),
           onPrincipal: () async {
             Navigator.pop(ctx);
-            await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId!);
+            await LocalRepository.instance.pagarCuota(
+              tarjetaId,
+              compraId,
+              cuotaId!,
+              cuentaId: cuentaSeleccionadaId,
+            );
             if (sobreSeleccionadoId != null) {
               await SobresRepository.registrarGastoDirecto(
                 sobreSeleccionadoId!,
                 montoCuota,
                 'Pago Cuota Tarjeta - $desc',
               );
-              ref.refrescarDatos();
             }
             ref.refrescarDatos();
             if (onRefresh != null) onRefresh();

@@ -148,6 +148,11 @@ final presupuestoProvider = FutureProvider.family<PresupuestoState, String>((ref
   );
 });
 
+final contarSobresMesProvider = FutureProvider.family<int, String>((ref, mes) async {
+  ref.watch(datosVersionProvider);
+  return SobresRepository.contarSobresMes(mes);
+});
+
 /// Helper functions para CRUD de sobres
 class SobresRepository {
   static final _db = DatabaseService.instance;
@@ -211,6 +216,69 @@ class SobresRepository {
   static Future<List<Sobre>> obtenerSobresDelMes(String mes) async {
     final rows = await _db.query(_sobresConGastado, [mes]);
     return rows.map((r) => Sobre.fromMap(r)).toList();
+  }
+
+  /// Devuelve el mes anterior en formato `'yyyy-MM'` (p. ej. `'2027-01'` → `'2026-12'`).
+  static String mesAnteriorDe(String mes) {
+    final partes = mes.split('-');
+    final year = int.parse(partes[0]);
+    final month = int.parse(partes[1]);
+    if (month <= 1) return '${year - 1}-12';
+    return '$year-${(month - 1).toString().padLeft(2, '0')}';
+  }
+
+  /// Cantidad de sobres registrados en [mes] (`'yyyy-MM'`).
+  static Future<int> contarSobresMes(String mes) async {
+    final row = await _db.getOne(
+      'SELECT COUNT(*) AS total FROM presupuesto_sobres WHERE mes_referencia = ?',
+      [mes],
+    );
+    return (row?['total'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Copia los sobres del mes anterior hacia [mesDestino] conservando `categoria_id`,
+  /// `color` e `icono`. Si [conRollover] es true, suma el saldo positivo restante
+  /// (`disponible > 0`) al `monto_asignado` del nuevo sobre. Nunca sobrescribe
+  /// sobres cuyo nombre ya exista en [mesDestino]. Devuelve cuántos sobres se crearon.
+  static Future<int> clonarDeMesAnterior(String mesDestino, {bool conRollover = false}) async {
+    final mesOrigen = mesAnteriorDe(mesDestino);
+    final previos = await obtenerSobresDelMes(mesOrigen);
+    if (previos.isEmpty) return 0;
+
+    final ahora = DateTime.now().toIso8601String();
+    String norm(String s) => s.trim().toLowerCase();
+
+    return _db.transaction((txn) async {
+      final existentesRows = await txn.query(
+        'presupuesto_sobres',
+        columns: ['nombre_sobre'],
+        where: 'mes_referencia = ?',
+        whereArgs: [mesDestino],
+      );
+      final existentes = {
+        for (final r in existentesRows) norm('${r['nombre_sobre'] ?? ''}'),
+      };
+
+      var copiados = 0;
+      for (final s in previos) {
+        final clave = norm(s.nombre);
+        if (existentes.contains(clave)) continue;
+        final rollover = conRollover && s.disponible > 0 ? s.disponible : 0.0;
+        await txn.insert('presupuesto_sobres', {
+          'nombre_sobre': s.nombre,
+          'monto_asignado': s.montoAsignado + rollover,
+          'gastado': 0.0,
+          'color': s.color,
+          'icono': s.icono,
+          'mes_referencia': mesDestino,
+          'categoria_id': s.categoriaId,
+          'actualizado_en': ahora,
+        });
+        existentes.add(clave);
+        copiados++;
+      }
+      return copiados;
+    });
   }
 }
 

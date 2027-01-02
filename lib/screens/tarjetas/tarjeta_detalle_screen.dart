@@ -4,7 +4,11 @@ import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
+import '../../core/dao/cuentas_dao.dart';
+import '../../core/radiografia_tarjetas.dart';
+import '../../models/compra_tarjeta.dart' show avanceCuotas;
 import '../../providers/tarjetas_provider.dart';
+import '../../providers/radiografia_tarjetas_provider.dart';
 
 import '../../providers/presupuesto_provider.dart';
 import '../../widgets/common_widgets.dart';
@@ -181,6 +185,7 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
     final deuda = cupoTotal - cupoDispo;
     final usoPct = cupoTotal > 0 ? (deuda / cupoTotal * 100).clamp(0.0, 100.0) : 0.0;
     final cupoAvances = ((t.cupoAvancesDisponible as num?)?.toDouble() ?? 0.0).clamp(0.0, cupoDispo);
+    final radiografiaAsync = ref.watch(radiografiaTarjetaProvider(t.id as int));
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -239,6 +244,17 @@ class _TarjetaDetalleScreenState extends ConsumerState<TarjetaDetalleScreen> {
                       _Kv(etiqueta: 'Avances disponibles', valor: formatCOP(cupoAvances)),
                     ],
                   ),
+                ),
+                radiografiaAsync.when(
+                  skipLoadingOnReload: true,
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                  data: (radio) => radio == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _RadiografiaAnualCard(radio: radio),
+                        ),
                 ),
                 const SizedBox(height: 12),
 
@@ -375,6 +391,71 @@ class _Kv extends StatelessWidget {
   }
 }
 
+/// Radiografía anualizada de costo de la tarjeta (manejo, intereses y avances).
+class _RadiografiaAnualCard extends StatelessWidget {
+  final RadiografiaTarjeta radio;
+  const _RadiografiaAnualCard({required this.radio});
+
+  @override
+  Widget build(BuildContext context) {
+    final avisos = radio.advertencias;
+    return GTarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: GEtiqueta('Radiografía de costo anual')),
+              GCifra(
+                formatCOP(radio.costoAnualEstimado),
+                color: radio.costoAnualEstimado > 0 ? AppTheme.negColor : AppTheme.posColor,
+                tamano: 15,
+                peso: FontWeight.w700,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          _Kv(etiqueta: 'Cuota de manejo (×12)', valor: formatCOP(radio.cuotaManejoAnual)),
+          _Kv(etiqueta: 'Intereses pagados', valor: formatCOP(radio.interesPagado)),
+          _Kv(etiqueta: 'Intereses pendientes', valor: formatCOP(radio.interesPendiente)),
+          _Kv(
+            etiqueta: 'Avances registrados (${radio.numAvances})',
+            valor: formatCOP(radio.montoAvances),
+          ),
+          if (avisos.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final aviso in avisos)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warnColor.withAlpha(24),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.warnColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          aviso,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Botón de acción en cuadrícula: icono arriba, texto abajo.
 class _Accion extends StatelessWidget {
   final IconData icono;
@@ -505,7 +586,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
 
     final cuotasPendientes = cuotas.where((q) => (q['estado'] as String?)?.toUpperCase() == 'PENDIENTE').toList();
     final todasPagadas = cuotas.isNotEmpty && cuotasPendientes.isEmpty;
-    final avance = numCuotas > 0 ? (cuotaAct / numCuotas).clamp(0.0, 1.0) : 0.0;
+    final avance = avanceCuotas(cuotaAct, numCuotas);
 
     return GTarjeta(
       padding: EdgeInsets.zero,
@@ -702,7 +783,9 @@ Future<void> _promptPagoCuotaConSobre(
 ) async {
   final mes = mesActual();
   final sobres = await SobresRepository.obtenerSobresDelMes(mes);
+  final cuentas = await CuentasDao.cuentasConSaldo();
   int? sobreSeleccionadoId;
+  int? cuentaSeleccionadaId;
 
   if (sobres.isNotEmpty) {
     for (var s in sobres) {
@@ -713,64 +796,90 @@ Future<void> _promptPagoCuotaConSobre(
     }
   }
 
-  if (context.mounted) {
-    if (sobres.isEmpty) {
-      await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
+  if (!context.mounted) return;
 
-      onPagoCuota();
-      return;
-    }
+  if (sobres.isEmpty && cuentas.isEmpty) {
+    await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
+    onPagoCuota();
+    return;
+  }
 
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
-          child: GDialogo(
-            icono: Icons.payment_rounded,
-            titulo: 'Confirmar pago de cuota',
-            detalle: 'Monto a pagar: ${formatCOP(montoCuota)}',
-            contenido: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+  await showDialog(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.payment_rounded,
+          titulo: 'Confirmar pago de cuota',
+          detalle: 'Monto a pagar: ${formatCOP(montoCuota)}',
+          contenido: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (cuentas.isNotEmpty) ...[
+                Text('¿De qué cuenta sale? (opcional):', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int?>(
+                  initialValue: cuentaSeleccionadaId,
+                  isExpanded: true,
+                  dropdownColor: AppTheme.surfaceColor,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis)),
+                    ...cuentas.map((c) => DropdownMenuItem<int?>(
+                      value: c['id'] as int,
+                      child: Text('${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})', overflow: TextOverflow.ellipsis),
+                    )),
+                  ],
+                  onChanged: (v) => setDialogState(() => cuentaSeleccionadaId = v),
+                ),
+              ],
+              if (sobres.isNotEmpty) ...[
+                if (cuentas.isNotEmpty) const SizedBox(height: 14),
                 Text('Descontar este pago de un sobre:', style: TextStyle(color: AppTheme.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int?>(
                   initialValue: sobreSeleccionadoId,
+                  isExpanded: true,
                   dropdownColor: AppTheme.surfaceColor,
                   style: TextStyle(color: AppTheme.textPrimary),
                   items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre')),
+                    const DropdownMenuItem<int?>(value: null, child: Text('No descontar de ningún sobre', overflow: TextOverflow.ellipsis)),
                     ...sobres.map((s) => DropdownMenuItem<int?>(
                       value: s.id,
-                      child: Text('${s.nombre} (Disp: ${formatCOP(s.disponible)})'),
+                      child: Text('${s.nombre} (Disp: ${formatCOP(s.disponible)})', overflow: TextOverflow.ellipsis),
                     )),
                   ],
                   onChanged: (v) => setDialogState(() => sobreSeleccionadoId = v),
                 ),
               ],
-            ),
-            textoSecundario: 'Cancelar',
-            textoPrincipal: 'Pagar',
-            onSecundario: () => Navigator.pop(ctx),
-            onPrincipal: () async {
-              Navigator.pop(ctx);
-              await LocalRepository.instance.pagarCuota(tarjetaId, compraId, cuotaId);
-              if (sobreSeleccionadoId != null) {
-                await SobresRepository.registrarGastoDirecto(
-                  sobreSeleccionadoId!,
-                  montoCuota,
-                  'Pago Cuota Tarjeta',
-                );
-                ref.refrescarDatos();
-              }
-              onPagoCuota();
-            },
+            ],
           ),
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Pagar',
+          onSecundario: () => Navigator.pop(ctx),
+          onPrincipal: () async {
+            Navigator.pop(ctx);
+            await LocalRepository.instance.pagarCuota(
+              tarjetaId,
+              compraId,
+              cuotaId,
+              cuentaId: cuentaSeleccionadaId,
+            );
+            if (sobreSeleccionadoId != null) {
+              await SobresRepository.registrarGastoDirecto(
+                sobreSeleccionadoId!,
+                montoCuota,
+                'Pago Cuota Tarjeta',
+              );
+            }
+            ref.refrescarDatos();
+            onPagoCuota();
+          },
         ),
       ),
-    );
-  }
+    ),
+  );
 }

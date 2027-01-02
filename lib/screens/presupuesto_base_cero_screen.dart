@@ -81,6 +81,8 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
 
   Widget _buildBody(PresupuestoState estado) {
     final excedidos = estado.sobres.where((s) => s.disponible < 0).toList();
+    final mesPrev = SobresRepository.mesAnteriorDe(_mesActual);
+    final countPrev = ref.watch(contarSobresMesProvider(mesPrev)).value ?? 0;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 4, 16, 32),
@@ -89,6 +91,22 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
           titulo: 'Presupuesto base cero',
           tooltipVolver: 'Volver',
           onVolver: () => Navigator.maybePop(context),
+          accion: countPrev > 0
+              ? PopupMenuButton<String>(
+                  tooltip: 'Opciones',
+                  icon: Icon(Icons.more_vert_rounded, color: AppTheme.textPrimary),
+                  color: AppTheme.bgCard,
+                  onSelected: (v) {
+                    if (v == 'clonar') _showCopiarSobres(context, mesPrev, countPrev);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'clonar',
+                      child: Text('Copiar sobres de ${formatMes(mesPrev)}'),
+                    ),
+                  ],
+                )
+              : null,
         ),
         const SizedBox(height: 8),
 
@@ -127,9 +145,17 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
           onAccion: () => _showCrearSobre(context),
         ),
         const SizedBox(height: 8),
-        if (estado.sobres.isEmpty)
-          _buildEmptyState()
-        else
+        if (estado.sobres.isEmpty) ...[
+          if (countPrev > 0) ...[
+            _CopiarMesAnteriorCard(
+              mesAnteriorLabel: formatMes(mesPrev),
+              cantidadPrevios: countPrev,
+              onCopiar: (conRollover) => _clonarSobres(mesPrev, conRollover: conRollover),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _buildEmptyState(),
+        ] else
           for (final s in estado.sobres)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -270,6 +296,72 @@ class _PresupuestoBaseCeroScreenState extends ConsumerState<PresupuestoBaseCeroS
             style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _clonarSobres(String mesPrev, {required bool conRollover}) async {
+    final copiados = await SobresRepository.clonarDeMesAnterior(
+      _mesActual,
+      conRollover: conRollover,
+    );
+    if (!mounted) return;
+    ref.refrescarDatos();
+    final msg = copiados == 0
+        ? 'No había sobres nuevos por copiar de ${formatMes(mesPrev)}.'
+        : copiados == 1
+            ? 'Se copió 1 sobre de ${formatMes(mesPrev)}${conRollover ? ' con rollover' : ''}.'
+            : 'Se copiaron $copiados sobres de ${formatMes(mesPrev)}${conRollover ? ' con rollover' : ''}.';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
+    );
+  }
+
+  void _showCopiarSobres(BuildContext context, String mesPrev, int countPrev) {
+    var conRollover = true;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => GHoja(
+          titulo: 'Copiar sobres de ${formatMes(mesPrev)}',
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Se copiarán los sobres de ${formatMes(mesPrev)} ($countPrev) que aún no existan en ${formatMes(_mesActual)}. Los existentes no se modifican.',
+                  style: AppTheme.cuerpoSecundario,
+                ),
+                const SizedBox(height: AppTheme.espacioMd),
+                SwitchListTile(
+                  value: conRollover,
+                  onChanged: (v) => setModalState(() => conRollover = v),
+                  title: Text('Incluir rollover positivo', style: AppTheme.cuerpo),
+                  subtitle: Text(
+                    'Suma el saldo disponible (> \$0) de cada sobre del mes anterior.',
+                    style: AppTheme.cuerpoSecundario,
+                  ),
+                  activeThumbColor: AppTheme.primary,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: AppTheme.espacioLg),
+                GAcciones(
+                  textoSecundario: 'Cancelar',
+                  onSecundario: () => Navigator.pop(ctx),
+                  textoPrincipal: 'Copiar sobres',
+                  onPrincipal: () async {
+                    Navigator.pop(ctx);
+                    await _clonarSobres(mesPrev, conRollover: conRollover);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

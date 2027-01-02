@@ -5,6 +5,7 @@ import '../core/balance_mes.dart';
 import '../core/formatters.dart';
 import '../core/health_score_calculator.dart';
 import '../core/nivel_riesgo.dart';
+import '../core/proximos_pagos.dart';
 import '../core/theme.dart';
 import '../models/capacidad_mes.dart';
 import '../models/tarjeta_credito.dart';
@@ -13,15 +14,20 @@ import '../providers/datos_version_provider.dart';
 import '../providers/inicio_alertas_provider.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/estados.dart';
+import '../widgets/insights_cards.dart';
+import 'ahorros_screen.dart';
 import 'analytics_screen.dart';
+import 'cuentas_cobrar_screen.dart';
+import 'cuentas_screen.dart';
 import 'dashboard/inicio_widgets_tablero.dart';
 import 'flujo_caja_screen.dart';
-import 'gastos_mes_screen.dart';
+import 'gastos_screen.dart';
 import 'ingresos_screen.dart';
+import 'patrimonio_screen.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
 
 /// Inicio · sistema G (tablero Open Design): cabecera, héroe blanco con el
-/// reparto del ingreso, tiles de riesgo y salud, próximas cuotas y metas.
+/// reparto del ingreso, tiles de riesgo y salud, próximos pagos y metas.
 class DashboardScreen extends ConsumerStatefulWidget {
   final Function(int)? onNavigate;
   const DashboardScreen({super.key, this.onNavigate});
@@ -31,9 +37,29 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  Future<void> _verSalidas(BuildContext context) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const GastosMesScreen()));
-    // Desde ahí se pueden aclarar correcciones y editar gastos.
+  /// Cada cifra del héroe abre su vista; las tarjetas son la pestaña Finanzas.
+  Future<void> _abrirDestino(DestinoHero destino) async {
+    final Widget vista;
+    switch (destino) {
+      case DestinoHero.tarjetas:
+        widget.onNavigate?.call(2);
+        return;
+      case DestinoHero.cuentas:
+        vista = const CuentasScreen();
+      case DestinoHero.ingresos:
+        vista = const IngresosScreen();
+      case DestinoHero.gastos:
+        vista = const GastosScreen();
+      case DestinoHero.cobros:
+        vista = const CuentasCobrarScreen();
+      case DestinoHero.ahorros:
+        vista = const AhorrosScreen();
+    }
+    await _abrirVista(vista);
+  }
+
+  Future<void> _abrirVista(Widget vista) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => vista));
     if (mounted) ref.refrescarDatos();
   }
 
@@ -58,7 +84,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
           final totalAhorros = (totales['total_ahorros'] as num).toDouble();
 
-          final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
+          final proximosPagos = agruparProximosPagos(
+              [for (final c in data['proximas_cuotas'] as List<dynamic>) Map<String, dynamic>.from(c as Map)]);
           final cuentasMora = data['cuentas_en_mora'] as List<dynamic>;
           final tarjetasData = data['tarjetas'] as List<dynamic>;
           final ahorros = data['ahorros'] as List<dynamic>;
@@ -74,7 +101,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           // Plata libre por día hasta fin de mes.
           final ahora = DateTime.now();
           final diasRestantes = DateUtils.getDaysInMonth(ahora.year, ahora.month) - ahora.day + 1;
-          final plataDiaria = diasRestantes > 0 ? liquidez / diasRestantes : 0.0;
+          final plataDiaria = diasRestantes > 0 ? (liquidez + cap.nominaPendiente) / diasRestantes : 0.0;
 
           final pctGastos = ingresos > 0 ? (gastos / ingresos).clamp(0.0, 1.0) : 0.0;
           final pctCuotas = ingresos > 0 ? (cuotas / ingresos).clamp(0.0, 1.0) : 0.0;
@@ -90,9 +117,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                 // ── Hero: dinero disponible y de dónde sale ──────────
                 GHero(
-                  onTap: balance == null ? null : () => _verSalidas(context),
                   child: balance != null
-                      ? HeroDisponible(balance: balance, diasRestantes: diasRestantes)
+                      ? HeroDisponible(balance: balance, onAbrir: _abrirDestino)
                       : ingresos <= 0
                       ? EstadoVacio(
                           icono: Icons.account_balance_wallet_outlined,
@@ -122,6 +148,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                 const AvisoFlujoCaja(),
                 const AvisoGastosRevisar(),
+                const InsightsCards(),
 
                 // ── Alertas de mora ──────────────────────────────────
                 if (cuentasMora.isNotEmpty) ...[
@@ -142,7 +169,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ]),
                 ],
 
-                if (ingresos > 0) ...[
+                if (cap.ingresosPrevistos > 0) ...[
                   // ── Tiles: endeudamiento y salud ─────────────────────
                   const SizedBox(height: 12),
                   IntrinsicHeight(
@@ -153,7 +180,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           child: _TileEndeudamiento(
                             pct: cap.pctEndeudamiento,
                             nivel: cap.nivelRiesgo,
-                            nota: 'Solo cuotas. Con gastos, ${(cap.egresos / ingresos * 100).round()}%',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) => const AnalyticsScreen()))
+                                .then((_) { if (mounted) ref.refrescarDatos(); }),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -168,38 +197,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
                     ),
                   ),
-                  const LiquidezSeisMeses(),
-                  const SizedBox(height: 12),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: GEstadistica(
-                            etiqueta: 'Ingresos',
-                            valor: formatCOP(balance?.entradas ?? ingresos),
-                            color: AppTheme.posColor,
-                            tamano: 18,
-                            onTap: () => Navigator.push(context,
-                                MaterialPageRoute(builder: (_) => const IngresosScreen())),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: GEstadistica(
-                            etiqueta: balance == null ? 'Gastos y cuotas' : 'Salidas',
-                            valor: formatCOP(balance?.salidas ?? cap.egresos),
-                            color: AppTheme.negColor,
-                            tamano: 18,
-                            onTap: () => _verSalidas(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  if (ingresos > 0) const LiquidezSeisMeses(),
                 ] else ...[
                   const SizedBox(height: 12),
-                  _TileEndeudamiento(pct: cap.pctEndeudamiento, nivel: cap.nivelRiesgo),
+                  _TileEndeudamiento(
+                    pct: cap.pctEndeudamiento,
+                    nivel: cap.nivelRiesgo,
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => const AnalyticsScreen()))
+                        .then((_) { if (mounted) ref.refrescarDatos(); }),
+                  ),
                 ],
 
                 const SizedBox(height: 12),
@@ -208,32 +215,52 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: GEstadistica(etiqueta: 'Por cobrar', valor: formatCOP(totalCuentasCobrar), tamano: 18),
+                        child: GEstadistica(
+                          etiqueta: 'Por cobrar',
+                          valor: formatCOP(totalCuentasCobrar),
+                          tamano: 18,
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const CuentasCobrarScreen()))
+                              .then((_) { if (mounted) ref.refrescarDatos(); }),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: GEstadistica(etiqueta: 'Ahorros', valor: formatCOP(totalAhorros), tamano: 18),
+                        child: GEstadistica(
+                          etiqueta: 'Ahorros',
+                          valor: formatCOP(totalAhorros),
+                          tamano: 18,
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => const AhorrosScreen()))
+                              .then((_) { if (mounted) ref.refrescarDatos(); }),
+                        ),
                       ),
                     ],
                   ),
                 ),
 
-                // ── Próximas cuotas ──────────────────────────────────
-                if (proximasCuotas.isNotEmpty) ...[
+                const TarjetaPatrimonioNeto(),
+
+                // ── Próximos pagos de tarjeta ────────────────────────
+                if (proximosPagos.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   GSeccion(
-                    titulo: 'Próximas cuotas',
-                    accionLabel: 'Ver todas',
+                    titulo: 'Próximos pagos',
+                    accionLabel: 'Ver tarjetas',
                     onAccion: () => widget.onNavigate?.call(2),
                   ),
                   const SizedBox(height: 8),
-                  GLista(filas: [
-                    for (final c in proximasCuotas)
-                      _FilaCuota(
-                        cuota: Map<String, dynamic>.from(c),
-                        tarjetas: tarjetasData,
-                      ),
-                  ]),
+                  ProximosPagos(
+                    pagos: proximosPagos,
+                    onAbrir: (id) {
+                      for (final t in tarjetasData) {
+                        if ((t as Map)['id'] != id) continue;
+                        final tarjeta = TarjetaCredito.fromMap(Map<String, dynamic>.from(t));
+                        _abrirVista(TarjetaDetalleScreen(tarjeta: tarjeta));
+                        return;
+                      }
+                    },
+                  ),
                 ],
 
                 // ── Metas de ahorro ──────────────────────────────────
@@ -242,11 +269,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   GSeccion(
                     titulo: 'Metas de ahorro',
                     accionLabel: 'Ver todas',
-                    onAccion: () => widget.onNavigate?.call(2),
+                    onAccion: () => _abrirVista(const AhorrosScreen()),
                   ),
                   const SizedBox(height: 8),
                   for (final a in ahorros) ...[
-                    _MetaAhorro(a: Map<String, dynamic>.from(a)),
+                    _MetaAhorro(
+                      a: Map<String, dynamic>.from(a),
+                      onTap: () => _abrirVista(AhorrosScreen(resaltarId: (a['id'] as num?)?.toInt())),
+                    ),
                     const SizedBox(height: 8),
                   ],
                 ],
@@ -416,9 +446,9 @@ class _Leyenda extends StatelessWidget {
 class _TileEndeudamiento extends StatelessWidget {
   final double pct;
   final NivelRiesgo nivel;
-  final String? nota;
+  final VoidCallback? onTap;
 
-  const _TileEndeudamiento({required this.pct, required this.nivel, this.nota});
+  const _TileEndeudamiento({required this.pct, required this.nivel, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -428,6 +458,7 @@ class _TileEndeudamiento extends StatelessWidget {
       NivelRiesgo.alto => GTono.salida,
     };
     return GTarjeta(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -437,10 +468,6 @@ class _TileEndeudamiento extends StatelessWidget {
           GCifra('${pct.round()}%', tamano: 26, peso: FontWeight.w700),
           const SizedBox(height: 8),
           GPildora('Riesgo ${nivel.label}', tono: tono),
-          if (nota != null) ...[
-            const SizedBox(height: 6),
-            Text(nota!, style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
-          ],
         ],
       ),
     );
@@ -511,79 +538,13 @@ class _TileTocable extends StatelessWidget {
   }
 }
 
-// ── Próximas cuotas ─────────────────────────────────────────────────────────
-
-class _FilaCuota extends ConsumerWidget {
-  final Map<String, dynamic> cuota;
-  final List<dynamic> tarjetas;
-
-  const _FilaCuota({required this.cuota, required this.tarjetas});
-
-  static const _mesesCorto = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fechaStr = cuota['fecha_vencimiento']?.toString() ?? '';
-    final fecha = DateTime.tryParse(fechaStr);
-    final esHoy = fechaStr.startsWith(DateTime.now().toIso8601String().substring(0, 10));
-    final valor = (cuota['valor_cuota'] as num).toDouble();
-
-    return GFila(
-      leading: SizedBox(
-        width: 48,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(color: AppTheme.bgCardWarm, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(fecha == null ? '–' : '${fecha.day}',
-                  style: AppTheme.monoStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              Text(fecha == null ? '' : _mesesCorto[fecha.month - 1],
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-            ],
-          ),
-        ),
-      ),
-      titulo: cuota['compra_descripcion']?.toString() ?? '',
-      meta: cuota['nombre_tarjeta']?.toString() ?? cuota['banco']?.toString() ?? '',
-      trailing: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GCifra(formatCOP(valor)),
-          Text(
-            esHoy ? 'Hoy' : formatFecha(fechaStr),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: esHoy ? AppTheme.negColor : AppTheme.textMuted,
-            ),
-          ),
-        ],
-      ),
-      chevron: true,
-      onTap: () {
-        final tId = cuota['tarjeta_id'] as int?;
-        if (tId == null) return;
-        final idx = tarjetas.indexWhere((t) => (t as Map<String, dynamic>)['id'] == tId);
-        if (idx == -1) return;
-        final tarjetaObj = TarjetaCredito.fromMap(Map<String, dynamic>.from(tarjetas[idx] as Map));
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: tarjetaObj)),
-        ).then((_) => ref.refrescarDatos());
-      },
-    );
-  }
-}
-
 // ── Metas ───────────────────────────────────────────────────────────────────
 
 class _MetaAhorro extends StatelessWidget {
   final Map<String, dynamic> a;
+  final VoidCallback onTap;
 
-  const _MetaAhorro({required this.a});
+  const _MetaAhorro({required this.a, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -591,6 +552,7 @@ class _MetaAhorro extends StatelessWidget {
     final actual = (a['monto_actual'] as num?)?.toDouble() ?? 0.0;
     final pct = meta > 0 ? (actual / meta).clamp(0.0, 1.0) : 0.0;
     return GTarjeta(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

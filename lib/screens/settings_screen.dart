@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/datos_version_provider.dart';
 import '../providers/tema_provider.dart';
+import '../core/importar_bd_service.dart';
 import '../core/theme.dart';
 import '../core/notification_listener_channel.dart';
 import '../widgets/diseno_g.dart';
 import '../widgets/dialogo_g.dart';
 import 'apariencia_screen.dart';
 import 'notificaciones/notification_logs_screen.dart';
+import 'notificaciones/reglas_comercio_screen.dart';
 import 'importar_bd_dialog.dart';
 
 import 'dart:io';
@@ -17,23 +20,94 @@ import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 
 /// Configuración · sistema G (tablero Open Design): apariencia, captura de
-/// notificaciones, datos y zona de peligro.
-class SettingsScreen extends StatefulWidget {
+/// notificaciones, reglas aprendidas, datos, respaldos y zona de peligro.
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _permissionGranted = false;
   bool _loggingEnabled = false;
   bool _loadingPerms = true;
+  List<File> _respaldos = const [];
+  bool _loadingRespaldos = true;
 
   @override
   void initState() {
     super.initState();
     _checkPermissions();
+    _cargarRespaldos();
+  }
+
+  Future<void> _cargarRespaldos() async {
+    try {
+      final lista = await ImportarBdService.instance.listarRespaldos();
+      if (mounted) {
+        setState(() {
+          _respaldos = lista;
+          _loadingRespaldos = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingRespaldos = false);
+    }
+  }
+
+  String _etiquetaRespaldo(File f) {
+    final nombre = basename(f.path);
+    final match = RegExp(r'^finanzas_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})').firstMatch(nombre);
+    if (match == null) return nombre;
+    return '${match.group(3)}/${match.group(2)}/${match.group(1)} · ${match.group(4)}:${match.group(5)}';
+  }
+
+  String _tamanoLegible(File f) {
+    try {
+      final bytes = f.lengthSync();
+      if (bytes >= 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+      if (bytes >= 1024) return '${(bytes / 1024).round()} KB';
+      return '$bytes B';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> _restaurarRespaldo(File file) async {
+    final etiqueta = _etiquetaRespaldo(file);
+    final conf = await showDialog<bool>(
+      context: context,
+      builder: (c) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: AppTheme.espacioLg),
+        child: GDialogo(
+          icono: Icons.restore_rounded,
+          titulo: '¿Restaurar respaldo?',
+          detalle: 'Se reemplazará la base actual por la copia del $etiqueta. Antes se guardará un respaldo de seguridad automático.',
+          textoSecundario: 'Cancelar',
+          textoPrincipal: 'Restaurar',
+          onSecundario: () => Navigator.pop(c, false),
+          onPrincipal: () => Navigator.pop(c, true),
+        ),
+      ),
+    );
+    if (conf != true || !mounted) return;
+
+    final resultado = await ImportarBdService.instance.importar(file.path);
+    if (!mounted) return;
+    if (resultado.exito) {
+      ref.read(bdImportadaVersionProvider.notifier).marcarImportada();
+      ref.refrescarDatos();
+      await _cargarRespaldos();
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: resultado.exito ? AppTheme.success : AppTheme.negColor,
+        content: Text(resultado.mensaje),
+      ),
+    );
   }
 
   Future<void> _checkPermissions() async {
@@ -237,6 +311,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
           ),
 
+          // ─── Reglas aprendidas ──────────────────────────────────
+          const SizedBox(height: 12),
+          GLista(
+            filas: [
+              GFila(
+                leading: const GIcono(Icons.auto_fix_high_rounded, tono: GTono.tarjeta),
+                titulo: 'Reglas aprendidas',
+                meta: 'Comercios y categorías automáticas',
+                chevron: true,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ReglasComercioScreen()),
+                ),
+              ),
+            ],
+          ),
+
           // ─── Tus datos ──────────────────────────────────────────
           const SizedBox(height: 20),
           GSeccion(titulo: 'Tus datos'),
@@ -275,6 +366,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+
+          // ─── Respaldos locales ──────────────────────────────────
+          const SizedBox(height: 20),
+          GSeccion(titulo: 'Respaldos locales'),
+          const SizedBox(height: 8),
+          if (_loadingRespaldos)
+            GTarjeta(
+              child: Center(
+                child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2),
+              ),
+            )
+          else if (_respaldos.isEmpty)
+            GTarjeta(
+              child: Text(
+                'Aún no hay respaldos automáticos locales. Se crean antes de cada importación.',
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+              ),
+            )
+          else
+            GLista(
+              filas: [
+                for (final f in _respaldos)
+                  GFila(
+                    leading: const GIcono(Icons.history_rounded, tono: GTono.neutral),
+                    titulo: _etiquetaRespaldo(f),
+                    meta: _tamanoLegible(f),
+                    trailing: Text(
+                      'Restaurar',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryTexto,
+                      ),
+                    ),
+                    onTap: () => _restaurarRespaldo(f),
+                  ),
+              ],
+            ),
 
           // ─── Zona de peligro ────────────────────────────────────
           const SizedBox(height: 20),

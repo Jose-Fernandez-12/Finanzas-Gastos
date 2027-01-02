@@ -78,7 +78,13 @@ final List<LogroDefinicion> catalogoLogros = [
     icono: 'flag',
     categoria: 'basico',
     metaValor: 1,
-    evaluador: (_) => 1, // Si hay datos, ya registró algo
+    evaluador: (data) {
+      final hist = (data['total_ingresos_historico'] as num?)?.toInt();
+      if (hist != null) return hist > 0 ? 1.0 : 0.0;
+      final cap = data['capacidad_crediticia'] as Map<String, dynamic>?;
+      final ingresosMes = (cap?['ingresos_mes'] as num?)?.toDouble() ?? 0.0;
+      return ingresosMes > 0 ? 1.0 : 0.0;
+    },
   ),
   LogroDefinicion(
     clave: 'health_score_70',
@@ -190,12 +196,17 @@ final List<LogroDefinicion> catalogoLogros = [
     evaluador: (data) {
       final tarjetas = data['tarjetas'] as List<dynamic>?;
       if (tarjetas == null || tarjetas.isEmpty) return 0.0;
+      var tieneCupo = false;
       for (final t in tarjetas) {
-        final cupo = (t['cupo_total'] as num?)?.toDouble() ?? 1;
-        final deuda = (t['deuda_actual'] as num?)?.toDouble() ?? 0;
-        if (cupo > 0 && (deuda / cupo) >= 0.5) return 0.0;
+        final cupo = (t['cupo_total'] as num?)?.toDouble() ?? 0.0;
+        if (cupo <= 0) continue;
+        tieneCupo = true;
+        final dispo = (t['cupo_disponible'] as num?)?.toDouble() ?? cupo;
+        final deuda = (t['deuda_actual'] as num?)?.toDouble() ??
+            (cupo - dispo).clamp(0.0, double.infinity);
+        if ((deuda / cupo) >= 0.5) return 0.0;
       }
-      return 1.0;
+      return tieneCupo ? 1.0 : 0.0;
     },
   ),
   LogroDefinicion(
@@ -253,12 +264,24 @@ final List<LogroDefinicion> catalogoLogros = [
 // Provider que evalúa y gestiona el estado de los logros.
 final logrosProvider = FutureProvider<List<LogroEstado>>((ref) async {
   ref.watch(datosVersionProvider);
+  final dashFuture = ref.watch(dashboardProvider.future);
   final db = DatabaseService.instance;
+
+  // Esperar al dashboard evita que una lectura en frío reciba null y omita la evaluación.
+  final dashResp = await dashFuture;
+  final rawDashData = dashResp['data'] as Map<String, dynamic>?;
+  final totalIngresosHistorico = rawDashData != null && rawDashData.containsKey('total_ingresos_historico')
+      ? (rawDashData['total_ingresos_historico'] as num?)?.toInt() ?? 0
+      : ((await db.query('SELECT COUNT(*) AS c FROM ingresos')).firstOrNull?['c'] as num?)?.toInt() ?? 0;
+  final dashData = rawDashData == null
+      ? null
+      : <String, dynamic>{
+          ...rawDashData,
+          'total_ingresos_historico': totalIngresosHistorico,
+        };
 
   // Asegurar que todos los logros del catálogo existen en la BD
   final guardados = {for (final r in await db.query('SELECT clave, progreso, completado FROM logros_misiones')) r['clave']: r};
-  // Progreso con los datos actuales del dashboard (que ya debe estar cargado).
-  final dashData = ref.read(dashboardProvider).value?['data'] as Map<String, dynamic>?;
 
   // Solo se escribe lo que cambió, en una transacción: antes eran unas 30
   // operaciones sueltas (cada escritura espera al disco) en cada recarga.

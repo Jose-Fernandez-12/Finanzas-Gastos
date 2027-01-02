@@ -49,6 +49,15 @@ class CuentasDao {
   static Future<void> archivarCuenta(int id) =>
       _db.update('cuentas', {'activa': 0}, where: 'id = ?', whereArgs: [id]);
 
+  /// Marca o desmarca si una cuenta está exenta del GMF (4x1000).
+  static Future<void> actualizarExentaGmf(int cuentaId, bool exenta) =>
+      _db.update(
+        'cuentas',
+        {'exenta_gmf': exenta ? 1 : 0},
+        where: 'id = ?',
+        whereArgs: [cuentaId],
+      );
+
   /// Cuenta sugerida según la app que generó la notificación.
   static Future<int?> cuentaPorPaquete(String? pkg) async {
     final key = _packageToKey[pkg ?? ''];

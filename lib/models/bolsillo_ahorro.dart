@@ -13,6 +13,7 @@ class BolsilloAhorro {
   final double cuotaMonto;
   final String frecuenciaCuota;
   final int? mesesMeta;
+  final int? cuentaId;
 
   BolsilloAhorro({
     required this.id,
@@ -27,6 +28,7 @@ class BolsilloAhorro {
     this.cuotaMonto = 0.0,
     this.frecuenciaCuota = 'Mensual',
     this.mesesMeta,
+    this.cuentaId,
   });
 
   factory BolsilloAhorro.fromMap(Map<String, dynamic> map) {
@@ -43,6 +45,7 @@ class BolsilloAhorro {
       cuotaMonto: (map['cuota_monto'] ?? 0.0) is num ? (map['cuota_monto'] as num).toDouble() : double.tryParse(map['cuota_monto'].toString()) ?? 0.0,
       frecuenciaCuota: map['frecuencia_cuota'] ?? 'Mensual',
       mesesMeta: map['meses_meta'] as int?,
+      cuentaId: (map['cuenta_id'] as num?)?.toInt(),
     );
   }
 
@@ -60,6 +63,7 @@ class BolsilloAhorro {
       'cuota_monto': cuotaMonto,
       'frecuencia_cuota': frecuenciaCuota,
       'meses_meta': mesesMeta,
+      'cuenta_id': cuentaId,
     };
   }
 }

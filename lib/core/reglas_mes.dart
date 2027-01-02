@@ -44,6 +44,25 @@ bool esGastoExtraordinario({
   return monto / totalMes >= 0.25;
 }
 
+/// Un ingreso extraordinario (prima, bonificación, venta puntual) distorsiona
+/// la nómina habitual: se cuenta en totales reales, pero puede separarse en
+/// proyecciones y flujo de caja.
+///
+/// [marca] es lo que eligió el usuario (1 sí, 0 no) y manda siempre. Sin marca
+/// (null) se detecta solo: ingreso puntual que pesa 25 % o más del total del
+/// mes, con al menos 5 ingresos.
+bool esIngresoExtraordinario({
+  required int? marca,
+  required bool esFijo,
+  required double monto,
+  required double totalMes,
+  required int cantidadMes,
+}) {
+  if (marca != null) return marca == 1;
+  if (esFijo || cantidadMes < 5 || totalMes <= 0) return false;
+  return monto / totalMes >= 0.25;
+}
+
 /// Gastos del mes con la columna `extra` (bool) añadida, y sus totales.
 class GastosClasificados {
   final List<Map<String, dynamic>> filas;

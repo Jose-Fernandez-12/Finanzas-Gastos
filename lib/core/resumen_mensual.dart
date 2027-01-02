@@ -4,6 +4,7 @@ import 'formatters.dart';
 import 'health_score_calculator.dart';
 import 'local_repository.dart';
 import 'nivel_riesgo.dart';
+import 'nomina_prevista.dart';
 import 'reglas_extracto.dart';
 import 'reglas_mes.dart';
 
@@ -21,16 +22,43 @@ class ResumenMensual {
 
   /// Ingresos, egresos, liquidez y endeudamiento del mes [mes] ("YYYY-MM").
   ///
-  /// Un mes sin ingresos registrados (típico en meses futuros) se marca con
-  /// `sin_ingresos: true` y endeudamiento 100 %: antes mostraba "0 % · Riesgo bajo"
-  /// junto a una liquidez negativa. No se inventa un ingreso estimado porque el
-  /// último mes puede traer primas u otros pagos que no se repiten.
+  /// En meses futuros (`mes > mesActual()`) sin ingresos ni fijos cubriendo el
+  /// mes, si hay nómina prevista en `ingresos_esperados`, usa esa suma base y
+  /// devuelve `'usando_nomina_base': true`. Los meses pasados y el actual dejan
+  /// `ingresos_mes` y `liquidez_disponible` en lo que entró de verdad.
+  ///
+  /// Los porcentajes se calculan sobre `ingresos_previstos`: en el mes actual suma
+  /// las quincenas que faltan (`nomina_pendiente`). Sin eso, cada mes empezaba con
+  /// endeudamiento del 100 % hasta que llegaba el primer pago.
   Future<Map<String, dynamic>> capacidad(String mes) async {
-    final ingresosRow = await _db.query(
-      "SELECT COALESCE(SUM(monto), 0) AS total FROM ingresos WHERE ${ReglasMes.ingresos()}",
+    final ingresosRows = await _db.query(
+      "SELECT monto, es_fijo, extraordinario FROM ingresos WHERE ${ReglasMes.ingresos()}",
       [mes, mes],
     );
-    final ingresosMes = _num(ingresosRow.first['total']);
+    final ingresosReales = ingresosRows.fold<double>(0.0, (a, r) => a + _num(r['monto']));
+    final ingresosExtraordinarios = ingresosRows
+        .where((r) => esIngresoExtraordinario(
+              marca: r['extraordinario'] as int?,
+              esFijo: r['es_fijo'] == 1,
+              monto: _num(r['monto']),
+              totalMes: ingresosReales,
+              cantidadMes: ingresosRows.length,
+            ))
+        .fold<double>(0.0, (a, r) => a + _num(r['monto']));
+
+    final nominaRow = await _db.query(
+      'SELECT COALESCE(SUM(monto), 0) AS total FROM ingresos_esperados',
+    );
+    final nominaBase = _num(nominaRow.first['total']);
+    final esFuturo = mes.compareTo(mesActual()) > 0;
+    final usandoNominaBase = esFuturo && ingresosReales <= 0 && nominaBase > 0;
+    final ingresosMes = usandoNominaBase ? nominaBase : ingresosReales;
+
+    // Una quincena atrasada del mes anterior no es ingreso de este.
+    final nominaPendiente = (await nominaPorLlegar(mes))
+        .where((p) => p.fecha.toIso8601String().startsWith(mes))
+        .fold<double>(0.0, (a, p) => a + p.monto);
+    final ingresosPrevistos = ingresosMes + nominaPendiente;
 
     final gastos = await gastosDelMes(mes);
     // Lo comprado con tarjeta ya entra con el pago de la tarjeta.
@@ -55,10 +83,16 @@ class ResumenMensual {
     final totalSuscripciones = _num(subsRow.first['total']);
 
     final totalEgresos = totalGastosFijos + cuotasTarjetasMes + totalSuscripciones;
-    final pctEndeudamiento = endeudamiento(cuotas: cuotasTarjetasMes, ingresos: ingresosMes);
+    final pctEndeudamiento = endeudamiento(cuotas: cuotasTarjetasMes, ingresos: ingresosPrevistos);
 
     return {
       'ingresos_mes': ingresosMes,
+      'ingresos_reales': ingresosReales,
+      'ingresos_extraordinarios': ingresosExtraordinarios,
+      'nomina_base': nominaBase,
+      'nomina_pendiente': nominaPendiente,
+      'ingresos_previstos': ingresosPrevistos,
+      'usando_nomina_base': usandoNominaBase,
       'sin_ingresos': ingresosMes <= 0,
       'total_gastos_fijos': totalGastosFijos,
       'gastos_extraordinarios': gastos.totalExtraordinario,
@@ -66,7 +100,7 @@ class ResumenMensual {
       'total_suscripciones': totalSuscripciones,
       'liquidez_disponible': ingresosMes - totalEgresos,
       'porcentaje_endeudamiento': pctEndeudamiento,
-      'porcentaje_comprometido': porcentajeDe(totalEgresos, ingresosMes),
+      'porcentaje_comprometido': porcentajeDe(totalEgresos, ingresosPrevistos),
       'nivel_riesgo': NivelRiesgo.desdePorcentaje(pctEndeudamiento).codigo,
     };
   }
@@ -111,9 +145,8 @@ class ResumenMensual {
       JOIN compras_tarjeta comp ON c.compra_id = comp.id
       JOIN tarjetas_credito t ON c.tarjeta_id = t.id
       WHERE c.estado = 'PENDIENTE'
-        AND date(c.fecha_vencimiento) BETWEEN date('now') AND date('now', '+45 days')
+        AND date(c.fecha_vencimiento) BETWEEN date('now', 'localtime') AND date('now', 'localtime', '+45 days')
       ORDER BY date(c.fecha_vencimiento) ASC
-      LIMIT 10
     ''');
 
     final data = <String, dynamic>{
@@ -165,6 +198,26 @@ class ResumenMensual {
         if (p['sin_cuenta'] != 1)
           {'nombre': 'Pago ${p['nombre_tarjeta']}', 'monto': p['monto'], 'detalle': 'Día ${'${p['fecha']}'.substring(8, 10)}'},
     ];
+    final aportesRows = await _db.query('''
+      SELECT m.monto, m.descripcion, substr(m.fecha, 1, 10) AS fecha,
+             COALESCE(b.nombre, 'Ahorro') AS bolsillo_nombre
+      FROM movimientos_cuenta m
+      JOIN cuentas c ON c.id = m.cuenta_id
+      LEFT JOIN aportes_ahorro a ON a.id = m.ref_id
+      LEFT JOIN bolsillos_ahorro b ON b.id = a.bolsillo_id
+      WHERE c.activa = 1 AND m.ref_tabla = 'aportes_ahorro'
+        AND m.tipo = 'TRANSFER_OUT' AND substr(m.fecha, 1, 7) = ?
+      ORDER BY m.fecha DESC, m.id DESC''', [mes]);
+    final aportes = [
+      for (final a in aportesRows)
+        {
+          'nombre': (a['descripcion'] as String?)?.isNotEmpty == true
+              ? a['descripcion']
+              : 'Aporte ahorro · ${a['bolsillo_nombre']}',
+          'monto': a['monto'],
+          'detalle': 'Día ${'${a['fecha']}'.length >= 10 ? '${a['fecha']}'.substring(8, 10) : a['fecha']}',
+        },
+    ];
     final balance = await BalanceMes.cargar(mes);
     if (balance != null) {
       if (balance.antes <= -1) {
@@ -190,6 +243,7 @@ class ResumenMensual {
         if (identificados.extraordinarios.isNotEmpty) 'Extraordinarios': identificados.extraordinarios.map(fila).toList(),
         if (sinNombre.isNotEmpty) sinIdentificar: sinNombre,
         'Pagos de tarjeta': pagos,
+        if (aportes.isNotEmpty) 'Aportes a ahorros': aportes,
       },
       aparte: {
         if (fijos.isNotEmpty || pendientes.isNotEmpty) 'Por pagar': [...fijos.map(fila), ...pendientes.map(cuota)],

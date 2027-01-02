@@ -11,7 +11,14 @@ class GDonut extends StatelessWidget {
   final List<(String, double, Color)> items;
   final String centro;
   final String etiquetaCentro;
-  const GDonut({super.key, required this.items, required this.centro, required this.etiquetaCentro});
+  final void Function(String label)? onSliceTap;
+  const GDonut({
+    super.key,
+    required this.items,
+    required this.centro,
+    required this.etiquetaCentro,
+    this.onSliceTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -28,18 +35,36 @@ class GDonut extends StatelessWidget {
                 sectionsSpace: 2,
                 centerSpaceRadius: 40,
                 startDegreeOffset: -90,
+                pieTouchData: PieTouchData(
+                  enabled: onSliceTap != null,
+                  touchCallback: onSliceTap == null
+                      ? null
+                      : (event, response) {
+                          if (event is! FlTapUpEvent) return;
+                          final idx = response?.touchedSection?.touchedSectionIndex ?? -1;
+                          if (idx >= 0 && idx < items.length) {
+                            onSliceTap!(items[idx].$1);
+                          }
+                        },
+                ),
                 sections: [
                   for (final it in items)
                     PieChartSectionData(color: it.$3, value: it.$2, radius: 14, showTitle: false),
                 ],
               )),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(centro, style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                ),
-                Text(etiquetaCentro, style: AppTheme.etiqueta),
-              ]),
+              IgnorePointer(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  // El hueco mide 80: la cifra se reduce para no pisar el anillo.
+                  SizedBox(
+                    width: 68,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(centro, style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  Text(etiquetaCentro, style: AppTheme.etiqueta),
+                ]),
+              ),
             ],
           ),
         ),
@@ -50,22 +75,32 @@ class GDonut extends StatelessWidget {
             children: [
               for (final it in items)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(color: it.$3, borderRadius: BorderRadius.circular(3)),
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: onSliceTap == null ? null : () => onSliceTap!(it.$1),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(color: it.$3, borderRadius: BorderRadius.circular(3)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(it.$1,
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario),
+                            ),
+                            Text('${porcentaje(it.$2, total)}%',
+                                style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(it.$1,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.cuerpoSecundario),
-                      ),
-                      Text('${porcentaje(it.$2, total)}%',
-                          style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
+                    ),
                   ),
                 ),
             ],

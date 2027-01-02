@@ -1,5 +1,10 @@
 import 'cuota_amortizacion.dart';
 
+/// Parte ya pagada de una compra (0 a 1). [cuotaActual] es la próxima por pagar,
+/// así que pagadas van [cuotaActual] − 1.
+double avanceCuotas(int cuotaActual, int numCuotas) =>
+    numCuotas > 0 ? ((cuotaActual - 1) / numCuotas).clamp(0.0, 1.0) : 0.0;
+
 class CompraTarjeta {
   final int id;
   final int tarjetaId;
@@ -12,6 +17,8 @@ class CompraTarjeta {
   final String fechaCompra;
   final int esAvance;
   final String? categoria;
+  final int? categoriaId;
+  final String? categoriaNombre;
   
   // Lista opcional de cuotas asociadas
   final List<CuotaAmortizacion>? cuotas;
@@ -32,6 +39,8 @@ class CompraTarjeta {
     required this.fechaCompra,
     required this.esAvance,
     this.categoria,
+    this.categoriaId,
+    this.categoriaNombre,
     this.cuotas,
     this.nombreTarjeta,
     this.tarjetaColor,
@@ -57,6 +66,8 @@ class CompraTarjeta {
       fechaCompra: map['fecha_compra'] ?? '',
       esAvance: map['es_avance'] ?? 0,
       categoria: map['categoria'],
+      categoriaId: (map['categoria_id'] as num?)?.toInt(),
+      categoriaNombre: map['categoria_nombre'] as String?,
       cuotas: parsedCuotas,
       nombreTarjeta: map['nombre_tarjeta'],
       tarjetaColor: map['tarjeta_color'],
@@ -76,6 +87,7 @@ class CompraTarjeta {
       'fecha_compra': fechaCompra,
       'es_avance': esAvance,
       'categoria': categoria,
+      'categoria_id': categoriaId,
     };
   }
 }

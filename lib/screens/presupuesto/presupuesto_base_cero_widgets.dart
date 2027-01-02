@@ -469,6 +469,107 @@ class _SobrePlantilla {
 Future<List<Map<String, dynamic>>> _cargarCategorias() =>
     DatabaseService.instance.query('SELECT * FROM categorias_gasto WHERE activa = 1 ORDER BY id');
 
+/// Tarjeta destacada para clonar sobres del mes anterior cuando el mes actual está vacío.
+class _CopiarMesAnteriorCard extends StatefulWidget {
+  final String mesAnteriorLabel;
+  final int cantidadPrevios;
+  final Future<void> Function(bool conRollover) onCopiar;
+
+  const _CopiarMesAnteriorCard({
+    required this.mesAnteriorLabel,
+    required this.cantidadPrevios,
+    required this.onCopiar,
+  });
+
+  @override
+  State<_CopiarMesAnteriorCard> createState() => _CopiarMesAnteriorCardState();
+}
+
+class _CopiarMesAnteriorCardState extends State<_CopiarMesAnteriorCard> {
+  bool _conRollover = true;
+  bool _copiando = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final etiquetaMes = widget.mesAnteriorLabel;
+    return GTarjeta(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const GIcono(Icons.content_copy_rounded, tono: GTono.entrada),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Copiar sobres de $etiquetaMes',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${widget.cantidadPrevios} ${widget.cantidadPrevios == 1 ? 'sobre disponible' : 'sobres disponibles'} con sus categorías.',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              value: _conRollover,
+              onChanged: _copiando ? null : (v) => setState(() => _conRollover = v),
+              title: Text('Con rollover del saldo positivo', style: AppTheme.cuerpo),
+              subtitle: Text(
+                'Suma lo que sobró en cada sobre del mes anterior.',
+                style: AppTheme.cuerpoSecundario,
+              ),
+              activeThumbColor: AppTheme.primary,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.primary,
+              foregroundColor: AppTheme.onPrimary,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm + 2)),
+            ),
+            onPressed: _copiando
+                ? null
+                : () async {
+                    setState(() => _copiando = true);
+                    try {
+                      await widget.onCopiar(_conRollover);
+                    } finally {
+                      if (mounted) setState(() => _copiando = false);
+                    }
+                  },
+            icon: _copiando
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.onPrimary),
+                  )
+                : const Icon(Icons.copy_all_rounded, size: 20),
+            label: Text(
+              'Copiar sobres de $etiquetaMes',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Categoría cuyos gastos descuentan solos del sobre.
 class _SelectorCategoria extends StatelessWidget {
   final List<Map<String, dynamic>> categorias;

@@ -32,7 +32,13 @@ class DatabaseService {
   ///      compras: editar el cupo o pagar intereses lo descuadraba.
   /// - 9: `tarjetas_credito.manejo_cobrado` ('yyyy-MM', último mes en que se cargó
   ///      la cuota de manejo).
-  static const int schemaVersion = 9;
+  /// - 10: tabla `pagos_cuenta_cobrar` + triggers de saldo/estado, índices de
+  ///       consulta y reparación de `categoria_id` huérfanas (p. ej. 9).
+  /// - 11: `ingresos.extraordinario`, `suscripciones.fecha_fin_promo` y
+  ///       `monto_futuro`, `gastos_fijos.monto_estimado`, `monto_min` y `monto_max`.
+  /// - 12: tabla `reglas_comercio`, `bolsillos_ahorro.cuenta_id` (+ índice) y
+  ///       `cuentas.exenta_gmf` (default 1).
+  static const int schemaVersion = 12;
   static const int _schemaVersion = schemaVersion;
   static const String dbFileName = 'finanzas.db';
 
@@ -325,6 +331,10 @@ class DatabaseService {
     await _migrarV6(db);
     await _addColumnIfMissing(db, 'compras_tarjeta', 'actualizado_en', 'TEXT');
     await _addColumnIfMissing(db, 'tarjetas_credito', 'manejo_cobrado', 'TEXT');
+    await _ensureCuentasCobrarPagosSchema(db);
+    await _ensureIndexesV10(db);
+    await _migrarV11(db);
+    await _migrarV12(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -359,7 +369,157 @@ class DatabaseService {
           SELECT MAX(substr(c.descripcion, 14)) FROM compras_tarjeta c
           WHERE c.tarjeta_id = tarjetas_credito.id AND c.descripcion LIKE 'Cuota Manejo ____-__')''');
     }
-    // Próximas migraciones: if (oldVersion < 10) { ... }
+    if (oldVersion < 10) {
+      await _ensureCuentasCobrarPagosSchema(db);
+      await _ensureIndexesV10(db);
+      final otrosId = await categoriaGastoOtrosId(db);
+      await db.rawUpdate(
+        'UPDATE gastos_fijos SET categoria_id = ? '
+        'WHERE categoria_id IS NULL '
+        'OR categoria_id NOT IN (SELECT id FROM categorias_gasto)',
+        [otrosId],
+      );
+      final comprasCols = await db.rawQuery('PRAGMA table_info(compras_tarjeta)');
+      if (comprasCols.any((c) => c['name'] == 'categoria_id')) {
+        await db.rawUpdate(
+          'UPDATE compras_tarjeta SET categoria_id = ? '
+          'WHERE categoria_id IS NOT NULL '
+          'AND categoria_id NOT IN (SELECT id FROM categorias_gasto)',
+          [otrosId],
+        );
+      }
+    }
+    if (oldVersion < 11) {
+      await _migrarV11(db);
+    }
+    if (oldVersion < 12) {
+      await _migrarV12(db);
+    }
+    // Próximas migraciones: if (oldVersion < 13) { ... }
+  }
+
+  /// Migración aditiva de v12: reglas aprendidas por comercio, cajitas
+  /// vinculadas a una cuenta (`bolsillos_ahorro.cuenta_id`) y marca GMF 4x1000.
+  Future<void> _migrarV12(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reglas_comercio (
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        patron         TEXT NOT NULL UNIQUE,
+        tipo           TEXT NOT NULL,
+        categoria_id   INTEGER,
+        cuenta_id      INTEGER,
+        es_fijo        INTEGER,
+        actualizado_en TEXT
+      )
+    ''');
+    await _addColumnIfMissing(db, 'bolsillos_ahorro', 'cuenta_id', 'INTEGER');
+    final bolsillosCols = await db.rawQuery('PRAGMA table_info(bolsillos_ahorro)');
+    if (bolsillosCols.isNotEmpty) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_bolsillos_ahorro_cuenta ON bolsillos_ahorro(cuenta_id)',
+      );
+    }
+    await _addColumnIfMissing(db, 'cuentas', 'exenta_gmf', 'INTEGER DEFAULT 1');
+  }
+
+  /// Columnas aditivas/nullable de v11: ingresos extraordinarios, promociones
+  /// en suscripciones y gastos estimados con rango opcional.
+  Future<void> _migrarV11(Database db) async {
+    await _addColumnIfMissing(db, 'ingresos', 'extraordinario', 'INTEGER');
+    await _addColumnIfMissing(db, 'suscripciones', 'fecha_fin_promo', 'TEXT');
+    await _addColumnIfMissing(db, 'suscripciones', 'monto_futuro', 'REAL');
+    await _addColumnIfMissing(db, 'gastos_fijos', 'monto_estimado', 'INTEGER DEFAULT 0');
+    await _addColumnIfMissing(db, 'gastos_fijos', 'monto_min', 'REAL');
+    await _addColumnIfMissing(db, 'gastos_fijos', 'monto_max', 'REAL');
+  }
+
+  /// Devuelve el id de la categoría de gasto «Otros» (o la primera activa si no
+  /// existe, con respaldo `7`). Evita hardcodear ids inexistentes como `9`.
+  Future<int> categoriaGastoOtrosId([DatabaseExecutor? txn]) async {
+    final exec = txn ?? await database;
+    final rows = await exec.rawQuery(
+      "SELECT id FROM categorias_gasto WHERE activa = 1 "
+      "ORDER BY nombre LIKE 'Otro%' DESC, id ASC LIMIT 1",
+    );
+    if (rows.isNotEmpty && rows.first['id'] != null) {
+      return (rows.first['id'] as num).toInt();
+    }
+    return 7;
+  }
+
+  /// Abonos a cuentas por cobrar. Los triggers mantienen `saldo_pendiente` y
+  /// `estado` (`CANCELADO` / `AL_DIA` / `MORA`) sincronizados al insertar o borrar.
+  Future<void> _ensureCuentasCobrarPagosSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS pagos_cuenta_cobrar (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        cuenta_id    INTEGER NOT NULL,
+        monto_pagado REAL NOT NULL,
+        fecha_pago   TEXT NOT NULL,
+        notas        TEXT,
+        creado_en    TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY(cuenta_id) REFERENCES cuentas_cobrar(id) ON DELETE CASCADE
+      )''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_actualizar_saldo_cuenta
+      AFTER INSERT ON pagos_cuenta_cobrar
+      BEGIN
+        UPDATE cuentas_cobrar
+        SET saldo_pendiente = MAX(0, saldo_pendiente - NEW.monto_pagado),
+            estado = CASE
+              WHEN saldo_pendiente - NEW.monto_pagado <= 0.005 THEN 'CANCELADO'
+              ELSE estado
+            END,
+            actualizado_en = datetime('now')
+        WHERE id = NEW.cuenta_id;
+      END''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_restaurar_saldo_cuenta
+      AFTER DELETE ON pagos_cuenta_cobrar
+      BEGIN
+        UPDATE cuentas_cobrar
+        SET saldo_pendiente = MIN(monto_total, saldo_pendiente + OLD.monto_pagado),
+            estado = CASE
+              WHEN estado = 'CANCELADO'
+                   AND MIN(monto_total, saldo_pendiente + OLD.monto_pagado) > 0.005
+              THEN CASE
+                WHEN fecha_primer_vencimiento IS NOT NULL
+                     AND date(fecha_primer_vencimiento) < date('now')
+                THEN 'MORA'
+                ELSE 'AL_DIA'
+              END
+              ELSE estado
+            END,
+            actualizado_en = datetime('now')
+        WHERE id = OLD.cuenta_id;
+      END''');
+  }
+
+  /// Índices de consulta para filtros y joins frecuentes (v10).
+  Future<void> _ensureIndexesV10(Database db) async {
+    final tables = {
+      for (final r in await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
+        r['name'] as String,
+    };
+    const indices = <(String, String, String)>[
+      ('gastos_fijos', 'idx_gastos_fijos_filtro', 'activo, mes_referencia, es_fijo'),
+      ('gastos_fijos', 'idx_gastos_fijos_categoria', 'categoria_id'),
+      ('ingresos', 'idx_ingresos_mes_fecha', 'mes_referencia, fecha'),
+      ('ingresos', 'idx_ingresos_categoria', 'categoria_id'),
+      ('compras_tarjeta', 'idx_compras_tarjeta_activas', 'tarjeta_id, cuota_actual, num_cuotas'),
+      ('cuotas_amortizacion', 'idx_cuotas_amortizacion_compra', 'compra_id, numero_cuota'),
+      ('cuotas_amortizacion', 'idx_cuotas_amortizacion_tarjeta_estado', 'tarjeta_id, estado, fecha_vencimiento'),
+      ('movimientos_cuenta', 'idx_movimientos_cuenta_cuenta_fecha', 'cuenta_id, fecha DESC'),
+      ('movimientos_cuenta', 'idx_movimientos_cuenta_ref', 'ref_tabla, ref_id'),
+      ('aportes_ahorro', 'idx_aportes_ahorro_bolsillo_fecha', 'bolsillo_id, fecha DESC'),
+      ('pagos_cuenta_cobrar', 'idx_pagos_cuenta_cobrar_cuenta_fecha', 'cuenta_id, fecha_pago DESC'),
+      ('presupuesto_sobres', 'idx_presupuesto_sobres_mes', 'mes_referencia'),
+      ('presupuesto_sobre_gastos', 'idx_presupuesto_sobre_gastos_sobre', 'sobre_id'),
+    ];
+    for (final (tabla, nombre, columnas) in indices) {
+      if (!tables.contains(tabla)) continue;
+      await db.execute('CREATE INDEX IF NOT EXISTS $nombre ON $tabla($columnas)');
+    }
   }
 
   Future<void> _migrarV6(Database db) async {

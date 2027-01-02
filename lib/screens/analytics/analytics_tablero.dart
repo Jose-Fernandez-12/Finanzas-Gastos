@@ -5,13 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/analitica_tablero.dart';
+import '../../core/database_service.dart';
 import '../../core/formatters.dart';
 import '../../core/nivel_riesgo.dart';
+import '../../core/nomina_prevista.dart';
+import '../../core/reglas_mes.dart';
 import '../../core/theme.dart';
 import '../../providers/analytics_profile_provider.dart';
 import '../../providers/analytics_tablero_provider.dart';
 import '../../widgets/diseno_g.dart';
 import '../../widgets/g_donut.dart';
+import '../../widgets/modal_g.dart';
 import '../flujo_caja_screen.dart';
 
 const _mesesCortos = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -38,6 +42,37 @@ String _etiquetaCorta(String base, int k) {
 }
 
 String _capitalizar(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Resultado puro del comparador mes contra mes (MoM).
+class DeltaMoM {
+  final double? porcentaje;
+  final bool sinDatosPrevios;
+  final bool? favorable;
+
+  const DeltaMoM({
+    required this.porcentaje,
+    required this.sinDatosPrevios,
+    required this.favorable,
+  });
+
+  String etiqueta(String? mesPrevioCorto) {
+    if (sinDatosPrevios || porcentaje == null) return 'Sin datos previos';
+    final p = porcentaje!;
+    final signo = p >= 0 ? '+' : '−';
+    final sufijo = mesPrevioCorto == null ? '' : ' vs $mesPrevioCorto';
+    return '$signo${p.abs().round()}%$sufijo';
+  }
+}
+
+/// Calcula variación `%` mes contra mes evitando divisiones por cero.
+DeltaMoM calcularDeltaMoM(double actual, double? anterior, {required bool subirEsBueno}) {
+  if (anterior == null || anterior.abs() < 0.5) {
+    return const DeltaMoM(porcentaje: null, sinDatosPrevios: true, favorable: null);
+  }
+  final pct = (actual - anterior) / anterior.abs() * 100;
+  final fav = pct.abs() < 1 ? null : (pct > 0) == subirEsBueno;
+  return DeltaMoM(porcentaje: pct, sinDatosPrevios: false, favorable: fav);
+}
 
 /// Módulos de Analíticas del mes elegido. [modulos] son los que el perfil tiene activos.
 class BloqueAnaliticaTablero extends ConsumerWidget {
@@ -75,6 +110,7 @@ class ModulosAnaliticaTablero extends StatefulWidget {
 class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
   double _extraPct = 20;
   bool _soloHabituales = true;
+  bool _incluirTarjetas = false;
 
   @override
   Widget build(BuildContext context) {
@@ -105,31 +141,107 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
   ResumenMes? get _anterior => d.historia.length >= 2 ? d.historia[d.historia.length - 2] : null;
 
   Widget _ingresosYGastos() {
+    final mesPrev = _anterior == null ? null : _mesesCortos[_indiceMes(_anterior!.mes)];
+
     Widget tarjeta(String etiqueta, double valor, double? antes, bool subirEsBueno) {
-      String nota;
-      Color? color;
-      if (antes == null || antes <= 0) {
-        nota = 'Sin mes anterior para comparar';
-      } else {
-        final pct = (valor - antes) / antes * 100;
-        nota = '${pct >= 0 ? '+' : '−'}${pct.abs().round()}% vs ${_mesesCortos[_indiceMes(_anterior!.mes)]}';
-        color = pct.abs() < 1 ? null : (pct > 0) == subirEsBueno ? AppTheme.posColor : AppTheme.negColor;
-      }
+      final delta = calcularDeltaMoM(valor, antes, subirEsBueno: subirEsBueno);
+      final color = delta.favorable == null
+          ? null
+          : delta.favorable!
+              ? AppTheme.posColor
+              : AppTheme.negColor;
       return Expanded(
-        child: _Tarjeta(titulo: etiqueta, cifra: formatCOP(valor), detalle: nota, color: AppTheme.textPrimary, colorDetalle: color),
+        child: _Tarjeta(
+          titulo: etiqueta,
+          cifra: formatCOP(valor),
+          detalle: delta.sinDatosPrevios ? 'Sin mes anterior para comparar' : delta.etiqueta(mesPrev),
+          color: AppTheme.textPrimary,
+          colorDetalle: color,
+        ),
       );
     }
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          tarjeta('Ingresos', mes.ingresos, _anterior?.ingresos, true),
-          const SizedBox(width: AppTheme.espacioMd),
-          tarjeta('Gastos y cuotas', mes.gastos + mes.cuotas,
-              _anterior == null ? null : _anterior!.gastos + _anterior!.cuotas, false),
-        ],
-      ),
+    Widget chipMom(String etiqueta, double actual, double? antes, bool subirEsBueno) {
+      final delta = calcularDeltaMoM(actual, antes, subirEsBueno: subirEsBueno);
+      final tono = delta.sinDatosPrevios
+          ? GTono.neutral
+          : delta.favorable == null
+              ? GTono.neutral
+              : delta.favorable!
+                  ? GTono.entrada
+                  : GTono.salida;
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppTheme.bgCardWarm,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(etiqueta, style: AppTheme.etiqueta),
+              const SizedBox(height: 2),
+              Text(
+                formatCOP(actual),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.monoStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: GPildora(delta.etiqueta(mesPrev), tono: tono),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              tarjeta('Ingresos', mes.ingresos, _anterior?.ingresos, true),
+              const SizedBox(width: AppTheme.espacioMd),
+              tarjeta('Gastos y cuotas', mes.gastos + mes.cuotas,
+                  _anterior == null ? null : _anterior!.gastos + _anterior!.cuotas, false),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppTheme.espacioSm),
+        GTarjeta(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: GEtiqueta('Comparador mes vs mes')),
+                  if (_anterior == null)
+                    const GPildora('Sin mes anterior', tono: GTono.neutral),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  chipMom('Habituales', mes.habituales, _anterior?.habituales, false),
+                  const SizedBox(width: 8),
+                  chipMom('Cuotas', mes.cuotas, _anterior?.cuotas, false),
+                  const SizedBox(width: 8),
+                  chipMom('Liquidez', mes.liquidez, _anterior?.liquidez, true),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -197,27 +309,58 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
 
   Widget _categorias() {
     final hayExtra = d.extraordinarios.isNotEmpty;
-    final cats = hayExtra && _soloHabituales ? d.categoriasHabituales : d.categorias;
+    final hayTarjetas = d.totalComprasTarjetaMes > 0;
+    final usarHabituales = hayExtra && _soloHabituales;
+    final cats = _incluirTarjetas && hayTarjetas
+        ? (usarHabituales ? d.categoriasHabitualesConTarjeta : d.categoriasConTarjeta)
+        : (usarHabituales ? d.categoriasHabituales : d.categorias);
+    final hayDatos = cats.any((c) => c.valor > 0);
     return _Modulo(
       titulo: 'Gastos por categoría',
       subtitulo: _capitalizar(_etiquetaLarga(mes.mes, 0)),
       hijos: [
-        if (cats.every((c) => c.valor <= 0))
+        if (hayExtra && hayDatos) ...[
+          GSegmentado(
+            opciones: const ['Habituales', 'Todos'],
+            seleccionado: _soloHabituales ? 0 : 1,
+            onSelect: (i) => setState(() => _soloHabituales = i == 0),
+          ),
+          const SizedBox(height: AppTheme.espacioSm),
+        ],
+        if (hayTarjetas) ...[
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text('Incluir compras con tarjeta', style: AppTheme.cuerpo),
+              subtitle: Text(
+                '${formatCOP(d.totalComprasTarjetaMes)} en compras del mes',
+                style: AppTheme.cuerpoSecundario,
+              ),
+              activeThumbColor: AppTheme.primary,
+              value: _incluirTarjetas,
+              onChanged: (v) => setState(() => _incluirTarjetas = v),
+            ),
+          ),
+          const SizedBox(height: AppTheme.espacioSm),
+        ],
+        if (!hayDatos)
           const _Texto('Sin gastos registrados para analizar este mes.')
         else ...[
-          if (hayExtra) ...[
-            GSegmentado(
-              opciones: const ['Habituales', 'Todos'],
-              seleccionado: _soloHabituales ? 0 : 1,
-              onSelect: (i) => setState(() => _soloHabituales = i == 0),
-            ),
-            const SizedBox(height: AppTheme.espacioMd),
-          ],
           GDonut(
             items: [for (final (i, c) in cats.indexed) (c.nombre, c.valor, AppTheme.chart(i + 1))],
             centro: formatCOP(cats.fold<double>(0, (a, c) => a + c.valor)),
             etiquetaCentro: 'gastado',
+            onSliceTap: (categoria) => _mostrarDrilldownCategoria(
+              context,
+              categoria: categoria,
+              usarHabituales: usarHabituales,
+              incluirTarjetas: _incluirTarjetas && hayTarjetas,
+            ),
           ),
+          const SizedBox(height: 6),
+          Text('Toca una categoría para ver los movimientos.', style: AppTheme.cuerpoSecundario.copyWith(fontSize: 12)),
           if (hayExtra && _soloHabituales) ...[
             const SizedBox(height: AppTheme.espacioMd),
             GEtiqueta('Aparte, extraordinarios'),
@@ -242,7 +385,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
     return _Modulo(
       titulo: 'Salud financiera',
       hijos: [
-        if (mes.ingresos <= 0)
+        if (d.previsto.ingresos <= 0)
           const _Texto('Registra los ingresos del mes para calcular tu salud financiera.')
         else ...[
           Center(child: _Anillo(valor: s.score / 100, etiqueta: '${s.score}')),
@@ -270,20 +413,21 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
             ),
           _Texto('Endeudamiento ${d.endeudamiento.round()}% (riesgo ${nivel.label.toLowerCase()}): lo que se va en cuotas. '
               'Sumando los gastos, se te va el ${d.comprometido.round()}% de lo que entra.'),
+          if (d.nominaPendiente > 0) _Texto('${notaNomina(d.nominaPendiente)}.'),
         ],
       ],
     );
   }
 
   Widget _ahorroYLibre() {
-    final ahorro = mes.ingresos > 0 ? mes.liquidez / mes.ingresos * 100 : 0.0;
-    final libreDia = math.max(0.0, mes.liquidez) / math.max(1, d.diasRestantes);
+    final ahorro = d.previsto.ingresos > 0 ? d.previsto.liquidez / d.previsto.ingresos * 100 : 0.0;
+    final libreDia = math.max(0.0, d.previsto.liquidez) / math.max(1, d.diasRestantes);
     final tiles = [
       if (widget.modulos.contains(AnalyticsModuleIds.eficienciaAhorro))
         _Tarjeta(
           titulo: 'Tasa de ahorro',
           cifra: '${ahorro.round()}%',
-          detalle: 'Te quedan ${mes.liquidez < 0 ? '−' : ''}${formatCOP(mes.liquidez.abs())} de lo que entró',
+          detalle: 'Te quedan ${d.previsto.liquidez < 0 ? '−' : ''}${formatCOP(d.previsto.liquidez.abs())} de lo que ${d.nominaPendiente > 0 ? 'entra' : 'entró'}',
           color: ahorro >= 20 ? AppTheme.posColor : ahorro >= 10 ? AppTheme.warnColor : AppTheme.negColor,
         ),
       if (widget.modulos.contains(AnalyticsModuleIds.termometro) && d.diasRestantes > 0)
@@ -308,11 +452,11 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
   }
 
   Widget _diasDeTrabajo() {
-    final dias = diasTrabajo(ingresos: mes.ingresos, gastos: mes.gastos, cuotas: mes.cuotas);
+    final dias = diasTrabajo(ingresos: d.previsto.ingresos, gastos: d.previsto.gastos, cuotas: d.previsto.cuotas);
     return _Modulo(
       titulo: 'Días de trabajo para tus obligaciones',
       hijos: [
-        if (mes.ingresos <= 0)
+        if (d.previsto.ingresos <= 0)
           const _Texto('Aún no hay ingresos este mes.')
         else ...[
           _Reparto([
@@ -326,6 +470,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
           _FilaDias(AppTheme.segLibre, '${dias.libres.toStringAsFixed(1).replaceAll('.', ',')} días', 'Libres'),
           const SizedBox(height: AppTheme.espacioSm),
           _Texto('Ingreso diario: ${formatCOP(dias.ingresoDiario)}'),
+          if (d.nominaPendiente > 0) _Texto('${notaNomina(d.nominaPendiente)}.'),
         ],
       ],
     );
@@ -333,7 +478,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
 
   Widget _deuda() {
     final hoy = mesActual();
-    final proy = proyectarDeuda(d.capitalPorMes, mesActual: hoy, abono: math.max(0.0, mes.liquidez) * _extraPct / 100);
+    final proy = proyectarDeuda(d.capitalPorMes, mesActual: hoy, abono: math.max(0.0, d.previsto.liquidez) * _extraPct / 100);
     final ahorrados = proy.mesesSinAbono - proy.mesesConAbono;
     return _Modulo(
       titulo: 'Camino a cero deuda',
@@ -450,6 +595,26 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
           _Texto('En tus próximas cuotas · ${formatCOP(d.interesPendiente)} en total hasta terminar de pagar'),
         ],
       );
+
+  Future<void> _mostrarDrilldownCategoria(
+    BuildContext context, {
+    required String categoria,
+    required bool usarHabituales,
+    required bool incluirTarjetas,
+  }) async {
+    final mesClave = mes.mes;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _HojaDetalleCategoria(
+        mes: mesClave,
+        categoria: categoria,
+        usarHabituales: usarHabituales,
+        incluirTarjetas: incluirTarjetas,
+      ),
+    );
+  }
 
   LineChartBarData _linea(List<double> vals, Color color, {bool dashed = false}) => LineChartBarData(
         spots: [for (var i = 0; i < vals.length; i++) FlSpot(i.toDouble(), vals[i])],
@@ -627,6 +792,131 @@ class _Reparto extends StatelessWidget {
               Expanded(flex: math.max(1, (p.$1 * 1000).round()), child: Container(color: p.$2)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _HojaDetalleCategoria extends StatelessWidget {
+  final String mes;
+  final String categoria;
+  final bool usarHabituales;
+  final bool incluirTarjetas;
+
+  const _HojaDetalleCategoria({
+    required this.mes,
+    required this.categoria,
+    required this.usarHabituales,
+    required this.incluirTarjetas,
+  });
+
+  Future<List<Map<String, dynamic>>> _cargarItems() async {
+    final db = DatabaseService.instance;
+    final gastosRows = await db.query(
+      "SELECT g.nombre, g.monto, g.dia_pago, g.es_fijo, g.extraordinario, g.notas, "
+      "COALESCE(c.nombre, 'Otros') AS categoria_nombre "
+      "FROM gastos_fijos g LEFT JOIN categorias_gasto c ON c.id = g.categoria_id "
+      "WHERE ${ReglasMes.gastos('g.')} ORDER BY g.monto DESC",
+      [mes, mes],
+    );
+    final clasificados = GastosClasificados.desde(gastosRows);
+    final baseGastos = usarHabituales ? clasificados.habituales : clasificados.filas;
+
+    final items = <Map<String, dynamic>>[];
+    for (final g in baseGastos) {
+      if ('${g['categoria_nombre']}' != categoria) continue;
+      if (incluirTarjetas && '${g['notas'] ?? ''}'.startsWith('Auto-detectado · TC ')) {
+        continue;
+      }
+      items.add({
+        'titulo': '${g['nombre'] ?? 'Gasto'}',
+        'meta': '${g['es_fijo'] == 1 ? 'Fijo' : 'Puntual'} · día ${g['dia_pago'] ?? '-'}',
+        'monto': (g['monto'] as num?)?.toDouble() ?? 0.0,
+        'es_tc': false,
+      });
+    }
+
+    if (incluirTarjetas) {
+      final comprasRows = await db.query(
+        "SELECT c.descripcion, c.monto_total AS monto, c.fecha_compra, c.num_cuotas, "
+        "COALESCE(t.nombre_tarjeta, t.banco, 'TC') AS tarjeta_nombre, "
+        "COALESCE(cg.nombre, 'Otros') AS categoria_nombre "
+        "FROM compras_tarjeta c "
+        "JOIN tarjetas_credito t ON t.id = c.tarjeta_id "
+        "LEFT JOIN categorias_gasto cg ON cg.id = c.categoria_id "
+        "WHERE t.activa = 1 AND substr(c.fecha_compra, 1, 7) = ? "
+        "AND COALESCE(cg.nombre, 'Otros') = ? "
+        "ORDER BY c.monto_total DESC",
+        [mes, categoria],
+      );
+      for (final c in comprasRows) {
+        final cuotas = (c['num_cuotas'] as num?)?.toInt() ?? 1;
+        items.add({
+          'titulo': '${c['descripcion'] ?? 'Compra TC'}',
+          'meta': 'TC · ${c['tarjeta_nombre']} · $cuotas ${cuotas == 1 ? 'cuota' : 'cuotas'}',
+          'monto': (c['monto'] as num?)?.toDouble() ?? 0.0,
+          'es_tc': true,
+        });
+      }
+    }
+
+    items.sort((a, b) => (b['monto'] as double).compareTo(a['monto'] as double));
+    return items;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GHoja(
+      titulo: categoria,
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _cargarItems(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            );
+          }
+          if (snapshot.hasError) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('No se pudo cargar el detalle: ${snapshot.error}', style: AppTheme.cuerpoSecundario),
+            );
+          }
+          final items = snapshot.data ?? const [];
+          if (items.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text('No hay movimientos registrados para $categoria en $mes.', style: AppTheme.cuerpoSecundario),
+            );
+          }
+          final total = items.fold<double>(0.0, (a, e) => a + (e['monto'] as double));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${_capitalizar(_etiquetaLarga(mes, 0))} · Total ${formatCOP(total)}',
+                style: AppTheme.cuerpoSecundario,
+              ),
+              const SizedBox(height: AppTheme.espacioMd),
+              GLista(
+                filas: [
+                  for (final it in items)
+                    GFila(
+                      leading: GIcono(
+                        it['es_tc'] == true ? Icons.credit_card_rounded : Icons.receipt_long_rounded,
+                        tono: it['es_tc'] == true ? GTono.tarjeta : GTono.salida,
+                      ),
+                      titulo: '${it['titulo']}',
+                      meta: '${it['meta']}',
+                      trailing: GCifra(formatCOP(it['monto'] as double), tamano: 15),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

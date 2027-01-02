@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/datos_version_provider.dart';
 import '../../core/theme.dart';
 import '../../core/formatters.dart';
+import '../../models/compra_tarjeta.dart' show avanceCuotas;
 import '../../providers/tarjetas_provider.dart';
 
 import 'tarjeta_detalle_screen.dart';
@@ -461,7 +462,7 @@ class _CuotaActivaCard extends StatelessWidget {
     
     final cuotaAct = (compra['cuota_actual'] as int?) ?? 1;
     final numCuotas = (compra['num_cuotas'] as int?) ?? 1;
-    final pct = (cuotaAct / numCuotas * 100).clamp(0.0, 100.0);
+    final pct = avanceCuotas(cuotaAct, numCuotas) * 100;
 
     double cuotaVal = (compra['valor_cuota'] as num?)?.toDouble() ?? (compra['cuota_mensual'] as num?)?.toDouble() ?? 0;
     if (cuotaVal == 0 && numCuotas > 0) {
