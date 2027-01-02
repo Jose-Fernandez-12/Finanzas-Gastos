@@ -15,7 +15,9 @@ import '../providers/gastos_provider.dart';
 
 import '../providers/presupuesto_provider.dart';
 import '../models/gasto_fijo.dart';
+import '../core/balance_mes.dart';
 import '../core/dao/cuentas_dao.dart';
+import '../core/dao/reglas_comercio_dao.dart';
 import 'cuentas/elegir_cuenta.dart';
 
 /// Gastos · sistema G (tablero Open Design): total del mes con reparto
@@ -34,6 +36,14 @@ bool _pagadoEsteMes(GastoFijo g) {
   final ultimo = g.fechaUltimoPago;
   final mesActualStr = DateTime.now().toString().substring(0, 7);
   return ultimo != null && ultimo.startsWith(mesActualStr);
+}
+
+String _metaPendienteGasto(GastoFijo g) {
+  if (!g.esEstimado) return 'Día ${g.diaPago} · ${formatCOP(g.monto)}';
+  final rango = (g.montoMin != null && g.montoMax != null)
+      ? ' (${formatCOP(g.montoMin!)}–${formatCOP(g.montoMax!)})'
+      : '';
+  return 'Día ${g.diaPago} · ~${formatCOP(g.monto)}$rango · Estimado';
 }
 
 class _GastosScreenState extends ConsumerState<GastosScreen> {
@@ -142,7 +152,7 @@ class _GastosScreenState extends ConsumerState<GastosScreen> {
                         GFila(
                           leading: GIcono(getCategoryIcon(g.categoriaIcono ?? 'shopping_cart'), tono: GTono.alerta),
                           titulo: g.nombre,
-                          meta: 'Día ${g.diaPago} · ${formatCOP(g.monto)}',
+                          meta: _metaPendienteGasto(g),
                           trailing: TextButton(
                             style: TextButton.styleFrom(
                               minimumSize: const Size(44, 44),
@@ -250,6 +260,7 @@ class _FilaGasto extends ConsumerWidget {
     final pagado = _pagadoEsteMes(gasto);
     final esFijo = gasto.esFijo == 1;
     final mesRef = gasto.mesReferencia.isNotEmpty ? gasto.mesReferencia : DateTime.now().toString().substring(0, 7);
+    final estimadoTag = gasto.esEstimado ? ' · Estimado' : '';
 
     return GFila(
       leading: GIcono(
@@ -258,12 +269,12 @@ class _FilaGasto extends ConsumerWidget {
       ),
       titulo: gasto.nombre,
       meta: esFijo
-          ? '${gasto.categoriaNombre ?? 'Fijo'} · Fijo mensual · Día ${gasto.diaPago}'
-          : '${gasto.categoriaNombre ?? 'Variable'} · ${formatMes(mesRef)}',
+          ? '${gasto.categoriaNombre ?? 'Fijo'} · Fijo mensual · Día ${gasto.diaPago}$estimadoTag'
+          : '${gasto.categoriaNombre ?? 'Variable'} · ${formatMes(mesRef)}$estimadoTag',
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GCifra('−${formatCOP(gasto.monto)}', tamano: 15, peso: FontWeight.w700),
+          GCifra('−${gasto.esEstimado ? '~' : ''}${formatCOP(gasto.monto)}', tamano: 15, peso: FontWeight.w700),
           PopupMenuButton<String>(
             tooltip: 'Opciones',
             icon: Icon(Icons.more_vert_rounded, color: AppTheme.textMuted, size: 20),
@@ -307,28 +318,37 @@ class _FormGastoState extends ConsumerState<FormGasto> {
   final _nombre = TextEditingController();
   final _monto  = TextEditingController();
   final _dia    = TextEditingController();
+  final _montoMin = TextEditingController();
+  final _montoMax = TextEditingController();
   List<dynamic> _categorias = [];
   List<Sobre>   _sobres = [];
   int?  _categoriaId;
   int?  _sobreId;
   bool  _esFijo = true;
+  bool  _montoEstimado = false;
   int?  _extraordinario; // null = automático
   bool  _saving = false;
   List<Map<String, dynamic>> _cuentas = [];
   int?  _cuentaId; // 0: ninguna; null: sin elegir todavía
+  bool  _recordarRegla = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.gastoExistente != null) {
-      _nombre.text = widget.gastoExistente!.nombre;
+      final g = widget.gastoExistente!;
+      _nombre.text = g.nombre;
       // El campo solo admite dígitos: con «50000.0» editar añadía un cero de más.
-      _monto.text  = widget.gastoExistente!.monto.toStringAsFixed(0);
-      _extraordinario = widget.gastoExistente!.extraordinario;
-      _dia.text    = widget.gastoExistente!.diaPago.toString();
-      _categoriaId = widget.gastoExistente!.categoriaId;
-      _sobreId     = widget.gastoExistente!.sobreId;
-      _esFijo      = widget.gastoExistente!.esFijo == 1;
+      _monto.text  = g.monto.toStringAsFixed(0);
+      _extraordinario = g.extraordinario;
+      _dia.text    = g.diaPago.toString();
+      _categoriaId = g.categoriaId;
+      _sobreId     = g.sobreId;
+      _esFijo      = g.esFijo == 1;
+      _montoEstimado = g.esEstimado;
+      if (g.montoMin != null) _montoMin.text = g.montoMin!.toStringAsFixed(0);
+      if (g.montoMax != null) _montoMax.text = g.montoMax!.toStringAsFixed(0);
+      if (g.nombre == sinIdentificar) _recordarRegla = true;
     }
     LocalRepository.instance.getCategoriasGasto().then((r) {
       setState(() {
@@ -342,6 +362,16 @@ class _FormGastoState extends ConsumerState<FormGasto> {
     SobresRepository.obtenerSobresDelMes(mesActual()).then((list) {
       if (mounted) setState(() => _sobres = list);
     });
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _monto.dispose();
+    _dia.dispose();
+    _montoMin.dispose();
+    _montoMax.dispose();
+    super.dispose();
   }
 
   /// Una compra con tarjeta sale de la cuenta al pagar la tarjeta, y un gasto
@@ -481,16 +511,72 @@ class _FormGastoState extends ConsumerState<FormGasto> {
               ),
             ],
             const SizedBox(height: AppTheme.espacioLg),
-            SwitchListTile(
-              value: _esFijo,
-              onChanged: (v) => setState(() => _esFijo = v),
-              title: Text('¿Es gasto fijo mensual?', style: AppTheme.cuerpo),
-              subtitle: Text(
-                'Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual.',
-                style: AppTheme.cuerpoSecundario,
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: _montoEstimado,
+                onChanged: (v) => setState(() => _montoEstimado = v),
+                title: Text('Monto estimado / variable', style: AppTheme.cuerpo),
+                subtitle: Text(
+                  'Útil para servicios que varían cada mes; confirmarás el valor real al pagar.',
+                  style: AppTheme.cuerpoSecundario,
+                ),
+                activeThumbColor: AppTheme.primary,
+                contentPadding: EdgeInsets.zero,
               ),
-              activeThumbColor: AppTheme.colorGastos,
-              contentPadding: EdgeInsets.zero,
+            ),
+            if (_montoEstimado) ...[
+              const SizedBox(height: AppTheme.espacioMd),
+              Row(children: [
+                Expanded(
+                  child: GCampo(
+                    etiqueta: 'Mínimo (opcional)',
+                    child: TextFormField(
+                      controller: _montoMin,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 16),
+                      decoration: GEntrada.importe(hint: '80000'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppTheme.espacioMd),
+                Expanded(
+                  child: GCampo(
+                    etiqueta: 'Máximo (opcional)',
+                    child: TextFormField(
+                      controller: _montoMax,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 16),
+                      decoration: GEntrada.importe(hint: '140000'),
+                      validator: (v) {
+                        final minV = double.tryParse(_montoMin.text.trim());
+                        final maxV = double.tryParse((v ?? '').trim());
+                        if (minV != null && maxV != null && maxV < minV) {
+                          return 'Debe ser ≥ mínimo';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ),
+              ]),
+            ],
+            const SizedBox(height: AppTheme.espacioMd),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                value: _esFijo,
+                onChanged: (v) => setState(() => _esFijo = v),
+                title: Text('¿Es gasto fijo mensual?', style: AppTheme.cuerpo),
+                subtitle: Text(
+                  'Si está activo, se repetirá cada mes. Si se apaga, solo existirá en el mes actual.',
+                  style: AppTheme.cuerpoSecundario,
+                ),
+                activeThumbColor: AppTheme.colorGastos,
+                contentPadding: EdgeInsets.zero,
+              ),
             ),
             if (!_esFijo) ...[
               const SizedBox(height: AppTheme.espacioMd),
@@ -511,7 +597,19 @@ class _FormGastoState extends ConsumerState<FormGasto> {
                 ),
               ),
             ],
-            const SizedBox(height: AppTheme.espacioLg),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                value: _recordarRegla,
+                onChanged: (v) => setState(() => _recordarRegla = v),
+                title: Text('Recordar esta categoría para futuros avisos', style: AppTheme.cuerpoSecundario),
+                activeThumbColor: AppTheme.primary,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+            const SizedBox(height: AppTheme.espacioSm),
             GAcciones(
               textoSecundario: 'Cancelar',
               onSecundario: () => Navigator.of(context).maybePop(),
@@ -588,6 +686,12 @@ class _FormGastoState extends ConsumerState<FormGasto> {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      final montoMin = _montoEstimado && _montoMin.text.trim().isNotEmpty
+          ? double.tryParse(_montoMin.text.trim())
+          : null;
+      final montoMax = _montoEstimado && _montoMax.text.trim().isNotEmpty
+          ? double.tryParse(_montoMax.text.trim())
+          : null;
       final data = {
         'categoria_id': _categoriaId,
         'sobre_id':     _sobreId,
@@ -596,6 +700,9 @@ class _FormGastoState extends ConsumerState<FormGasto> {
         'dia_pago':     _dia.text.isEmpty ? null : int.parse(_dia.text),
         'es_fijo':      _esFijo ? 1 : 0,
         'extraordinario': _esFijo ? null : _extraordinario,
+        'monto_estimado': _montoEstimado ? 1 : 0,
+        'monto_min':    montoMin,
+        'monto_max':    montoMax,
         if (widget.gastoExistente == null) 'mes_referencia': mesActual(),
         // Sin cuentas cargadas no se toca la asociación existente.
         if (_cuentas.isNotEmpty) 'cuenta_id': _cuentaId == 0 ? null : _cuentaId,
@@ -606,6 +713,21 @@ class _FormGastoState extends ConsumerState<FormGasto> {
       } else {
         await LocalRepository.instance.createGastoFijo(data);
 
+      }
+      final nombreTrim = _nombre.text.trim();
+      if (_recordarRegla &&
+          nombreTrim.isNotEmpty &&
+          ReglasComercioDao.normalizarPatron(nombreTrim) !=
+              ReglasComercioDao.normalizarPatron(sinIdentificar)) {
+        await ReglasComercioDao.instance.upsertRegla(
+          patron: nombreTrim,
+          tipo: 'gasto',
+          categoriaId: _categoriaId,
+          cuentaId: (_cuentas.isNotEmpty && _cuentaId != null && _cuentaId != 0)
+              ? _cuentaId
+              : null,
+          esFijo: _esFijo ? 1 : 0,
+        );
       }
       if (mounted) { Navigator.pop(context); widget.onSave(double.parse(_monto.text)); }
     } catch (e) {

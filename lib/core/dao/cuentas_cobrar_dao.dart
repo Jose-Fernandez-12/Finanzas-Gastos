@@ -29,4 +29,30 @@ class CuentasCobrarDao {
   Future<void> deleteCuentaCobrar(int id) async {
     await DatabaseService.instance.delete('cuentas_cobrar', where: 'id = ?', whereArgs: [id]);
   }
+
+  /// Historial de abonos de una cuenta por cobrar, más recientes primero.
+  Future<List<Map<String, dynamic>>> getPagos(int cuentaId) {
+    return DatabaseService.instance.query(
+      'SELECT * FROM pagos_cuenta_cobrar WHERE cuenta_id = ? ORDER BY fecha_pago DESC, id DESC',
+      [cuentaId],
+    );
+  }
+
+  /// Elimina un abono y su movimiento de cuenta asociado (si existe) en una
+  /// sola transacción. El trigger `trg_restaurar_saldo_cuenta` restaura
+  /// `saldo_pendiente` y `estado`.
+  Future<void> deletePago(int pagoId) async {
+    await DatabaseService.instance.transaction((txn) async {
+      await txn.delete(
+        'movimientos_cuenta',
+        where: "ref_tabla = 'pagos_cuenta_cobrar' AND ref_id = ?",
+        whereArgs: [pagoId],
+      );
+      await txn.delete(
+        'pagos_cuenta_cobrar',
+        where: 'id = ?',
+        whereArgs: [pagoId],
+      );
+    });
+  }
 }

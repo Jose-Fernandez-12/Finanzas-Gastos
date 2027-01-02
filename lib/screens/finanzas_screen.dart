@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/local_repository.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/dao/tarjetas_dao.dart';
 import '../providers/datos_version_provider.dart';
 import '../providers/tarjetas_provider.dart';
+import '../providers/radiografia_tarjetas_provider.dart';
 import '../providers/ahorros_provider.dart';
 import '../providers/cuentas_cobrar_provider.dart';
 import '../providers/cuentas_provider.dart';
 import '../providers/presupuesto_provider.dart';
+import '../core/radiografia_tarjetas.dart';
 import '../models/tarjeta_credito.dart';
 import '../models/bolsillo_ahorro.dart';
 import '../widgets/diseno_g.dart';
@@ -95,6 +98,7 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
   @override
   Widget build(BuildContext context) {
     final tarjetasAsync        = ref.watch(tarjetasProvider);
+    final mejorTarjetaAsync    = ref.watch(mejorTarjetaHoyProvider);
     final comprasActivasAsync  = ref.watch(comprasActivasProvider);
     final todasLasComprasAsync = ref.watch(todasLasComprasProvider);
     final ahorrosAsync         = ref.watch(ahorrosProvider);
@@ -143,6 +147,20 @@ class _FinanzasScreenState extends ConsumerState<FinanzasScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: _DeudaPorTarjeta(tarjetas: tarjetas, deuda: deuda),
+                      ),
+                    ],
+                    if ((mejorTarjetaAsync.asData?.value ?? const <OpcionTarjetaHoy>[]).isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _MejorTarjetaHoyCard(
+                          ranking: mejorTarjetaAsync.asData!.value,
+                          tarjetas: tarjetas,
+                          onAbrir: (t) => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: t)),
+                          ).then((_) => alVolver()),
+                        ),
                       ),
                     ],
 
@@ -390,6 +408,90 @@ class _Puntos extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppTheme.radiusPill),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bloque compacto "¿Qué tarjeta usar hoy?" según días hasta el primer pago sin interés.
+class _MejorTarjetaHoyCard extends StatelessWidget {
+  final List<OpcionTarjetaHoy> ranking;
+  final List<TarjetaCredito> tarjetas;
+  final ValueChanged<TarjetaCredito> onAbrir;
+
+  const _MejorTarjetaHoyCard({
+    required this.ranking,
+    required this.tarjetas,
+    required this.onAbrir,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final top = ranking.first;
+    final siguiente = ranking.length > 1 ? ranking[1] : null;
+    TarjetaCredito? match;
+    for (final t in tarjetas) {
+      if (t.id == top.tarjetaId) {
+        match = t;
+        break;
+      }
+    }
+    return GTarjeta(
+      padding: const EdgeInsets.all(16),
+      onTap: match != null ? () => onAbrir(match!) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: GEtiqueta('Mejor tarjeta hoy')),
+              GPildora(
+                '${top.diasSinInteres} ${top.diasSinInteres == 1 ? 'día' : 'días'}',
+                tono: top.tieneCupo ? GTono.entrada : GTono.alerta,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: AppTheme.legible(hexToColor(top.color)),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  top.nombreVisible,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                ),
+              ),
+              if (match != null) Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 20),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            top.tieneCupo
+                ? 'Primer pago ${formatDiaMes(top.fechaPrimerPago)} · Cupo disp. ${formatCOP(top.cupoDisponible)}'
+                : 'Sin cupo disponible · Primer pago ${formatDiaMes(top.fechaPrimerPago)}',
+            style: AppTheme.cuerpoSecundario,
+          ),
+          if (siguiente != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Siguiente: ${siguiente.nombreVisible} (${siguiente.diasSinInteres} d)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.etiqueta,
+            ),
+          ],
         ],
       ),
     );

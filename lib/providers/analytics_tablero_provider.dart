@@ -15,6 +15,9 @@ class AnaliticaTableroDatos {
   final List<ResumenMes> historia;
   final List<CategoriaGasto> categorias; // todos los gastos
   final List<CategoriaGasto> categoriasHabituales; // sin los extraordinarios
+  final List<CategoriaGasto> categoriasConTarjeta; // gastos + compras_tarjeta del mes
+  final List<CategoriaGasto> categoriasHabitualesConTarjeta; // habituales + compras_tarjeta del mes
+  final double totalComprasTarjetaMes;
   final List<Map<String, dynamic>> extraordinarios;
   final HealthScore salud;
   final double endeudamiento;
@@ -37,6 +40,9 @@ class AnaliticaTableroDatos {
     required this.historia,
     required this.categorias,
     required this.categoriasHabituales,
+    this.categoriasConTarjeta = const [],
+    this.categoriasHabitualesConTarjeta = const [],
+    this.totalComprasTarjetaMes = 0,
     required this.extraordinarios,
     required this.salud,
     required this.endeudamiento,
@@ -78,6 +84,16 @@ final analiticaTableroProvider = FutureProvider.autoDispose.family<AnaliticaTabl
       .toList();
   final cap = caps[mes]!;
   final gastos = await resumen.gastosDelMes(mes);
+  final comprasTarjetaMes = await db.query(
+    "SELECT c.categoria_id, COALESCE(cg.nombre, 'Otros') AS categoria_nombre, c.monto_total AS monto "
+    "FROM compras_tarjeta c "
+    "JOIN tarjetas_credito t ON t.id = c.tarjeta_id "
+    "LEFT JOIN categorias_gasto cg ON cg.id = c.categoria_id "
+    "WHERE t.activa = 1 AND substr(c.fecha_compra, 1, 7) = ?",
+    [mes],
+  );
+  bool noEsAutoTc(Map<String, dynamic> g) => !'${g['notas'] ?? ''}'.startsWith('Auto-detectado · TC ');
+  final totalComprasTarjetaMes = comprasTarjetaMes.fold<double>(0, (a, c) => a + _num(c['monto']));
 
   final cuotas = await db.query(
     "SELECT strftime('%Y-%m', q.fecha_vencimiento) AS mes, t.id AS tarjeta_id, t.banco, t.nombre_tarjeta, "
@@ -98,6 +114,15 @@ final analiticaTableroProvider = FutureProvider.autoDispose.family<AnaliticaTabl
     historia: conDatos,
     categorias: CategoriaGasto.agrupar(gastos.filas),
     categoriasHabituales: CategoriaGasto.agrupar(gastos.habituales),
+    categoriasConTarjeta: CategoriaGasto.agrupar([
+      ...gastos.filas.where(noEsAutoTc),
+      ...comprasTarjetaMes,
+    ]),
+    categoriasHabitualesConTarjeta: CategoriaGasto.agrupar([
+      ...gastos.habituales.where(noEsAutoTc),
+      ...comprasTarjetaMes,
+    ]),
+    totalComprasTarjetaMes: totalComprasTarjetaMes,
     extraordinarios: gastos.extraordinarios,
     salud: calculateHealthScore({'capacidad_crediticia': cap, 'totales': await resumen.totales()}),
     endeudamiento: _num(cap['porcentaje_endeudamiento']),

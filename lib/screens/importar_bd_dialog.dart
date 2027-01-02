@@ -14,7 +14,6 @@ import '../providers/datos_version_provider.dart';
 import '../providers/logros_provider.dart';
 import '../providers/suscripciones_provider.dart';
 import '../providers/tarjetas_provider.dart';
-import '../providers/virtual_assistant_provider.dart';
 import '../widgets/diseno_g.dart';
 
 /// Incrementa cuando se reemplaza la base completa para reconstruir también
@@ -231,7 +230,6 @@ class _ImportarBdDialogState extends ConsumerState<ImportarBdDialog> {
     ref.invalidate(cuentasCobrarProvider);
     ref.invalidate(suscripcionesProvider);
     ref.invalidate(logrosProvider);
-    ref.invalidate(virtualAssistantProvider);
   }
 
   String _formatearTamano(int bytes) {

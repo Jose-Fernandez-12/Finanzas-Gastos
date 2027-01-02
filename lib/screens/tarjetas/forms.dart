@@ -23,7 +23,7 @@ class _FormTarjetaState extends State<FormTarjeta> {
   final _corte  = TextEditingController();
   final _pago   = TextEditingController();
   final _tasa   = TextEditingController();
-  final _pctAvances = TextEditingController(text: '100');
+  final _pctAvances = TextEditingController(text: '0');
   final _cuotaManejo = TextEditingController(text: '0');
   bool  _saving = false;
 
@@ -47,6 +47,14 @@ class _FormTarjetaState extends State<FormTarjeta> {
   @override
   void dispose() {
     _banco.removeListener(_onBancoChanged);
+    _banco.dispose();
+    _nombre.dispose();
+    _cupo.dispose();
+    _corte.dispose();
+    _pago.dispose();
+    _tasa.dispose();
+    _pctAvances.dispose();
+    _cuotaManejo.dispose();
     super.dispose();
   }
 
@@ -84,9 +92,9 @@ class _FormTarjetaState extends State<FormTarjeta> {
               ]),
               _Field(ctrl: _tasa, label: 'Tasa mensual por defecto (%)', hint: '1.8', keyboardType: TextInputType.number),
               Row(children: [
-                Expanded(child: _Field(ctrl: _pctAvances, label: 'Cupo Avances (\$)', hint: '2460736', keyboardType: TextInputType.number)),
+                Expanded(child: _Field(ctrl: _pctAvances, label: 'Cupo Avances (\$)', hint: '0', keyboardType: TextInputType.number, isRequired: false)),
                 const SizedBox(width: 12),
-                Expanded(child: _Field(ctrl: _cuotaManejo, label: 'Cuota de manejo (\$)', hint: '0', keyboardType: TextInputType.number)),
+                Expanded(child: _Field(ctrl: _cuotaManejo, label: 'Cuota de manejo (\$)', hint: '0', keyboardType: TextInputType.number, isRequired: false)),
               ]),
               GAcciones(
                 textoSecundario: 'Cancelar',
@@ -150,6 +158,13 @@ class FormCompra extends StatefulWidget {
   final VoidCallback onSave;
   const FormCompra({super.key, required this.tarjetaId, required this.tasaDefecto, this.compra, required this.onSave});
 
+  /// Normaliza la descripción al guardar, preservando el motivo en avances sin duplicar el prefijo.
+  static String formatearDescripcion(String raw, {required bool esAvance}) {
+    final limpia = raw.trim().replaceFirst(RegExp(r'^\(Avance\)\s*'), '');
+    if (!esAvance) return limpia;
+    return limpia.isEmpty ? '(Avance)' : '(Avance) $limpia';
+  }
+
   @override
   State<FormCompra> createState() => _FormCompraState();
 }
@@ -163,6 +178,8 @@ class _FormCompraState extends State<FormCompra> {
   final _tasa       = TextEditingController();
   final _fecha      = TextEditingController(text: DateTime.now().toIso8601String().split('T')[0]);
   String _tipoTasa  = 'MENSUAL';
+  int?   _categoriaId;
+  List<Map<String, dynamic>> _categorias = const [];
   bool   _esAvance  = false;
   bool   _saving    = false;
 
@@ -179,9 +196,26 @@ class _FormCompraState extends State<FormCompra> {
       _fecha.text = c['fecha_compra']?.toString() ?? '';
       _tipoTasa = c['tipo_tasa_ingresada']?.toString() ?? 'MENSUAL';
       _esAvance = (c['es_avance'] as int? ?? 0) == 1;
+      _categoriaId = (c['categoria_id'] as num?)?.toInt();
     } else {
       _tasa.text = widget.tasaDefecto.toStringAsFixed(2);
     }
+    LocalRepository.instance.getCategoriasGasto().then((r) {
+      if (!mounted) return;
+      final data = (r['data'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+      setState(() => _categorias = data);
+    });
+  }
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    _comercio.dispose();
+    _monto.dispose();
+    _cuotas.dispose();
+    _tasa.dispose();
+    _fecha.dispose();
+    super.dispose();
   }
 
   @override
@@ -194,16 +228,44 @@ class _FormCompraState extends State<FormCompra> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize:       MainAxisSize.min,
           children: [
-              SwitchListTile(
-                title: Text('Es un avance de efectivo', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
-                value: _esAvance,
-                onChanged: (val) => setState(() => _esAvance = val),
-                activeThumbColor: AppTheme.primary,
-                contentPadding: EdgeInsets.zero,
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  title: Text('Es un avance de efectivo', style: TextStyle(color: AppTheme.textPrimary, fontSize: 14)),
+                  value: _esAvance,
+                  onChanged: (val) => setState(() => _esAvance = val),
+                  activeThumbColor: AppTheme.primary,
+                  contentPadding: EdgeInsets.zero,
+                ),
               ),
               const SizedBox(height: 10),
               _Field(ctrl: _desc,    label: _esAvance ? 'Motivo del avance' : 'Descripcion',    hint: _esAvance ? 'Ej: Efectivo para viaje' : 'Ej: Televisor Samsung'),
               if (!_esAvance) _Field(ctrl: _comercio,label: 'Comercio',        hint: 'Ej: Exito (opcional)'),
+              if (_categorias.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppTheme.espacioLg),
+                  child: GCampo(
+                    etiqueta: 'Categoría',
+                    child: DropdownButtonFormField<int?>(
+                      key: ValueKey('cat-${_categorias.length}-$_categoriaId'),
+                      isExpanded: true,
+                      initialValue: _categorias.any((c) => (c['id'] as num?)?.toInt() == _categoriaId)
+                          ? _categoriaId
+                          : null,
+                      decoration: GEntrada.texto(),
+                      dropdownColor: AppTheme.bgCard,
+                      style: TextStyle(color: AppTheme.textPrimary),
+                      items: [
+                        const DropdownMenuItem<int?>(value: null, child: Text('Sin categoría (Otros)')),
+                        ..._categorias.map((c) => DropdownMenuItem<int?>(
+                              value: (c['id'] as num).toInt(),
+                              child: Text('${c['nombre'] ?? ''}', overflow: TextOverflow.ellipsis),
+                            )),
+                      ],
+                      onChanged: (v) => setState(() => _categoriaId = v),
+                    ),
+                  ),
+                ),
               _Field(ctrl: _monto,   label: 'Monto total',    hint: '1500000', keyboardType: TextInputType.number),
               _Field(ctrl: _cuotas,  label: 'Numero de cuotas', hint: '12', keyboardType: TextInputType.number),
 
@@ -212,6 +274,7 @@ class _FormCompraState extends State<FormCompra> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue:       _tipoTasa,
                     decoration:  GEntrada.texto(),
                     dropdownColor: AppTheme.bgCard,
@@ -253,7 +316,7 @@ class _FormCompraState extends State<FormCompra> {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      final descFinal = _esAvance ? '(Avance) ' : _desc.text.trim();
+      final descFinal = FormCompra.formatearDescripcion(_desc.text, esAvance: _esAvance);
       final comercioFinal = _esAvance ? 'Avance en efectivo' : _comercio.text.trim();
 
       final reqData = {
@@ -265,6 +328,7 @@ class _FormCompraState extends State<FormCompra> {
         'tipo_tasa':      _tipoTasa,
         'fecha_compra':   _fecha.text,
         'es_avance':      _esAvance,
+        'categoria_id':   _categoriaId,
       };
 
       final result = widget.compra == null

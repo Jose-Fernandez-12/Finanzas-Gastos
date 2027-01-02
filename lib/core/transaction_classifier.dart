@@ -8,6 +8,8 @@ enum TransactionRoute {
   creditCard,
   /// Pago con debito, efectivo u otro → crear gasto_fijo simple
   simpleExpense,
+  /// Retiro en cajero, ATM o corresponsal → transferir a Efectivo (no es gasto)
+  atmWithdrawal,
   /// Pago de la cuota o el extracto de una tarjeta: no es un gasto nuevo
   cardPayment,
   /// Ingreso de dinero, consignacion o transferencia recibida
@@ -38,6 +40,22 @@ class TransactionClassifier {
   static const _debitTypes  = {'debito', 'efectivo', 'transferencia'};
   /// Tipos que identifican ingreso
   static const _incomeTypes = {'ingreso', 'abono', 'consignacion', 'recibiste'};
+
+  static final _retiroAtmRegex = RegExp(
+    r'retiro.*(?:cajero|atm|corresponsal)|sacaste\s+(?:cop\s*)?\$|retiraste\s+(?:cop\s*)?\$',
+    caseSensitive: false,
+    dotAll: true,
+  );
+
+  /// Detecta si una notificación corresponde a un retiro en cajero, ATM o corresponsal
+  /// (excluyendo explícitamente avances de tarjeta de crédito).
+  static bool esRetiroAtm(Map<String, dynamic> rawData) {
+    final tipoTarjeta = (rawData['tipo_tarjeta'] as String? ?? '').toLowerCase().trim();
+    final texto = '${rawData['titulo'] ?? ''} ${rawData['cuerpo'] ?? ''} ${rawData['comercio'] ?? ''}'.toLowerCase();
+    if (tipoTarjeta == 'credito_avance' || texto.contains('avance')) return false;
+    if (tipoTarjeta == 'retiro_atm') return true;
+    return _retiroAtmRegex.hasMatch(texto);
+  }
 
   /// Mapa de paquete → banco para emparejar con tarjetas registradas
   static const _packageToBanco = {
@@ -76,6 +94,11 @@ class TransactionClassifier {
     // 0. Si es ingreso (transferencia recibida, abono, consignacion)
     if (_incomeTypes.contains(tipoTarjeta) || titulo.contains('recibiste') || cuerpo.contains('recibiste') || titulo.contains('llegó dinero') || cuerpo.contains('llegó dinero') || cuerpo.contains('te envió') || cuerpo.contains('te enviaron') || titulo.contains('te enviaron')) {
       return ClassifiedTransaction(route: TransactionRoute.income, rawData: rawData);
+    }
+
+    // 0.5. Retiro en cajero / ATM / corresponsal → transferencia hacia Efectivo (no es gasto)
+    if (esRetiroAtm(rawData)) {
+      return ClassifiedTransaction(route: TransactionRoute.atmWithdrawal, rawData: rawData);
     }
 
     // 1. Si es debito/efectivo por tipo detectado → gasto simple directamente
@@ -132,8 +155,12 @@ class TransactionClassifier {
   static const catVivienda = 1, catAlimentacion = 2, catTransporte = 3, catEducacion = 4,
       catEntretenimiento = 5, catSalud = 6, catOtros = 7;
 
+  /// IDs según la semilla de `categorias_ingreso` en DatabaseService:
+  /// 1 Salario · 2 Negocio · 3 Inversiones · 4 Otros.
+  static const catIngSalario = 1, catIngNegocio = 2, catIngInversiones = 3, catIngOtros = 4;
+
   static int suggestCategoryId(String comercio) {
-    final c = comercio.toLowerCase();
+    final c = _sinTildes(comercio.toLowerCase());
     if (_matchesAny(c, ['universi', 'corporacion universitaria', 'colegio', 'matricula', 'ibero', 'sena', 'curso', 'academia', 'udemy', 'platzi', 'icetex'])) return catEducacion;
     if (_matchesAny(c, ['supermercado', 'exito', 'carulla', 'jumbo', 'olimpica', 'mercado', 'lider', 'd1', 'ara', 'metro', 'oxxo', 'isimo', 'tienda', 'minimercado', 'fruver'])) return catAlimentacion;
     if (_matchesAny(c, ['restaurante', 'mcdonald', 'burger', 'pizza', 'subway', 'crepes', 'cafe', 'panaderia', 'rappi', 'comida', 'almuerzo'])) return catAlimentacion;
@@ -143,6 +170,23 @@ class TransactionClassifier {
     if (_matchesAny(c, ['arriendo', 'arrendamiento', 'internet', 'energia', 'acueducto', 'gases del caribe', 'gas natural', 'claro', 'tigo', 'wom', 'movistar', 'administracion'])) return catVivienda;
     return catOtros;
   }
+
+  /// Sugiere categoría de ingreso según descripción o texto de la notificación.
+  /// Evita que transferencias entre personas (p. ej. NHORELYS, ANGIE) caigan en Salario.
+  static int suggestIncomeCategoryId(String descripcion) {
+    final d = _sinTildes(descripcion.toLowerCase());
+    if (_matchesAny(d, ['nomina', 'salario', 'quincena', 'sueldo', 'prima'])) return catIngSalario;
+    if (_matchesAny(d, ['venta', 'cliente', 'negocio', 'factura'])) return catIngNegocio;
+    if (_matchesAny(d, ['rendimiento', 'dividendo', 'interes', 'cdt', 'cajita'])) return catIngInversiones;
+    return catIngOtros;
+  }
+
+  static String _sinTildes(String text) => text
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u');
 
   /// Las palabras clave cortas (como 'ara' o 'd1') deben coincidir como
   /// palabra completa; si no, 'ara' encajaba dentro de "Zara" y la compra se

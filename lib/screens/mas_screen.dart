@@ -17,6 +17,7 @@ import 'ahorros_screen.dart';
 import 'analytics_screen.dart';
 import 'cuentas_screen.dart';
 import 'cuentas_cobrar_screen.dart';
+import 'flujo_caja_screen.dart';
 import 'gastos_mes_screen.dart';
 import 'gastos_screen.dart';
 import 'historial_movimientos_screen.dart';
@@ -127,6 +128,12 @@ class _MasScreenState extends ConsumerState<MasScreen> {
                   onTap: () => _abrir(const AhorrosScreen()),
                 ),
                 _Fila(
+                  icono: Icons.show_chart_rounded,
+                  titulo: 'Flujo de caja',
+                  meta: 'Proyección de saldo a 60 días',
+                  onTap: () => _abrir(const FlujoCajaScreen()),
+                ),
+                _Fila(
                   icono: Icons.science_rounded,
                   titulo: 'Laboratorio financiero',
                   meta: 'Simula una compra antes de decidir',
@@ -215,8 +222,8 @@ class _MasScreenState extends ConsumerState<MasScreen> {
   String _metaSuscripciones(List<Suscripcion>? subs) {
     if (subs == null) return 'Cargando…';
     final activas = subs.where((s) => s.activa == 1).toList();
-    final total = activas.fold<double>(0, (s, x) => s + x.monto);
-    return '${formatCOP(total)}/mes · ${activas.length} activas';
+    final total = activas.fold<double>(0, (s, x) => s + x.costoMensual);
+    return '${formatCOP(total)}/mes · ${activas.length} ${activas.length == 1 ? 'activa' : 'activas'}';
   }
 
   String _metaAhorros(List<dynamic>? metas) {

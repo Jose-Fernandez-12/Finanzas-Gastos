@@ -12,11 +12,21 @@ import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/flujo_caja.dart' show diaDelMes;
 import '../core/formatters.dart';
+import '../core/dao/ahorros_dao.dart';
+import '../core/dao/cuentas_dao.dart';
 import '../core/local_repository.dart';
 import '../core/plan_meta.dart';
 import '../providers/ahorros_provider.dart';
 
 import '../models/bolsillo_ahorro.dart';
+
+final _cuentasNombreProvider = FutureProvider.autoDispose<Map<int, String>>((ref) async {
+  ref.watch(datosVersionProvider);
+  final cuentas = await CuentasDao.cuentasConSaldo();
+  return {
+    for (final c in cuentas) (c['id'] as num).toInt(): '${c['nombre']}',
+  };
+});
 
 /// Ahorros y metas · sistema G (tablero Open Design): total ahorrado frente a
 /// las metas, tarjeta por meta con su avance y aporte.
@@ -33,6 +43,7 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
   @override
   Widget build(BuildContext context) {
     final ahorrosAsync = ref.watch(ahorrosProvider);
+    final nombresCuentas = ref.watch(_cuentasNombreProvider).value ?? const <int, String>{};
     return AbrirAlIniciar(
       activo: widget.abrirFormulario,
       alIniciar: () => _showForm(context, ref),
@@ -84,7 +95,10 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
                     for (final b in ahorrosList) ...[
                       _BolsilloCard(
                         bolsillo: b,
-                        onAporte: () => _showAporteDialog(context, ref, b),
+                        nombreCuenta: b.cuentaId != null ? nombresCuentas[b.cuentaId!] : null,
+                        onAporte: () => _showMovimientoDialog(context, ref, b, esRetiro: false),
+                        onRetiro: () => _showMovimientoDialog(context, ref, b, esRetiro: true),
+                        onHistorial: () => _showHistorialDialog(context, ref, b),
                         onEdit: () => _showForm(context, ref, bolsillo: b),
                         onDelete: () => _confirmDelete(context, ref, b),
                         onAjustar: (cuota) async {
@@ -123,55 +137,53 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
     );
   }
 
-  void _showAporteDialog(BuildContext context, WidgetRef ref, BolsilloAhorro bolsillo) {
-    final montoCtrl = TextEditingController();
-    showModalBottomSheet<void>(
+  Future<void> _showMovimientoDialog(
+    BuildContext context,
+    WidgetRef ref,
+    BolsilloAhorro bolsillo, {
+    required bool esRetiro,
+  }) async {
+    final cuentas = await CuentasDao.cuentasConSaldo();
+    if (!context.mounted) return;
+    String? nombreVinculada;
+    if (bolsillo.cuentaId != null) {
+      final match = cuentas.where((c) => (c['id'] as num).toInt() == bolsillo.cuentaId).firstOrNull;
+      nombreVinculada = match?['nombre']?.toString();
+    }
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       useRootNavigator: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => GHoja(
-          titulo: 'Aportar a ${bolsillo.nombre}',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GCampo(
-                etiqueta: 'Monto del aporte',
-                obligatorio: true,
-                child: TextField(
-                  controller: montoCtrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: AppTheme.monoStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  decoration: GEntrada.importe(hint: '100000'),
-                  onChanged: (_) => set(() {}),
-                ),
-              ),
-              const SizedBox(height: AppTheme.espacioLg),
-              GAcciones(
-                textoSecundario: 'Cancelar',
-                onSecundario: () => Navigator.pop(ctx),
-                textoPrincipal: 'Abonar',
-                onPrincipal: (double.tryParse(montoCtrl.text) ?? 0) > 0
-                    ? () async {
-                        await LocalRepository.instance.createAporte(bolsillo.id, {
-                          'monto':       double.parse(montoCtrl.text),
-                          'fecha':       DateTime.now().toIso8601String().split('T')[0],
-                          'descripcion': 'Aporte manual',
-                        });
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (context.mounted) ref.refrescarDatos();
-                      }
-                    : null,
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _HojaMovimientoAhorro(
+        bolsillo: bolsillo,
+        cuentas: cuentas,
+        esRetiro: esRetiro,
+        nombreCuentaVinculada: nombreVinculada,
+        onGuardado: () {
+          if (context.mounted) ref.refrescarDatos();
+        },
       ),
-    ).whenComplete(montoCtrl.dispose);
+    );
+  }
+
+  Future<void> _showHistorialDialog(
+    BuildContext context,
+    WidgetRef ref,
+    BolsilloAhorro bolsillo,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      builder: (_) => _HojaHistorialAportes(
+        bolsillo: bolsillo,
+        onCambio: () {
+          if (context.mounted) ref.refrescarDatos();
+        },
+      ),
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, BolsilloAhorro b) async {
@@ -183,6 +195,304 @@ class _AhorrosScreenState extends ConsumerState<AhorrosScreen> {
     if (ok != true) return;
     await LocalRepository.instance.deleteAhorro(b.id);
     if (context.mounted) ref.refrescarDatos();
+  }
+}
+
+class _HojaMovimientoAhorro extends StatefulWidget {
+  final BolsilloAhorro bolsillo;
+  final List<Map<String, dynamic>> cuentas;
+  final bool esRetiro;
+  final String? nombreCuentaVinculada;
+  final VoidCallback onGuardado;
+
+  const _HojaMovimientoAhorro({
+    required this.bolsillo,
+    required this.cuentas,
+    required this.esRetiro,
+    this.nombreCuentaVinculada,
+    required this.onGuardado,
+  });
+
+  @override
+  State<_HojaMovimientoAhorro> createState() => _HojaMovimientoAhorroState();
+}
+
+class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
+  final _montoCtrl = TextEditingController();
+  int? _cuentaSeleccionadaId;
+  bool _guardando = false;
+
+  bool get _esCajita => widget.bolsillo.cuentaId != null;
+
+  @override
+  void dispose() {
+    _montoCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    final monto = double.tryParse(_montoCtrl.text) ?? 0;
+    if (monto <= 0 || _guardando) return;
+    if (widget.esRetiro && monto > widget.bolsillo.montoActual + 0.005) return;
+    setState(() => _guardando = true);
+    try {
+      await LocalRepository.instance.createAporte(widget.bolsillo.id, {
+        'monto': widget.esRetiro ? -monto : monto,
+        'fecha': DateTime.now().toIso8601String().split('T')[0],
+        'descripcion': widget.esRetiro ? 'Retiro manual' : 'Aporte manual',
+        'cuenta_id': _esCajita ? null : _cuentaSeleccionadaId,
+      });
+      if (mounted) Navigator.pop(context);
+      widget.onGuardado();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _guardando = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final monto = double.tryParse(_montoCtrl.text) ?? 0;
+    final excedeDisponible = widget.esRetiro && monto > widget.bolsillo.montoActual + 0.005;
+    final montoValido = monto > 0 && !excedeDisponible;
+    final titulo = widget.esRetiro
+        ? 'Retirar de ${widget.bolsillo.nombre}'
+        : 'Aportar a ${widget.bolsillo.nombre}';
+
+    return GHoja(
+      titulo: titulo,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.esRetiro) ...[
+            Text(
+              'Disponible en bolsillo: ${formatCOP(widget.bolsillo.montoActual)}',
+              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: AppTheme.espacioMd),
+          ],
+          GCampo(
+            etiqueta: widget.esRetiro ? 'Monto a retirar' : 'Monto del aporte',
+            obligatorio: true,
+            child: TextField(
+              controller: _montoCtrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: AppTheme.monoStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              decoration: GEntrada.importe(
+                hint: widget.esRetiro ? widget.bolsillo.montoActual.toStringAsFixed(0) : '100000',
+              ).copyWith(
+                errorText: excedeDisponible
+                    ? 'Supera el saldo disponible (${formatCOP(widget.bolsillo.montoActual)})'
+                    : null,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          if (_esCajita) ...[
+            const SizedBox(height: AppTheme.espacioLg),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.accentSoft,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 18, color: AppTheme.primaryTexto),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.nombreCuentaVinculada != null
+                          ? 'Cajita vinculada a ${widget.nombreCuentaVinculada}. El dinero sigue en tu cuenta; solo se actualiza el apartado.'
+                          : 'Cajita vinculada a tu cuenta. El dinero sigue en tu cuenta; solo se actualiza el apartado.',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (widget.cuentas.isNotEmpty) ...[
+            const SizedBox(height: AppTheme.espacioLg),
+            GCampo(
+              etiqueta: widget.esRetiro ? '¿A qué cuenta vuelve?' : '¿De qué cuenta sale?',
+              child: DropdownButtonFormField<int?>(
+                initialValue: _cuentaSeleccionadaId,
+                isExpanded: true,
+                decoration: GEntrada.texto(),
+                dropdownColor: AppTheme.bgCard,
+                style: TextStyle(color: AppTheme.textPrimary),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis),
+                  ),
+                  for (final c in widget.cuentas)
+                    DropdownMenuItem<int?>(
+                      value: c['id'] as int,
+                      child: Text(
+                        '${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _cuentaSeleccionadaId = v),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppTheme.espacioLg),
+          GAcciones(
+            textoSecundario: 'Cancelar',
+            onSecundario: () => Navigator.pop(context),
+            textoPrincipal: widget.esRetiro ? 'Retirar' : 'Abonar',
+            onPrincipal: montoValido && !_guardando ? _guardar : null,
+            cargando: _guardando,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HojaHistorialAportes extends StatefulWidget {
+  final BolsilloAhorro bolsillo;
+  final VoidCallback onCambio;
+
+  const _HojaHistorialAportes({
+    required this.bolsillo,
+    required this.onCambio,
+  });
+
+  @override
+  State<_HojaHistorialAportes> createState() => _HojaHistorialAportesState();
+}
+
+class _HojaHistorialAportesState extends State<_HojaHistorialAportes> {
+  late Future<List<Map<String, dynamic>>> _historial;
+
+  @override
+  void initState() {
+    super.initState();
+    _historial = AhorrosDao.instance.historialAportes(widget.bolsillo.id);
+  }
+
+  void _recargar() {
+    setState(() {
+      _historial = AhorrosDao.instance.historialAportes(widget.bolsillo.id);
+    });
+  }
+
+  Future<void> _eliminar(Map<String, dynamic> row) async {
+    final id = (row['id'] as num).toInt();
+    final monto = (row['monto'] as num?)?.toDouble() ?? 0.0;
+    final esRetiro = monto < 0;
+    final ok = await mostrarConfirmarBorrado(
+      context,
+      titulo: esRetiro ? 'Deshacer retiro' : 'Eliminar aporte',
+      detalle: widget.bolsillo.cuentaId != null
+          ? 'Se revertirá este movimiento de ${formatCOP(monto.abs())} en la cajita.'
+          : 'Se revertirá ${formatCOP(monto.abs())} en el bolsillo y en la cuenta vinculada si existe.',
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await AhorrosDao.instance.deleteAporte(id);
+      if (!mounted) return;
+      _recargar();
+      widget.onCambio();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.colorGastos),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final esCajita = widget.bolsillo.cuentaId != null;
+    return GHoja(
+      titulo: 'Historial · ${widget.bolsillo.nombre}',
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _historial,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+            );
+          }
+          if (snap.hasError) {
+            return Text('Error al cargar historial: ${snap.error}', style: TextStyle(color: AppTheme.negColor));
+          }
+          final rows = snap.data ?? const [];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                esCajita
+                    ? 'Cajita vinculada: estos movimientos solo ajustan tu apartado dentro de la cuenta.'
+                    : 'Si el movimiento movió una cuenta, al eliminarlo también se revierte en ella.',
+                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              ),
+              const SizedBox(height: AppTheme.espacioMd),
+              if (rows.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'Sin aportes ni retiros todavía.',
+                    style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
+                  ),
+                )
+              else
+                GLista(
+                  filas: [
+                    for (final r in rows)
+                      Builder(builder: (_) {
+                        final monto = (r['monto'] as num?)?.toDouble() ?? 0.0;
+                        final esRetiro = monto < 0;
+                        final desc = '${r['descripcion'] ?? ''}'.trim();
+                        final titulo = desc.isNotEmpty ? desc : (esRetiro ? 'Retiro' : 'Aporte');
+                        final fecha = formatFecha(r['fecha'] as String?);
+                        return GFila(
+                          leading: GIcono(
+                            esRetiro ? Icons.remove_circle_outline_rounded : Icons.add_circle_outline_rounded,
+                            tono: esRetiro ? GTono.salida : GTono.entrada,
+                          ),
+                          titulo: titulo,
+                          meta: fecha,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GCifra(
+                                '${esRetiro ? '−' : '+'}${formatCOP(monto.abs())}',
+                                color: esRetiro ? AppTheme.negColor : AppTheme.posColor,
+                                tamano: 14,
+                                peso: FontWeight.w700,
+                              ),
+                              IconButton(
+                                tooltip: 'Eliminar movimiento',
+                                icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppTheme.textMuted),
+                                onPressed: () => _eliminar(r),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
@@ -262,14 +572,20 @@ class _ReparteAhorro extends StatelessWidget {
 
 class _BolsilloCard extends StatelessWidget {
   final BolsilloAhorro bolsillo;
+  final String? nombreCuenta;
   final VoidCallback onAporte;
+  final VoidCallback onRetiro;
+  final VoidCallback onHistorial;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<double> onAjustar;
 
   const _BolsilloCard({
     required this.bolsillo,
+    this.nombreCuenta,
     required this.onAporte,
+    required this.onRetiro,
+    required this.onHistorial,
     required this.onEdit,
     required this.onDelete,
     required this.onAjustar,
@@ -297,11 +613,25 @@ class _BolsilloCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  b.nombre,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      b.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                    ),
+                    if (b.cuentaId != null) ...[
+                      const SizedBox(height: 6),
+                      GPildora(
+                        nombreCuenta != null ? 'Cajita · $nombreCuenta' : 'Cajita vinculada',
+                        tono: GTono.tarjeta,
+                        icono: Icons.account_balance_wallet_outlined,
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Text('$pct%', style: AppTheme.monoStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -314,7 +644,7 @@ class _BolsilloCard extends StatelessWidget {
                   if (v == 'delete') onDelete();
                 },
                 itemBuilder: (_) => [
-                  PopupMenuItem(value: 'edit', child: Text('Editar')),
+                  const PopupMenuItem(value: 'edit', child: Text('Editar')),
                   PopupMenuItem(value: 'delete', child: Text('Eliminar', style: TextStyle(color: AppTheme.negColor))),
                 ],
               ),
@@ -343,7 +673,13 @@ class _BolsilloCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               OutlinedButton(
                 onPressed: onAporte,
                 style: OutlinedButton.styleFrom(
@@ -353,6 +689,25 @@ class _BolsilloCard extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
                 ),
                 child: const Text('Aportar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+              OutlinedButton(
+                onPressed: b.montoActual > 0 ? onRetiro : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.textPrimary,
+                  minimumSize: const Size(44, 44),
+                  side: BorderSide(color: AppTheme.borderStrong),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                ),
+                child: const Text('Retirar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+              TextButton.icon(
+                onPressed: onHistorial,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.textSecondary,
+                  minimumSize: const Size(44, 44),
+                ),
+                icon: const Icon(Icons.history_rounded, size: 18),
+                label: const Text('Historial', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -407,6 +762,9 @@ class _FormAhorroState extends State<_FormAhorro> {
   final _mesesCtrl    = TextEditingController();
   String _frecuencia  = 'Mensual';
   String _modo        = 'cuota'; // 'cuota' | 'meses'
+  int?   _cuentaId;
+  List<Map<String, dynamic>> _cuentas = const [];
+  bool   _cuentasCargadas = false;
   bool   _saving      = false;
 
   // Calculo dinamico
@@ -444,7 +802,18 @@ class _FormAhorroState extends State<_FormAhorro> {
       if (s.cuotaMonto > 0) _cuotaCtrl.text = s.cuotaMonto.toStringAsFixed(0);
       if (s.mesesMeta != null) _mesesCtrl.text = s.mesesMeta.toString();
       _frecuencia = s.frecuenciaCuota;
+      _cuentaId   = s.cuentaId;
     }
+    _cargarCuentas();
+  }
+
+  Future<void> _cargarCuentas() async {
+    final cuentas = await CuentasDao.cuentasConSaldo();
+    if (!mounted) return;
+    setState(() {
+      _cuentas = cuentas;
+      _cuentasCargadas = true;
+    });
   }
 
   @override
@@ -486,6 +855,7 @@ class _FormAhorroState extends State<_FormAhorro> {
         'frecuencia_cuota': _frecuencia,
         'meses_meta':       mesesFinal,
         'color':            widget.existente?.color ?? '#3B82F6',
+        'cuenta_id':        _cuentaId,
       };
 
       if (widget.existente != null) {
@@ -542,6 +912,46 @@ class _FormAhorroState extends State<_FormAhorro> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 16),
+
+              // Vinculación opcional a cuenta (Cajita virtual)
+              if (_cuentasCargadas) ...[
+                DropdownButtonFormField<int?>(
+                  key: ValueKey('cajita-cuenta-${_cuentas.length}-$_cuentaId'),
+                  initialValue: _cuentaId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Vinculada a cuenta (Cajita virtual)',
+                  ),
+                  dropdownColor: AppTheme.bgCard,
+                  style: TextStyle(color: AppTheme.textPrimary),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Ninguna (ahorro aparte)', overflow: TextOverflow.ellipsis),
+                    ),
+                    for (final c in _cuentas)
+                      DropdownMenuItem<int?>(
+                        value: (c['id'] as num).toInt(),
+                        child: Text(
+                          '${c['nombre']} (${formatCOP((c['saldo'] as num).toDouble())})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (_cuentaId != null && !_cuentas.any((c) => (c['id'] as num).toInt() == _cuentaId))
+                      DropdownMenuItem<int?>(
+                        value: _cuentaId,
+                        child: Text('Cuenta vinculada (#$_cuentaId)', overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _cuentaId = v),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'El dinero sigue dentro de tu cuenta; se separa como apartado sin descontarlo dos veces.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Frecuencia
               DropdownButtonFormField<String>(

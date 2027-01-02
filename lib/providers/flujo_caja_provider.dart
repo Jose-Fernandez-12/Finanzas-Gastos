@@ -1,11 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/amortization_calculator.dart';
 import '../core/dao/cuentas_dao.dart';
 import '../core/database_service.dart';
 import '../core/flujo_caja.dart';
-import '../core/formatters.dart';
-import '../core/resumen_mensual.dart';
+import '../core/plan_meta.dart';
+import '../core/reglas_mes.dart';
+import '../models/suscripcion.dart';
 import 'datos_version_provider.dart';
 
 const diasFlujo = 60;
@@ -30,8 +33,15 @@ class DatosFlujo {
   /// Monto de quincena que proponemos según los salarios ya registrados (0 si no hay).
   final double nominaSugerida;
 
-  /// Gasto variable habitual por día (sin fijos ni extraordinarios).
+  /// Gasto variable habitual por día (promedio móvil de los últimos 30 días).
   final double gastoDiario;
+
+  /// Cobros esperados opcionales (`cuentas_cobrar`).
+  final List<EventoFlujo> eventosCobros;
+
+  /// Aportes previstos opcionales a metas de ahorro (`bolsillos_ahorro` vía `PlanMeta`).
+  final List<EventoFlujo> eventosAhorros;
+
   const DatosFlujo({
     required this.saldo,
     required this.hayCuentas,
@@ -40,11 +50,24 @@ class DatosFlujo {
     this.ultimaNomina,
     required this.nominaSugerida,
     required this.gastoDiario,
+    this.eventosCobros = const [],
+    this.eventosAhorros = const [],
   });
 
-  FlujoCaja calcular({bool conGastoDiario = false}) => calcularFlujo(
+  FlujoCaja calcular({
+    bool conGastoDiario = false,
+    bool incluirCobros = false,
+    bool incluirAhorros = false,
+    List<EventoFlujo> extra = const [],
+  }) =>
+      calcularFlujo(
         saldoInicial: saldo,
-        eventos: eventos,
+        eventos: [
+          ...eventos,
+          if (incluirCobros) ...eventosCobros,
+          if (incluirAhorros) ...eventosAhorros,
+          ...extra,
+        ],
         hoy: DateTime.now(),
         dias: diasFlujo,
         gastoDiario: conGastoDiario ? gastoDiario : 0,
@@ -75,15 +98,15 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
   final db = DatabaseService.instance;
   final hoy = soloDia(DateTime.now());
   final fin = DateTime(hoy.year, hoy.month, hoy.day + diasFlujo);
-  final mes = mesActual();
   double n(Object? v) => (v as num?)?.toDouble() ?? 0;
 
   final eventos = <EventoFlujo>[];
 
-  // ── Entradas ────────────────────────────────────────────────
+  // ── Entradas (excluye ingresos marcados como extraordinarios en nómina) ──
   final ingresos = await db.query("SELECT * FROM ingresos WHERE date(fecha) >= date('now', '-100 days') OR es_fijo = 1");
+  final ingresosHabituales = [for (final i in ingresos) if (i['extraordinario'] != 1) i];
   final recibidos = [
-    for (final i in ingresos)
+    for (final i in ingresosHabituales)
       if (DateTime.tryParse('${i['fecha']}') case final f? when !soloDia(f).isAfter(hoy)) (fecha: f, monto: n(i['monto'])),
   ];
   final nomina = await IngresosEsperadosDao.lista();
@@ -102,7 +125,7 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
           tipo: TipoFlujo.ingreso));
     }
   }
-  for (final i in ingresos.where((i) => i['es_fijo'] == 1)) {
+  for (final i in ingresosHabituales.where((i) => i['es_fijo'] == 1)) {
     final f0 = DateTime.tryParse('${i['fecha']}');
     if (f0 == null) continue;
     for (final f in fechasMensuales(f0.day, hoy, fin)) {
@@ -124,13 +147,13 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
         fecha: DateTime.parse('${q['fecha']}'), nombre: 'Pago ${q['nombre_tarjeta']}', monto: -n(q['total']), tipo: TipoFlujo.cuota));
   }
 
-  // ── Suscripciones ───────────────────────────────────────────
+  // ── Suscripciones (respetando fin de promo dentro de la ventana) ──
   final subs = await db.query(
     "SELECT s.*, t.nombre_tarjeta, t.fecha_corte, t.fecha_pago FROM suscripciones s "
     "LEFT JOIN tarjetas_credito t ON t.id = s.tarjeta_id AND t.activa = 1 WHERE s.activa = 1",
   );
   for (final s in subs) {
-    final monto = n(s['monto']);
+    final sub = Suscripcion.fromMap(s);
     final ultimo = DateTime.tryParse('${s['fecha_ultimo_cobro']}');
     final cobros = switch (s['frecuencia']) {
       'Anual' => [
@@ -159,10 +182,13 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
               f.toIso8601String().substring(0, 10), (s['fecha_corte'] as num).toInt(), (s['fecha_pago'] as num).toInt())
           : f;
       if (sale.isAfter(fin)) continue;
+      final montoFecha = sub.montoEnFecha(f);
+      final finPromoAplicado = sub.montoFuturo != null && montoFecha != sub.monto;
+      final baseNombre = conTarjeta ? '${s['nombre']} (${s['nombre_tarjeta']})' : '${s['nombre']}';
       eventos.add(EventoFlujo(
         fecha: sale,
-        nombre: conTarjeta ? '${s['nombre']} (${s['nombre_tarjeta']})' : '${s['nombre']}',
-        monto: -monto,
+        nombre: finPromoAplicado ? '$baseNombre · fin promo' : baseNombre,
+        monto: -montoFecha,
         tipo: TipoFlujo.suscripcion,
       ));
     }
@@ -180,14 +206,104 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
     }
   }
 
-  // ── Gasto variable habitual por día ─────────────────────────
-  final gastos = await ResumenMensual.instance.gastosDelMes(mes);
-  final variable = gastos.habituales.where((g) => g['es_fijo'] != 1).fold<double>(0, (a, g) => a + n(g['monto']));
+  // ── Cobros esperados opcionales (cuentas por cobrar) ────────
+  final eventosCobros = <EventoFlujo>[];
+  final porCobrar = await db.query(
+    "SELECT nombre_deudor, monto_total, saldo_pendiente, num_cuotas, valor_cuota, "
+    "fecha_primer_vencimiento, periodicidad FROM cuentas_cobrar "
+    "WHERE estado IN ('AL_DIA', 'MORA') AND saldo_pendiente > 0.005",
+  );
+  for (final c in porCobrar) {
+    final saldoPendiente = n(c['saldo_pendiente']);
+    final numCuotas = math.max(1, (c['num_cuotas'] as num?)?.toInt() ?? 1);
+    final valorCuotaRaw = (c['valor_cuota'] as num?)?.toDouble();
+    final cuotaBase = (valorCuotaRaw != null && valorCuotaRaw > 0) ? valorCuotaRaw : n(c['monto_total']) / numCuotas;
+    if (cuotaBase <= 0) continue;
+    final primera = DateTime.tryParse('${c['fecha_primer_vencimiento'] ?? ''}') ?? hoy;
+    var restante = saldoPendiente;
+    for (final f in fechasPeriodicas(primera, c['periodicidad'] as String?, hoy, fin)) {
+      if (restante <= 0.005) break;
+      final monto = math.min(cuotaBase, restante);
+      eventosCobros.add(EventoFlujo(
+        fecha: f,
+        nombre: 'Cobro ${c['nombre_deudor']}',
+        monto: monto,
+        tipo: TipoFlujo.cobro,
+      ));
+      restante -= monto;
+    }
+  }
 
-  // Quincena sugerida: el salario más bajo de los recientes que no sea muy
-  // inferior al mayor (el mayor puede traer prima o atrasos).
+  // ── Metas de ahorro opcionales (bolsillos vía PlanMeta) ─────
+  final eventosAhorros = <EventoFlujo>[];
+  final bolsillos = await db.query('SELECT * FROM bolsillos_ahorro WHERE activo = 1');
+  for (final b in bolsillos) {
+    final metaMonto = n(b['meta_monto']);
+    final actual = n(b['monto_actual']);
+    final faltan = metaMonto - actual;
+    if (metaMonto > 0 && faltan <= 0.005) continue;
+    final frec = '${b['frecuencia_cuota'] ?? 'Mensual'}';
+    var cuota = n(b['cuota_monto']);
+    final fechaMeta = DateTime.tryParse('${b['fecha_meta'] ?? ''}');
+    if (cuota <= 0 && fechaMeta != null && faltan > 0) {
+      cuota = PlanMeta.cuotaNecesaria(faltan: faltan, fechaMeta: fechaMeta, frecuencia: frec, hoy: hoy);
+    }
+    if (cuota <= 0) continue;
+    var restante = metaMonto > 0 ? faltan : double.infinity;
+    for (final f in fechasAhorroMeta(frec, hoy, fin)) {
+      if (restante <= 0.005) break;
+      final aporte = metaMonto > 0 ? math.min(cuota, restante) : cuota;
+      eventosAhorros.add(EventoFlujo(
+        fecha: f,
+        nombre: 'Ahorro ${b['nombre']}',
+        monto: -aporte,
+        tipo: TipoFlujo.ahorro,
+      ));
+      restante -= aporte;
+    }
+  }
+
+  // ── Gasto variable habitual: promedio móvil últimos 30 días ─
+  final gastosVarRows = await db.query(
+    "SELECT monto, es_fijo, extraordinario, notas, nombre, fecha_ultimo_pago, creado_en "
+    "FROM gastos_fijos "
+    "WHERE activo = 1 AND es_fijo = 0 AND nombre NOT LIKE 'Cuota TC:%' "
+    "AND NOT ${ReglasMes.conTarjeta()}",
+  );
+  final inicioVar = DateTime(hoy.year, hoy.month, hoy.day - 29);
+  final enVentana = <({Map<String, dynamic> row, DateTime fecha})>[];
+  for (final g in gastosVarRows) {
+    var fechaRaw = '${g['fecha_ultimo_pago'] ?? ''}'.trim();
+    if (fechaRaw.isEmpty) fechaRaw = '${g['creado_en'] ?? ''}'.trim();
+    final f = DateTime.tryParse(fechaRaw.replaceFirst(' ', 'T'));
+    if (f == null) continue;
+    final d = soloDia(f);
+    if (d.isBefore(inicioVar) || d.isAfter(hoy)) continue;
+    enVentana.add((row: g, fecha: d));
+  }
+  final varTotal = enVentana.fold<double>(0, (a, e) => a + n(e.row['monto']));
+  final registrosVar = <GastoVariableRegistro>[
+    for (final e in enVentana)
+      (
+        fecha: e.fecha,
+        monto: n(e.row['monto']),
+        esFijo: e.row['es_fijo'] == 1,
+        esCuotaTC: '${e.row['nombre']}'.startsWith('Cuota TC:'),
+        esExtraordinario: esGastoExtraordinario(
+          marca: e.row['extraordinario'] as int?,
+          esFijo: e.row['es_fijo'] == 1,
+          monto: n(e.row['monto']),
+          totalMes: varTotal,
+          cantidadMes: enVentana.length,
+        ),
+      ),
+  ];
+  final gastoDiario = calcularGastoDiarioMovil(registrosVar, hoy: hoy, ventanaDias: 30);
+
+  // Quincena sugerida: el salario habitual más bajo reciente que no sea muy
+  // inferior al mayor (excluye ingresos marcados extraordinarios).
   final salarios = [
-    for (final i in ingresos)
+    for (final i in ingresosHabituales)
       if (i['categoria_id'] == 1 && i['es_fijo'] != 1) n(i['monto']),
   ]..sort();
   final sugerida = salarios.isEmpty ? 0.0 : salarios.firstWhere((s) => s >= salarios.last * 0.4);
@@ -200,6 +316,8 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
     nomina: nomina,
     ultimaNomina: ultimaNomina,
     nominaSugerida: sugerida,
-    gastoDiario: variable / hoy.day,
+    gastoDiario: gastoDiario,
+    eventosCobros: eventosCobros,
+    eventosAhorros: eventosAhorros,
   );
 });
