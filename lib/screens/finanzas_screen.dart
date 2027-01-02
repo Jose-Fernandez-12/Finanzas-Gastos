@@ -15,6 +15,7 @@ import '../providers/cuentas_cobrar_provider.dart';
 import '../providers/cuentas_provider.dart';
 import '../providers/presupuesto_provider.dart';
 import '../core/radiografia_tarjetas.dart';
+import '../models/compra_tarjeta.dart' show avanceCuotas;
 import '../models/tarjeta_credito.dart';
 import '../models/bolsillo_ahorro.dart';
 import '../widgets/diseno_g.dart';

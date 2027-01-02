@@ -54,9 +54,13 @@ class GDonut extends StatelessWidget {
               )),
               IgnorePointer(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(centro, style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  // El hueco mide 80: la cifra se reduce para no pisar el anillo.
+                  SizedBox(
+                    width: 68,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(centro, style: AppTheme.monoStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
                   ),
                   Text(etiquetaCentro, style: AppTheme.etiqueta),
                 ]),

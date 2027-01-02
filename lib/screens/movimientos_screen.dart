@@ -161,6 +161,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
 
   /// Combina ingresos y gastos, filtra por tipo, ordena por fecha y agrupa por día.
   List<Object> _buildMovimientos(List<Ingreso> ingresos, List<GastoFijo> gastos, List<Map<String, dynamic>> pagos) {
+    final mes = _mesActual();
     final all = <_TxItem>[
       ...ingresos.map((i) => _TxItem(
         id: 'i${i.id}',
@@ -177,11 +178,11 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
         nombre: g.nombre,
         categoria: g.conTarjeta
             ? 'Con tarjeta, se resta al pagarla'
-            : g.esFijo == 1 && !(g.fechaUltimoPago ?? '').startsWith(_mesActual())
+            : g.pendienteEn(mes)
                 ? 'Por pagar'
                 : g.categoriaNombre ?? 'Gasto',
         monto: g.monto,
-        fecha: g.fechaUltimoPago ?? g.mesReferencia,
+        fecha: g.fechaEn(mes),
         isIngreso: false,
         color: g.categoriaColor,
         gasto: g,

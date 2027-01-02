@@ -6,6 +6,7 @@ import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
 import '../../core/dao/cuentas_dao.dart';
 import '../../core/radiografia_tarjetas.dart';
+import '../../models/compra_tarjeta.dart' show avanceCuotas;
 import '../../providers/tarjetas_provider.dart';
 import '../../providers/radiografia_tarjetas_provider.dart';
 
@@ -585,7 +586,7 @@ class _CompraCardState extends ConsumerState<_CompraCard> {
 
     final cuotasPendientes = cuotas.where((q) => (q['estado'] as String?)?.toUpperCase() == 'PENDIENTE').toList();
     final todasPagadas = cuotas.isNotEmpty && cuotasPendientes.isEmpty;
-    final avance = numCuotas > 0 ? (cuotaAct / numCuotas).clamp(0.0, 1.0) : 0.0;
+    final avance = avanceCuotas(cuotaAct, numCuotas);
 
     return GTarjeta(
       padding: EdgeInsets.zero,

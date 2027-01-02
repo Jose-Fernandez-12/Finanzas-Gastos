@@ -100,9 +100,13 @@ class _DeudaPorTarjeta extends StatelessWidget {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(formatCOP(deuda), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+                        // El hueco mide 72: la cifra se reduce para no pisar el anillo.
+                        SizedBox(
+                          width: 60,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(formatCOP(deuda), style: AppTheme.monoStyle(color: AppTheme.textPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
                         ),
                         Text('deuda', style: AppTheme.etiqueta),
                       ],
@@ -287,9 +291,10 @@ class _ComprasList extends ConsumerWidget {
   }
 
   Widget _fila(BuildContext context, WidgetRef ref, Map<String, dynamic> c) {
-    final cuotaActual = (c['cuota_actual'] as num?)?.toInt() ?? 1;
     final numCuotas = (c['num_cuotas'] as num?)?.toInt() ?? 1;
-    final pct = (cuotaActual / numCuotas).clamp(0.0, 1.0);
+    // Una compra saldada llega con su última cuota como actual: ya no falta ninguna.
+    final cuotaActual = isPagadas ? numCuotas + 1 : (c['cuota_actual'] as num?)?.toInt() ?? 1;
+    final pct = avanceCuotas(cuotaActual, numCuotas);
     final valorCuota = (c['valor_cuota'] as num?)?.toDouble() ?? 0.0;
     final tarjetaNombre = c['nombre_tarjeta']?.toString() ?? '';
     final color = AppTheme.legible(_parseColor(c['tarjeta_color']?.toString()));
