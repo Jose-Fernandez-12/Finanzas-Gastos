@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/balance_mes.dart';
 import '../../core/formatters.dart';
 import '../../core/local_repository.dart';
+import '../../core/proximos_pagos.dart';
 import '../../core/theme.dart';
 import '../../providers/analytics_tablero_provider.dart';
 import '../../providers/datos_version_provider.dart';
@@ -434,6 +435,69 @@ class _HojaRevisar extends ConsumerWidget {
             ),
             const SizedBox(height: AppTheme.espacioLg),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Próximos pagos de tarjeta: una fila por extracto, con su total y cuánto falta.
+class ProximosPagos extends StatelessWidget {
+  final List<ProximoPago> pagos;
+  final ValueChanged<int> onAbrir;
+  const ProximosPagos({super.key, required this.pagos, required this.onAbrir});
+
+  @override
+  Widget build(BuildContext context) {
+    final hoy = DateTime.now();
+    return GLista(
+      filas: [
+        for (final p in pagos)
+          GFila(
+            leading: _Fecha(fecha: p.fecha, urgente: p.fecha.difference(hoy).inDays < 5),
+            titulo: p.tarjeta,
+            meta:
+                '${p.compras.length == 1 ? p.compras.single : '${p.compras.length} cuotas'} · ${cuantoFalta(p.fecha, hoy)}',
+            trailing: GCifra(formatCOP(p.monto), peso: FontWeight.w700),
+            chevron: true,
+            onTap: () => onAbrir(p.tarjetaId),
+          ),
+      ],
+    );
+  }
+}
+
+/// Día y mes en un cuadro; en ámbar si el pago está cerca.
+class _Fecha extends StatelessWidget {
+  final DateTime fecha;
+  final bool urgente;
+  const _Fecha({required this.fecha, required this.urgente});
+
+  @override
+  Widget build(BuildContext context) {
+    final partes = formatDiaMes(fecha).split(' ');
+    return Container(
+      width: 48,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: urgente ? AppTheme.warnSoft : AppTheme.bgCardWarm,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            partes.first,
+            style: AppTheme.monoStyle(
+              color: urgente ? AppTheme.warnColor : AppTheme.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            partes.last,
+            style: TextStyle(fontSize: 12, color: urgente ? AppTheme.warnColor : AppTheme.textMuted),
+          ),
         ],
       ),
     );

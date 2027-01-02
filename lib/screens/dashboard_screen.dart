@@ -5,6 +5,7 @@ import '../core/balance_mes.dart';
 import '../core/formatters.dart';
 import '../core/health_score_calculator.dart';
 import '../core/nivel_riesgo.dart';
+import '../core/proximos_pagos.dart';
 import '../core/theme.dart';
 import '../models/capacidad_mes.dart';
 import '../models/tarjeta_credito.dart';
@@ -26,7 +27,7 @@ import 'patrimonio_screen.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
 
 /// Inicio · sistema G (tablero Open Design): cabecera, héroe blanco con el
-/// reparto del ingreso, tiles de riesgo y salud, próximas cuotas y metas.
+/// reparto del ingreso, tiles de riesgo y salud, próximos pagos y metas.
 class DashboardScreen extends ConsumerStatefulWidget {
   final Function(int)? onNavigate;
   const DashboardScreen({super.key, this.onNavigate});
@@ -83,7 +84,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final totalCuentasCobrar = (totales['cuentas_cobrar'] as num).toDouble();
           final totalAhorros = (totales['total_ahorros'] as num).toDouble();
 
-          final proximasCuotas = data['proximas_cuotas'] as List<dynamic>;
+          final proximosPagos = agruparProximosPagos(
+              [for (final c in data['proximas_cuotas'] as List<dynamic>) Map<String, dynamic>.from(c as Map)]);
           final cuentasMora = data['cuentas_en_mora'] as List<dynamic>;
           final tarjetasData = data['tarjetas'] as List<dynamic>;
           final ahorros = data['ahorros'] as List<dynamic>;
@@ -239,22 +241,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                 const TarjetaPatrimonioNeto(),
 
-                // ── Próximas cuotas ──────────────────────────────────
-                if (proximasCuotas.isNotEmpty) ...[
+                // ── Próximos pagos de tarjeta ────────────────────────
+                if (proximosPagos.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   GSeccion(
-                    titulo: 'Próximas cuotas',
-                    accionLabel: 'Ver todas',
+                    titulo: 'Próximos pagos',
+                    accionLabel: 'Ver tarjetas',
                     onAccion: () => widget.onNavigate?.call(2),
                   ),
                   const SizedBox(height: 8),
-                  GLista(filas: [
-                    for (final c in proximasCuotas)
-                      _FilaCuota(
-                        cuota: Map<String, dynamic>.from(c),
-                        tarjetas: tarjetasData,
-                      ),
-                  ]),
+                  ProximosPagos(
+                    pagos: proximosPagos,
+                    onAbrir: (id) {
+                      for (final t in tarjetasData) {
+                        if ((t as Map)['id'] != id) continue;
+                        final tarjeta = TarjetaCredito.fromMap(Map<String, dynamic>.from(t));
+                        _abrirVista(TarjetaDetalleScreen(tarjeta: tarjeta));
+                        return;
+                      }
+                    },
+                  ),
                 ],
 
                 // ── Metas de ahorro ──────────────────────────────────
@@ -529,73 +535,6 @@ class _TileTocable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GTarjeta(onTap: onTap, child: child);
-  }
-}
-
-// ── Próximas cuotas ─────────────────────────────────────────────────────────
-
-class _FilaCuota extends ConsumerWidget {
-  final Map<String, dynamic> cuota;
-  final List<dynamic> tarjetas;
-
-  const _FilaCuota({required this.cuota, required this.tarjetas});
-
-  static const _mesesCorto = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final fechaStr = cuota['fecha_vencimiento']?.toString() ?? '';
-    final fecha = DateTime.tryParse(fechaStr);
-    final esHoy = fechaStr.startsWith(DateTime.now().toIso8601String().substring(0, 10));
-    final valor = (cuota['valor_cuota'] as num).toDouble();
-
-    return GFila(
-      leading: SizedBox(
-        width: 48,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(color: AppTheme.bgCardWarm, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(fecha == null ? '–' : '${fecha.day}',
-                  style: AppTheme.monoStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              Text(fecha == null ? '' : _mesesCorto[fecha.month - 1],
-                  style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-            ],
-          ),
-        ),
-      ),
-      titulo: cuota['compra_descripcion']?.toString() ?? '',
-      meta: cuota['nombre_tarjeta']?.toString() ?? cuota['banco']?.toString() ?? '',
-      trailing: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GCifra(formatCOP(valor)),
-          Text(
-            esHoy ? 'Hoy' : formatFecha(fechaStr),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: esHoy ? AppTheme.negColor : AppTheme.textMuted,
-            ),
-          ),
-        ],
-      ),
-      chevron: true,
-      onTap: () {
-        final tId = cuota['tarjeta_id'] as int?;
-        if (tId == null) return;
-        final idx = tarjetas.indexWhere((t) => (t as Map<String, dynamic>)['id'] == tId);
-        if (idx == -1) return;
-        final tarjetaObj = TarjetaCredito.fromMap(Map<String, dynamic>.from(tarjetas[idx] as Map));
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => TarjetaDetalleScreen(tarjeta: tarjetaObj)),
-        ).then((_) => ref.refrescarDatos());
-      },
-    );
   }
 }
 

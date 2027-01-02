@@ -145,9 +145,8 @@ class ResumenMensual {
       JOIN compras_tarjeta comp ON c.compra_id = comp.id
       JOIN tarjetas_credito t ON c.tarjeta_id = t.id
       WHERE c.estado = 'PENDIENTE'
-        AND date(c.fecha_vencimiento) BETWEEN date('now') AND date('now', '+45 days')
+        AND date(c.fecha_vencimiento) BETWEEN date('now', 'localtime') AND date('now', 'localtime', '+45 days')
       ORDER BY date(c.fecha_vencimiento) ASC
-      LIMIT 10
     ''');
 
     final data = <String, dynamic>{
