@@ -272,6 +272,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('al llegar desde una meta de Inicio su tarjeta queda a la vista', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      final ultimo = (await tester.runAsync(() async {
+        for (var i = 1; i <= 12; i++) {
+          await dbService.insert('bolsillos_ahorro', {'nombre': 'Meta $i', 'meta_monto': 1000.0});
+        }
+        return (await AhorrosDao.instance.getAhorros()).last;
+      }))!;
+      await tester.pumpWidget(ProviderScope(child: MaterialApp(home: AhorrosScreen(resaltarId: ultimo.id))));
+      await asentar(tester);
+      await asentar(tester);
+      expect(tester.getRect(find.text(ultimo.nombre)).top, inInclusiveRange(0, 2400 / 2.5 - 40));
+      await tester.pumpWidget(const SizedBox());
+      await asentar(tester);
+    });
+
     testWidgets('bolsillo externo permite retirar hacia una cuenta y revertir desde historial', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
@@ -305,7 +323,7 @@ void main() {
       expect(find.text('¿A qué cuenta vuelve?'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '100000');
       await tester.pump();
-      await tester.tap(find.text('Sin cuenta (no mover saldo)'));
+      await tester.tap(find.text('Elige una cuenta'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Bancolombia').last);
       await tester.pumpAndSettle();

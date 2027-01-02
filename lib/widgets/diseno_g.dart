@@ -500,9 +500,12 @@ class GPildora extends StatelessWidget {
 class GBarra extends StatelessWidget {
   final double valor;
   final Color? color;
+
+  /// Color del tramo vacío, para fondos donde el de siempre no se distingue.
+  final Color? fondo;
   final String? semantica;
 
-  const GBarra({super.key, required this.valor, this.color, this.semantica});
+  const GBarra({super.key, required this.valor, this.color, this.fondo, this.semantica});
 
   @override
   Widget build(BuildContext context) {
@@ -516,7 +519,7 @@ class GBarra extends StatelessWidget {
           value: v,
           minHeight: 6,
           color: color ?? AppTheme.primary,
-          backgroundColor: AppTheme.bgCardWarm,
+          backgroundColor: fondo ?? AppTheme.bgCardWarm,
         ),
       ),
     );

@@ -7,6 +7,7 @@ import '../widgets/modal_g.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../core/nivel_riesgo.dart';
+import '../core/nomina_prevista.dart';
 import '../core/resumen_mensual.dart';
 import '../core/formatters.dart';
 import '../core/health_score_calculator.dart';
@@ -42,6 +43,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
   double _liquidezActual = 0;
   double _liquidezSimulada = 0;
   bool _usoNominaEnSimulacion = false;
+  double _nominaPendiente = 0;
   double _maxCupoTarjeta = 0;
   double _cupoTotalTarjetas = 0;
   String? _nombreMejorTarjeta;
@@ -95,7 +97,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
 
   Widget _buildBody(Map<String, dynamic> data) {
     final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
-    final ingresosMes = (cap['ingresos_mes'] as num?)?.toDouble() ?? 0.0;
+    final ingresosMes = ((cap['ingresos_previstos'] ?? cap['ingresos_mes']) as num?)?.toDouble() ?? 0.0;
     final nominaBase = (cap['nomina_base'] as num?)?.toDouble() ?? 0.0;
     final ingresosExtra = (cap['ingresos_extraordinarios'] as num?)?.toDouble() ?? 0.0;
     final mostrarToggleNomina = nominaBase > 0 && (ingresosMes <= 0 || ingresosExtra > 0);
@@ -264,7 +266,8 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
 
     final data = dashData['data'] as Map<String, dynamic>;
     final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
-    final ingresosReales = (cap['ingresos_mes'] as num).toDouble();
+    // Lo recibido más la nómina que falta este mes.
+    final ingresosReales = ((cap['ingresos_previstos'] ?? cap['ingresos_mes']) as num).toDouble();
     final nominaBase = (cap['nomina_base'] as num?)?.toDouble() ?? 0.0;
     final ingresosExtra = (cap['ingresos_extraordinarios'] as num?)?.toDouble() ?? 0.0;
     final puedeUsarNomina = nominaBase > 0 && (ingresosReales <= 0 || ingresosExtra > 0);
@@ -318,6 +321,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
             'capacidad_crediticia': {
               ...cap,
               'ingresos_mes': ingresos,
+              'ingresos_previstos': ingresos,
               'liquidez_disponible': liquidezBase,
               'porcentaje_endeudamiento': pctEndeudamiento,
               'nivel_riesgo': NivelRiesgo.desdePorcentaje(pctEndeudamiento).codigo,
@@ -363,6 +367,7 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
     _liquidezActual = liquidezBase;
     _liquidezSimulada = newLiquidez;
     _usoNominaEnSimulacion = usarNomina;
+    _nominaPendiente = usarNomina ? 0 : (cap['nomina_pendiente'] as num?)?.toDouble() ?? 0;
     _hayTarjetas = activas.isNotEmpty;
     _maxCupoTarjeta = maxCupo;
     _cupoTotalTarjetas = cupoTotal;
@@ -443,6 +448,10 @@ class _SimuladorFinancieroScreenState extends ConsumerState<SimuladorFinancieroS
                     'Calculado usando tu nómina base (${formatCOP(_ingresosActuales)}/mes).',
                     style: AppTheme.cuerpoSecundario,
                   ),
+                ],
+                if (_nominaPendiente > 0) ...[
+                  const SizedBox(height: 4),
+                  Text('${notaNomina(_nominaPendiente)}.', style: AppTheme.cuerpoSecundario),
                 ],
               ],
             ),

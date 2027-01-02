@@ -1,5 +1,10 @@
 import 'cuota_amortizacion.dart';
 
+/// Parte ya pagada de una compra (0 a 1). [cuotaActual] es la próxima por pagar,
+/// así que pagadas van [cuotaActual] − 1.
+double avanceCuotas(int cuotaActual, int numCuotas) =>
+    numCuotas > 0 ? ((cuotaActual - 1) / numCuotas).clamp(0.0, 1.0) : 0.0;
+
 class CompraTarjeta {
   final int id;
   final int tarjetaId;

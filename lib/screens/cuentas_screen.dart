@@ -259,7 +259,7 @@ class _CuentasScreenState extends ConsumerState<CuentasScreen> {
               children: [
                 GCabeceraSecundaria(
                   titulo: 'Cuentas',
-                  tooltipVolver: 'Volver a Más',
+                  tooltipVolver: 'Volver',
                   onVolver: () => Navigator.maybePop(context),
                 ),
                 const SizedBox(height: 8),

@@ -1,3 +1,5 @@
+import '../core/flujo_caja.dart' show diaDelMes;
+
 class GastoFijo {
   final int id;
   final int categoriaId;
@@ -47,6 +49,17 @@ class GastoFijo {
 
   /// Compra con tarjeta detectada por un aviso (ver `ReglasMes.conTarjeta`).
   bool get conTarjeta => (notas ?? '').startsWith('Auto-detectado · TC ');
+
+  /// ¿Es un gasto fijo que aún no se paga en [mes] ('yyyy-MM')?
+  bool pendienteEn(String mes) => esFijo == 1 && !(fechaUltimoPago ?? '').startsWith(mes);
+
+  /// Fecha ('yyyy-MM-dd') con que se muestra en [mes]: si sigue pendiente, su día
+  /// de pago de ese mes; [fechaUltimoPago] sería la del mes anterior.
+  String fechaEn(String mes) {
+    if (!pendienteEn(mes)) return fechaUltimoPago ?? mesReferencia;
+    final partes = mes.split('-');
+    return diaDelMes(int.parse(partes[0]), int.parse(partes[1]), diaPago).toIso8601String().substring(0, 10);
+  }
 
   /// True si el gasto tiene monto estimado / variable.
   bool get esEstimado => montoEstimado == 1;

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/datos_version_provider.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
-import '../core/local_repository.dart';
 import '../providers/ingresos_provider.dart';
 import '../providers/gastos_provider.dart';
 import '../providers/balance_provider.dart';
@@ -12,14 +11,15 @@ import '../core/balance_mes.dart';
 import '../models/ingreso.dart';
 import '../models/gasto_fijo.dart';
 import '../widgets/diseno_g.dart';
-import '../widgets/dialogo_g.dart';
 import 'ingresos_screen.dart';
 import 'gastos_screen.dart';
+import 'historial_movimientos_screen.dart';
 
 part 'movimientos/movimientos_widgets.dart';
 
 /// Movimientos · tablero Open Design: cabecera del mes, entradas y salidas,
-/// filtro por tipo y lista agrupada por día («Hoy» o fecha larga).
+/// filtro por tipo y lista agrupada por día («Hoy» o fecha larga). Solo es para
+/// ver: editar o eliminar se hace en Gastos o Ingresos, a donde lleva cada fila.
 class MovimientosScreen extends ConsumerStatefulWidget {
   const MovimientosScreen({super.key});
 
@@ -63,6 +63,12 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
                 child: GCabecera(
                   eyebrow: '${_meses[ahora.month - 1]} ${ahora.year}',
                   titulo: 'Movimientos',
+                  accion: GIconoBoton(
+                    icono: Icons.history_rounded,
+                    tooltip: 'Ver otros meses',
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const HistorialMovimientosScreen())),
+                  ),
                 ),
               ),
             ),
@@ -161,6 +167,7 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
 
   /// Combina ingresos y gastos, filtra por tipo, ordena por fecha y agrupa por día.
   List<Object> _buildMovimientos(List<Ingreso> ingresos, List<GastoFijo> gastos, List<Map<String, dynamic>> pagos) {
+    final mes = _mesActual();
     final all = <_TxItem>[
       ...ingresos.map((i) => _TxItem(
         id: 'i${i.id}',
@@ -175,13 +182,10 @@ class _MovimientosScreenState extends ConsumerState<MovimientosScreen> {
       ...gastos.map((g) => _TxItem(
         id: 'g${g.id}',
         nombre: g.nombre,
-        categoria: g.conTarjeta
-            ? 'Con tarjeta, se resta al pagarla'
-            : g.esFijo == 1 && !(g.fechaUltimoPago ?? '').startsWith(_mesActual())
-                ? 'Por pagar'
-                : g.categoriaNombre ?? 'Gasto',
+        categoria: g.conTarjeta ? 'Con tarjeta, se resta al pagarla' : g.categoriaNombre ?? 'Gasto',
+        porPagar: !g.conTarjeta && g.pendienteEn(mes),
         monto: g.monto,
-        fecha: g.fechaUltimoPago ?? g.mesReferencia,
+        fecha: g.fechaEn(mes),
         isIngreso: false,
         color: g.categoriaColor,
         gasto: g,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../core/formatters.dart';
 import '../core/nivel_riesgo.dart';
+import '../core/nomina_prevista.dart';
 import '../providers/dashboard_provider.dart';
 import '../core/csv_exporter.dart';
 import '../core/dao/cuentas_dao.dart';
@@ -44,6 +45,8 @@ class ReporteDetalladoView extends ConsumerWidget {
           final totalEgresos = gastosFijos + cuotasTarj + suscripciones;
           final liquidez = (cap['liquidez_disponible'] as num).toDouble();
           final pctEndeudamiento = (cap['porcentaje_endeudamiento'] as num).toDouble();
+
+          final nominaPendiente = (cap['nomina_pendiente'] as num?)?.toDouble() ?? 0.0;
 
           final totales = data['totales'] as Map<String, dynamic>;
           final totalDeudaTarjetas = (totales['deuda_tarjetas'] as num).toDouble();
@@ -184,6 +187,10 @@ class ReporteDetalladoView extends ConsumerWidget {
                       },
                       icono: Icons.analytics_outlined,
                     ),
+                    if (nominaPendiente > 0) ...[
+                      const SizedBox(height: 6),
+                      Text(notaNomina(nominaPendiente), style: AppTheme.cuerpoSecundario),
+                    ],
                   ],
                 ),
               ),

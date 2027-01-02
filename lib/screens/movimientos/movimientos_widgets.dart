@@ -32,6 +32,7 @@ class _ResumenMovimientos extends StatelessWidget {
               valor: '+${formatCOP(entradas)}',
               color: AppTheme.posColor,
               tamano: 18,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IngresosScreen())),
             ),
           ),
           const SizedBox(width: 12),
@@ -40,6 +41,7 @@ class _ResumenMovimientos extends StatelessWidget {
               etiqueta: 'Salidas',
               valor: formatCOP(salidas),
               tamano: 18,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GastosScreen())),
             ),
           ),
         ],
@@ -70,75 +72,56 @@ class _TxDateHeader extends StatelessWidget {
   }
 }
 
-// ── Fila de movimiento (.li con .kind, .amt y eliminar bare) ─────────────────
+// ── Fila de movimiento (.li con .kind y .amt) ────────────────────────────────
 
-class _TransactionRow extends ConsumerWidget {
+class _TransactionRow extends StatelessWidget {
   final _TxItem tx;
   const _TransactionRow({required this.tx});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final color = tx.isIngreso ? AppTheme.posColor : AppTheme.textPrimary;
+  Widget build(BuildContext context) {
+    final cifra = GCifra(
+      '${tx.isIngreso ? '+' : '−'}${formatCOP(tx.monto)}',
+      color: tx.isIngreso ? AppTheme.posColor : tx.porPagar ? AppTheme.textSecondary : AppTheme.textPrimary,
+      tamano: 15,
+      peso: FontWeight.w700,
+    );
 
     return GFila(
       leading: GIcono(
         tx.esPagoTarjeta
             ? Icons.credit_card_rounded
-            : tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-        tono: tx.isIngreso ? GTono.entrada : GTono.neutral,
+            : tx.porPagar
+                ? Icons.schedule_rounded
+                : tx.isIngreso ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+        tono: tx.isIngreso ? GTono.entrada : tx.porPagar ? GTono.alerta : GTono.neutral,
       ),
       titulo: tx.nombre,
       meta: '${tx.esPagoTarjeta ? 'Pago de tarjeta' : tx.isIngreso ? 'Ingreso' : 'Gasto'} · ${tx.categoria}',
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GCifra(
-            '${tx.isIngreso ? '+' : '−'}${formatCOP(tx.monto)}',
-            color: color,
-            tamano: 15,
-            peso: FontWeight.w700,
-          ),
-          if (!tx.esPagoTarjeta) IconButton(
-            tooltip: 'Eliminar ${tx.nombre}',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _eliminar(context, ref),
-            icon: Icon(Icons.delete_outline_rounded, color: AppTheme.textMuted, size: 20),
-          ),
-        ],
-      ),
-      onTap: tx.esPagoTarjeta ? null : () => _editar(context, ref),
+      trailing: !tx.porPagar
+          ? cifra
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                cifra,
+                const SizedBox(height: 2),
+                Text('Por pagar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.warnColor)),
+              ],
+            ),
+      onTap: tx.esPagoTarjeta ? null : () => _abrir(context),
     );
   }
 
-  void _editar(BuildContext context, WidgetRef ref) {
-    final Widget? hoja = tx.isIngreso && tx.ingreso != null
-        ? FormIngreso(ingreso: tx.ingreso, onSave: (_) => ref.refrescarDatos())
-        : (!tx.isIngreso && tx.gasto != null)
-            ? FormGasto(gastoExistente: tx.gasto, onSave: (_) => ref.refrescarDatos())
-            : null;
-    if (hoja == null) return;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => hoja,
-    );
-  }
-
-  Future<void> _eliminar(BuildContext context, WidgetRef ref) async {
-    final ok = await mostrarConfirmarBorrado(
-      context,
-      titulo: '¿Eliminar este movimiento?',
-      detalle: '${tx.nombre} · ${formatCOP(tx.monto)}',
-    );
-    if (ok != true) return;
-    if (tx.isIngreso && tx.ingreso != null) {
-      await LocalRepository.instance.deleteIngreso(tx.ingreso!.id);
-    } else if (!tx.isIngreso && tx.gasto != null) {
-      await LocalRepository.instance.deleteGastoFijo(tx.gasto!.id);
-    }
-    ref.refrescarDatos();
-  }
+  /// Lleva a la vista del movimiento, colocada en su fila.
+  void _abrir(BuildContext context) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => tx.isIngreso
+              ? IngresosScreen(resaltarId: tx.ingreso?.id)
+              : GastosScreen(resaltarId: tx.gasto?.id),
+        ),
+      );
 }
 
 // ── Estado vacío (textos del tablero por filtro) ─────────────────────────────
@@ -187,6 +170,9 @@ class _TxItem {
   final String fecha;
   final bool isIngreso;
   final bool esPagoTarjeta;
+
+  /// Gasto fijo que aún no se marca como pagado este mes.
+  final bool porPagar;
   final String? color;
   final Ingreso? ingreso;
   final GastoFijo? gasto;
@@ -199,6 +185,7 @@ class _TxItem {
     required this.fecha,
     required this.isIngreso,
     this.esPagoTarjeta = false,
+    this.porPagar = false,
     this.color,
     this.ingreso,
     this.gasto,

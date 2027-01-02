@@ -344,15 +344,21 @@ class _FlujoCajaScreenState extends ConsumerState<FlujoCajaScreen> {
       };
 
   Future<void> _editarNomina(DatosFlujo d) async {
-    final guardado = await showModalBottomSheet<bool>(
+    final guardado = await mostrarEditarNomina(context, actual: d.nomina, sugerida: d.nominaSugerida);
+    if (guardado && mounted) ref.refrescarDatos();
+  }
+}
+
+/// Hoja para cambiar el monto y los días de la nómina; true si se guardó.
+Future<bool> mostrarEditarNomina(BuildContext context,
+        {required List<IngresoEsperado> actual, double sugerida = 0}) async =>
+    await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _FormNomina(actual: d.nomina, sugerida: d.nominaSugerida),
-    );
-    if (guardado == true && mounted) ref.refrescarDatos();
-  }
-}
+      builder: (_) => _FormNomina(actual: actual, sugerida: sugerida),
+    ) ==
+    true;
 
 class _FormNomina extends StatefulWidget {
   final List<IngresoEsperado> actual;

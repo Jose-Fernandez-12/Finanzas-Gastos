@@ -118,12 +118,13 @@ void main() {
       expect((b.entradas, b.salidas), (3000, 2000)); // la diferencia cuenta como salida
     });
 
-    test('un gasto fijo sin pagar no resta, pero se aparta del libre por día', () async {
+    test('un gasto fijo sin pagar no resta, pero se espera en el mes', () async {
       await abiertaElMesPasado();
       final id = await gasto('Internet', 100, fijo: 1);
       await db.update('gastos_fijos', {'fecha_ultimo_pago': null}, where: 'id = ?', whereArgs: [id]);
       var b = await balance();
-      expect((b.gastos, b.porPagar, b.libreDiario(9)), (0, 100, 100));
+      expect((b.gastos, b.porPagar, b.disponible), (0, 100, 1000));
+      expect((b.gastosPrevistos, b.pagosTarjetaPrevistos), (100, 0));
       await repo.pagarGastoFijo(id, cuentaId: banco);
       b = await balance();
       expect((b.gastos, b.porPagar, b.porClasificar, b.disponible), (100, 0, 0, 900));
