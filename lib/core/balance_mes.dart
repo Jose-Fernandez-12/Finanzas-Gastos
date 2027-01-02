@@ -76,7 +76,6 @@ class BalanceMes {
 
   /// Cómo cerraría el mes: lo que ya pasó más lo que falta.
   double get entradasPrevistas => entradas + nominaPendiente;
-  double get salidasPrevistas => salidas + porPagar;
   double get gastosPrevistos => otrasSalidas + porPagar - tarjetaPorPagar;
   double get pagosTarjetaPrevistos => pagosTarjeta + tarjetaPorPagar;
 

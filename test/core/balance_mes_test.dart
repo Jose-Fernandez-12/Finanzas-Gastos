@@ -124,7 +124,7 @@ void main() {
       await db.update('gastos_fijos', {'fecha_ultimo_pago': null}, where: 'id = ?', whereArgs: [id]);
       var b = await balance();
       expect((b.gastos, b.porPagar, b.disponible), (0, 100, 1000));
-      expect((b.gastosPrevistos, b.pagosTarjetaPrevistos, b.salidasPrevistas), (100, 0, 100));
+      expect((b.gastosPrevistos, b.pagosTarjetaPrevistos), (100, 0));
       await repo.pagarGastoFijo(id, cuentaId: banco);
       b = await balance();
       expect((b.gastos, b.porPagar, b.porClasificar, b.disponible), (100, 0, 0, 900));

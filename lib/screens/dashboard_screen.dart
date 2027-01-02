@@ -20,7 +20,6 @@ import 'cuentas_cobrar_screen.dart';
 import 'cuentas_screen.dart';
 import 'dashboard/inicio_widgets_tablero.dart';
 import 'flujo_caja_screen.dart';
-import 'gastos_mes_screen.dart';
 import 'gastos_screen.dart';
 import 'ingresos_screen.dart';
 import 'patrimonio_screen.dart';
@@ -37,12 +36,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  Future<void> _verSalidas(BuildContext context) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const GastosMesScreen()));
-    // Desde ahí se pueden aclarar correcciones y editar gastos.
-    if (mounted) ref.refrescarDatos();
-  }
-
   /// Cada cifra del héroe abre su vista; las tarjetas son la pestaña Finanzas.
   Future<void> _abrirDestino(DestinoHero destino) async {
     final Widget vista;
@@ -94,7 +87,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final balance = data['balance'] as BalanceMes?;
 
           final ingresos = cap.ingresos;
-          final nominaPendiente = balance?.nominaPendiente ?? cap.nominaPendiente;
           final liquidez = cap.liquidez;
           final cuotas = cap.cuotasTarjetas;
           final gastos = cap.egresos - cuotas;
@@ -200,38 +192,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
                   ),
                   if (ingresos > 0) const LiquidezSeisMeses(),
-                  const SizedBox(height: 12),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: GEstadistica(
-                            etiqueta: nominaPendiente >= 1 ? 'Ingresos previstos' : 'Ingresos',
-                            valor: formatCOP(balance?.entradasPrevistas ?? cap.ingresosPrevistos),
-                            color: AppTheme.posColor,
-                            tamano: 18,
-                            onTap: () => Navigator.push(context,
-                                MaterialPageRoute(builder: (_) => const IngresosScreen())),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: GEstadistica(
-                            etiqueta: balance == null
-                                ? 'Gastos y cuotas'
-                                : balance.porPagar >= 1
-                                    ? 'Salidas previstas'
-                                    : 'Salidas',
-                            valor: formatCOP(balance?.salidasPrevistas ?? cap.egresos),
-                            color: AppTheme.negColor,
-                            tamano: 18,
-                            onTap: () => _verSalidas(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ] else ...[
                   const SizedBox(height: 12),
                   _TileEndeudamiento(
