@@ -164,6 +164,32 @@ void main() {
     expect(find.text('de ${formatCOP(1400)}'), findsOneWidget);
     expect(find.byType(GBarra), findsNWidgets(3));
     expect(find.textContaining('Libre por día'), findsNothing);
+    // Sin movimientos repetiría «Disponible hoy».
+    expect(find.text('Al empezar'), findsNothing);
+    expect(find.text(formatCOP(500)), findsOneWidget);
+  });
+
+  testWidgets('el héroe muestra «Al empezar» cuando ya hubo movimientos', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: HeroDisponible(
+          balance: BalanceMes(
+            disponible: 400,
+            inicioMes: 500,
+            antes: 0,
+            empezoEsteMes: false,
+            ingresos: 0,
+            gastos: 100,
+            gastosSinIdentificar: 0,
+            pagosTarjeta: 0,
+            porClasificar: 0,
+            porPagar: 0,
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Al empezar'), findsOneWidget);
+    expect(find.text(formatCOP(500)), findsOneWidget);
   });
 
   group('pantalla de Ingresos', () {

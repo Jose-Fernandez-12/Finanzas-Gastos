@@ -28,7 +28,8 @@ class HeroDisponible extends StatelessWidget {
     final b = balance;
     final negativo = b.disponible < 0;
     final datos = [
-      if (b.apertura.abs() >= 1)
+      // Sin movimientos sería la misma cifra de «Disponible hoy».
+      if (b.apertura.abs() >= 1 && (b.apertura - b.disponible).abs() >= 1)
         _DatoHero(icono: Icons.flag_rounded, etiqueta: 'Al empezar', monto: b.apertura, color: AppTheme.heroMuted),
       _DatoHero(
         icono: Icons.south_west_rounded,
@@ -76,20 +77,22 @@ class HeroDisponible extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        for (var i = 0; i < datos.length; i += 2) ...[
+        // Con un número impar, la primera celda ocupa toda la fila.
+        for (var i = 0; i < datos.length; i += i == 0 && datos.length.isOdd ? 1 : 2) ...[
           if (i > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: datos[i]),
-                if (i + 1 < datos.length) ...[
+          if (i == 0 && datos.length.isOdd)
+            datos[i]
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: datos[i]),
                   const SizedBox(width: 10),
                   Expanded(child: datos[i + 1]),
                 ],
-              ],
+              ),
             ),
-          ),
         ],
       ],
     );
