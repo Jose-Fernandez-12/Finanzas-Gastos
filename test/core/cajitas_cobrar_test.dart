@@ -305,7 +305,7 @@ void main() {
       expect(find.text('¿A qué cuenta vuelve?'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '100000');
       await tester.pump();
-      await tester.tap(find.text('Sin cuenta (no mover saldo)'));
+      await tester.tap(find.text('Elige una cuenta'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Bancolombia').last);
       await tester.pumpAndSettle();

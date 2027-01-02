@@ -218,11 +218,17 @@ class _HojaMovimientoAhorro extends StatefulWidget {
 }
 
 class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
+  static const _sinCuenta = 0;
+
   final _montoCtrl = TextEditingController();
+
+  /// Null = aún no elige. Hay que elegir, aunque sea [_sinCuenta]: si no, el
+  /// aporte se guardaba sin mover el saldo y no aparecía en Inicio.
   int? _cuentaSeleccionadaId;
   bool _guardando = false;
 
   bool get _esCajita => widget.bolsillo.cuentaId != null;
+  bool get _faltaCuenta => !_esCajita && widget.cuentas.isNotEmpty && _cuentaSeleccionadaId == null;
 
   @override
   void dispose() {
@@ -232,7 +238,7 @@ class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
 
   Future<void> _guardar() async {
     final monto = double.tryParse(_montoCtrl.text) ?? 0;
-    if (monto <= 0 || _guardando) return;
+    if (monto <= 0 || _guardando || _faltaCuenta) return;
     if (widget.esRetiro && monto > widget.bolsillo.montoActual + 0.005) return;
     setState(() => _guardando = true);
     try {
@@ -240,7 +246,7 @@ class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
         'monto': widget.esRetiro ? -monto : monto,
         'fecha': DateTime.now().toIso8601String().split('T')[0],
         'descripcion': widget.esRetiro ? 'Retiro manual' : 'Aporte manual',
-        'cuenta_id': _esCajita ? null : _cuentaSeleccionadaId,
+        'cuenta_id': _esCajita || _cuentaSeleccionadaId == _sinCuenta ? null : _cuentaSeleccionadaId,
       });
       if (mounted) Navigator.pop(context);
       widget.onGuardado();
@@ -325,15 +331,12 @@ class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
               etiqueta: widget.esRetiro ? '¿A qué cuenta vuelve?' : '¿De qué cuenta sale?',
               child: DropdownButtonFormField<int?>(
                 initialValue: _cuentaSeleccionadaId,
+                hint: Text('Elige una cuenta', style: TextStyle(color: AppTheme.textMuted)),
                 isExpanded: true,
                 decoration: GEntrada.texto(),
                 dropdownColor: AppTheme.bgCard,
                 style: TextStyle(color: AppTheme.textPrimary),
                 items: [
-                  const DropdownMenuItem<int?>(
-                    value: null,
-                    child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis),
-                  ),
                   for (final c in widget.cuentas)
                     DropdownMenuItem<int?>(
                       value: c['id'] as int,
@@ -342,6 +345,10 @@ class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                  const DropdownMenuItem<int?>(
+                    value: _sinCuenta,
+                    child: Text('Sin cuenta (no mover saldo)', overflow: TextOverflow.ellipsis),
+                  ),
                 ],
                 onChanged: (v) => setState(() => _cuentaSeleccionadaId = v),
               ),
@@ -352,7 +359,7 @@ class _HojaMovimientoAhorroState extends State<_HojaMovimientoAhorro> {
             textoSecundario: 'Cancelar',
             onSecundario: () => Navigator.pop(context),
             textoPrincipal: widget.esRetiro ? 'Retirar' : 'Abonar',
-            onPrincipal: montoValido && !_guardando ? _guardar : null,
+            onPrincipal: montoValido && !_faltaCuenta && !_guardando ? _guardar : null,
             cargando: _guardando,
           ),
         ],

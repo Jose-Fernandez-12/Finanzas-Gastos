@@ -486,7 +486,12 @@ void main() {
       await tester.enterText(find.byType(TextField), '250000');
       await tester.pump();
 
-      await tester.tap(find.text('Sin cuenta (no mover saldo)'));
+      // Sin elegir cuenta no se puede guardar: el saldo quedaría sin mover.
+      await tester.tap(find.text('Abonar'));
+      await asentar(tester);
+      expect(await tester.runAsync(() => db.query('SELECT * FROM aportes_ahorro')), isEmpty);
+
+      await tester.tap(find.text('Elige una cuenta'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Bancolombia').last);
       await tester.pumpAndSettle();
