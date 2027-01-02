@@ -66,7 +66,8 @@ HealthScore calculateHealthScore(Map<String, dynamic> data) {
   final cap = data['capacidad_crediticia'] as Map<String, dynamic>;
   final totales = data['totales'] as Map<String, dynamic>;
 
-  final double ingresos      = (cap['ingresos_mes'] as num?)?.toDouble() ?? 0.0;
+  // Con la nómina que falta por llegar: si no, el puntaje era 0 hasta el primer pago.
+  final double ingresos      = ((cap['ingresos_previstos'] ?? cap['ingresos_mes']) as num?)?.toDouble() ?? 0.0;
   final double gastosFijos   = (cap['total_gastos_fijos'] as num?)?.toDouble() ?? 0.0;
   final double cuotasTarj    = (cap['cuotas_tarjetas_mes'] as num?)?.toDouble() ?? 0.0;
   final double pctDeuda      = (cap['porcentaje_endeudamiento'] as num?)?.toDouble() ?? 0.0;

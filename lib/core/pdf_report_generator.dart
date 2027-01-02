@@ -126,7 +126,7 @@ class PdfReportGenerator {
                           pw.Container(
                             padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: pw.BoxDecoration(color: switch (NivelRiesgo.desdePorcentaje(pctEndeudamiento)) { NivelRiesgo.alto => gastosColor, NivelRiesgo.medio => deudaColor, NivelRiesgo.bajo => ingresosColor }, borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6))),
-                            child: pw.Text('Nivel de Endeudamiento: ${pctEndeudamiento.toStringAsFixed(1)}%', style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 10)),
+                            child: pw.Text('Nivel de Endeudamiento: ${pctEndeudamiento.toStringAsFixed(1)}%${((cap['nomina_pendiente'] as num?) ?? 0) > 0 ? ' (con nómina por llegar)' : ''}', style: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold, fontSize: 10)),
                           ),
                         ],
                       ),

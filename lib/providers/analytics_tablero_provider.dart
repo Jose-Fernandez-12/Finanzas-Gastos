@@ -11,6 +11,10 @@ import 'datos_version_provider.dart';
 class AnaliticaTableroDatos {
   final ResumenMes mes;
 
+  /// [mes] contando la nómina que falta por llegar (igual a [mes] si no falta).
+  final ResumenMes previsto;
+  final double nominaPendiente;
+
   /// Hasta 6 meses terminando en [mes], desde el primero con datos.
   final List<ResumenMes> historia;
   final List<CategoriaGasto> categorias; // todos los gastos
@@ -37,6 +41,8 @@ class AnaliticaTableroDatos {
 
   const AnaliticaTableroDatos({
     required this.mes,
+    ResumenMes? previsto,
+    this.nominaPendiente = 0,
     required this.historia,
     required this.categorias,
     required this.categoriasHabituales,
@@ -53,7 +59,7 @@ class AnaliticaTableroDatos {
     required this.interesMesCuotas,
     required this.interesPendiente,
     required this.diasRestantes,
-  });
+  }) : previsto = previsto ?? mes;
 }
 
 double _num(Object? v) => (v as num?)?.toDouble() ?? 0;
@@ -65,9 +71,9 @@ final analiticaTableroProvider = FutureProvider.autoDispose.family<AnaliticaTabl
   final db = DatabaseService.instance;
   final resumen = ResumenMensual.instance;
 
-  ResumenMes desdeCap(String m, Map<String, dynamic> c) => ResumenMes(
+  ResumenMes desdeCap(String m, Map<String, dynamic> c, {String ingresos = 'ingresos_mes'}) => ResumenMes(
         mes: m,
-        ingresos: _num(c['ingresos_mes']),
+        ingresos: _num(c[ingresos]),
         gastos: _num(c['total_gastos_fijos']) + _num(c['total_suscripciones']),
         extraordinarios: _num(c['gastos_extraordinarios']),
         cuotas: _num(c['cuotas_tarjetas_mes']),
@@ -111,6 +117,8 @@ final analiticaTableroProvider = FutureProvider.autoDispose.family<AnaliticaTabl
   final hoy = DateTime.now();
   return AnaliticaTableroDatos(
     mes: desdeCap(mes, cap),
+    previsto: desdeCap(mes, cap, ingresos: 'ingresos_previstos'),
+    nominaPendiente: _num(cap['nomina_pendiente']),
     historia: conDatos,
     categorias: CategoriaGasto.agrupar(gastos.filas),
     categoriasHabituales: CategoriaGasto.agrupar(gastos.habituales),

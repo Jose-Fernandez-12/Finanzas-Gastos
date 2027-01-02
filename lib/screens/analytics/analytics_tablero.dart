@@ -8,6 +8,7 @@ import '../../core/analitica_tablero.dart';
 import '../../core/database_service.dart';
 import '../../core/formatters.dart';
 import '../../core/nivel_riesgo.dart';
+import '../../core/nomina_prevista.dart';
 import '../../core/reglas_mes.dart';
 import '../../core/theme.dart';
 import '../../providers/analytics_profile_provider.dart';
@@ -384,7 +385,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
     return _Modulo(
       titulo: 'Salud financiera',
       hijos: [
-        if (mes.ingresos <= 0)
+        if (d.previsto.ingresos <= 0)
           const _Texto('Registra los ingresos del mes para calcular tu salud financiera.')
         else ...[
           Center(child: _Anillo(valor: s.score / 100, etiqueta: '${s.score}')),
@@ -412,20 +413,21 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
             ),
           _Texto('Endeudamiento ${d.endeudamiento.round()}% (riesgo ${nivel.label.toLowerCase()}): lo que se va en cuotas. '
               'Sumando los gastos, se te va el ${d.comprometido.round()}% de lo que entra.'),
+          if (d.nominaPendiente > 0) _Texto('${notaNomina(d.nominaPendiente)}.'),
         ],
       ],
     );
   }
 
   Widget _ahorroYLibre() {
-    final ahorro = mes.ingresos > 0 ? mes.liquidez / mes.ingresos * 100 : 0.0;
-    final libreDia = math.max(0.0, mes.liquidez) / math.max(1, d.diasRestantes);
+    final ahorro = d.previsto.ingresos > 0 ? d.previsto.liquidez / d.previsto.ingresos * 100 : 0.0;
+    final libreDia = math.max(0.0, d.previsto.liquidez) / math.max(1, d.diasRestantes);
     final tiles = [
       if (widget.modulos.contains(AnalyticsModuleIds.eficienciaAhorro))
         _Tarjeta(
           titulo: 'Tasa de ahorro',
           cifra: '${ahorro.round()}%',
-          detalle: 'Te quedan ${mes.liquidez < 0 ? '−' : ''}${formatCOP(mes.liquidez.abs())} de lo que entró',
+          detalle: 'Te quedan ${d.previsto.liquidez < 0 ? '−' : ''}${formatCOP(d.previsto.liquidez.abs())} de lo que ${d.nominaPendiente > 0 ? 'entra' : 'entró'}',
           color: ahorro >= 20 ? AppTheme.posColor : ahorro >= 10 ? AppTheme.warnColor : AppTheme.negColor,
         ),
       if (widget.modulos.contains(AnalyticsModuleIds.termometro) && d.diasRestantes > 0)
@@ -450,11 +452,11 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
   }
 
   Widget _diasDeTrabajo() {
-    final dias = diasTrabajo(ingresos: mes.ingresos, gastos: mes.gastos, cuotas: mes.cuotas);
+    final dias = diasTrabajo(ingresos: d.previsto.ingresos, gastos: d.previsto.gastos, cuotas: d.previsto.cuotas);
     return _Modulo(
       titulo: 'Días de trabajo para tus obligaciones',
       hijos: [
-        if (mes.ingresos <= 0)
+        if (d.previsto.ingresos <= 0)
           const _Texto('Aún no hay ingresos este mes.')
         else ...[
           _Reparto([
@@ -468,6 +470,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
           _FilaDias(AppTheme.segLibre, '${dias.libres.toStringAsFixed(1).replaceAll('.', ',')} días', 'Libres'),
           const SizedBox(height: AppTheme.espacioSm),
           _Texto('Ingreso diario: ${formatCOP(dias.ingresoDiario)}'),
+          if (d.nominaPendiente > 0) _Texto('${notaNomina(d.nominaPendiente)}.'),
         ],
       ],
     );
@@ -475,7 +478,7 @@ class _ModulosAnaliticaTableroState extends State<ModulosAnaliticaTablero> {
 
   Widget _deuda() {
     final hoy = mesActual();
-    final proy = proyectarDeuda(d.capitalPorMes, mesActual: hoy, abono: math.max(0.0, mes.liquidez) * _extraPct / 100);
+    final proy = proyectarDeuda(d.capitalPorMes, mesActual: hoy, abono: math.max(0.0, d.previsto.liquidez) * _extraPct / 100);
     final ahorrados = proy.mesesSinAbono - proy.mesesConAbono;
     return _Modulo(
       titulo: 'Camino a cero deuda',

@@ -1,4 +1,5 @@
 import 'database_service.dart';
+import 'nomina_prevista.dart';
 import 'reglas_extracto.dart';
 import 'reglas_mes.dart';
 
@@ -39,6 +40,12 @@ class BalanceMes {
   final double porClasificar;
   final double porPagar;
 
+  /// Parte de [porPagar] que son cuotas de tarjeta; el resto son gastos.
+  final double tarjetaPorPagar;
+
+  /// Quincenas que faltan por llegar este mes.
+  final double nominaPendiente;
+
   const BalanceMes({
     required this.disponible,
     required this.inicioMes,
@@ -52,6 +59,8 @@ class BalanceMes {
     this.cobrosRecibidos = 0.0,
     required this.porClasificar,
     required this.porPagar,
+    this.tarjetaPorPagar = 0.0,
+    this.nominaPendiente = 0.0,
   });
 
   /// Lo que había al empezar el mes, más las cuentas que se abrieron con saldo.
@@ -65,11 +74,11 @@ class BalanceMes {
   double get entradas => ingresos + cobrosRecibidos + (_gastosNetos < 0 ? -_gastosNetos : 0);
   double get salidas => otrasSalidas + pagosTarjeta + aportesAhorro;
 
-  /// Lo que se puede gastar cada día sin tocar lo que falta por pagar este mes.
-  double libreDiario(int diasRestantes) {
-    final libre = disponible - porPagar;
-    return diasRestantes > 0 && libre > 0 ? libre / diasRestantes : 0;
-  }
+  /// Cómo cerraría el mes: lo que ya pasó más lo que falta.
+  double get entradasPrevistas => entradas + nominaPendiente;
+  double get salidasPrevistas => salidas + porPagar;
+  double get gastosPrevistos => otrasSalidas + porPagar - tarjetaPorPagar;
+  double get pagosTarjetaPrevistos => pagosTarjeta + tarjetaPorPagar;
 
   /// Fecha ('yyyy-MM-dd') desde la que las cuentas llevan registro; null si no se usan.
   static Future<String?> inicioRegistro() async {
@@ -165,14 +174,13 @@ class BalanceMes {
         "AND m.tipo = 'TRANSFER_IN' AND substr(m.fecha, 1, 7) = ?",
         [mes]);
 
-    var porPagar = (await fijosPorPagar(mes)).fold<double>(0, (a, g) => a + _num(g['monto']));
-    for (final q in await cuotasPorPagar(mes)) {
-      porPagar += _num(q['monto']);
-    }
-    porPagar += await suma(
-        "SELECT COALESCE(SUM(monto), 0) FROM suscripciones WHERE activa = 1 AND tarjeta_id IS NULL "
-        "AND frecuencia NOT IN ('Anual', 'Semanal') AND COALESCE(substr(fecha_ultimo_cobro, 1, 7), '') <> ?",
-        [mes]);
+    final gastosPorPagar = (await fijosPorPagar(mes)).fold<double>(0, (a, g) => a + _num(g['monto'])) +
+        await suma(
+            "SELECT COALESCE(SUM(monto), 0) FROM suscripciones WHERE activa = 1 AND tarjeta_id IS NULL "
+            "AND frecuencia NOT IN ('Anual', 'Semanal') AND COALESCE(substr(fecha_ultimo_cobro, 1, 7), '') <> ?",
+            [mes]);
+    final tarjetaPorPagar = (await cuotasPorPagar(mes)).fold<double>(0, (a, q) => a + _num(q['monto']));
+    final nomina = await nominaPorLlegar(mes);
 
     final antes = aperturas - ingresosAntes + gastosAntes;
     return BalanceMes(
@@ -188,7 +196,9 @@ class BalanceMes {
       cobrosRecibidos: cobrosRecibidos,
       porClasificar:
           disponible - (inicioMes + antes + ingresos + cobrosRecibidos - gastos - identificar - pagos - aportesAhorro),
-      porPagar: porPagar,
+      porPagar: gastosPorPagar + tarjetaPorPagar,
+      tarjetaPorPagar: tarjetaPorPagar,
+      nominaPendiente: nomina.fold(0, (a, p) => a + p.monto),
     );
   }
 

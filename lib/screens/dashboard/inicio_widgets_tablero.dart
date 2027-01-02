@@ -16,37 +16,47 @@ import '../notificaciones/notification_logs_screen.dart';
 
 const _mesesAbrev = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/// Héroe de Inicio: lo que hay hoy en las cuentas y de dónde sale. Las líneas
-/// siempre suman la cifra grande; el detalle está en «Salidas del mes».
+/// Héroe de Inicio: lo que hay hoy en las cuentas y de dónde sale. Las cifras
+/// grandes de la cuadrícula siempre cuadran con «Disponible hoy»; «de X» y la barra
+/// dicen cuánto se espera en el mes. El detalle está en «Salidas del mes».
 class HeroDisponible extends StatelessWidget {
   final BalanceMes balance;
-  final int diasRestantes;
-  const HeroDisponible({super.key, required this.balance, required this.diasRestantes});
+  const HeroDisponible({super.key, required this.balance});
 
   @override
   Widget build(BuildContext context) {
     final b = balance;
     final negativo = b.disponible < 0;
-
-    Widget linea(String texto, double monto, [Color? color]) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color ?? AppTheme.heroMuted, borderRadius: BorderRadius.circular(2)),
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(texto, style: TextStyle(fontSize: 14, color: AppTheme.heroMuted))),
-              const SizedBox(width: 8),
-              Text(
-                '${monto < 0 ? '−' : '+'}${formatCOP(monto.abs())}',
-                style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        );
+    final datos = [
+      if (b.apertura.abs() >= 1)
+        _DatoHero(icono: Icons.flag_rounded, etiqueta: 'Al empezar', monto: b.apertura, color: AppTheme.heroMuted),
+      _DatoHero(
+        icono: Icons.south_west_rounded,
+        etiqueta: 'Ingresos',
+        monto: b.entradas - b.cobrosRecibidos,
+        previsto: b.entradasPrevistas - b.cobrosRecibidos,
+        color: AppTheme.posColor,
+      ),
+      _DatoHero(
+        icono: Icons.north_east_rounded,
+        etiqueta: 'Gastos',
+        monto: b.otrasSalidas,
+        previsto: b.gastosPrevistos,
+        color: AppTheme.segGastos,
+      ),
+      _DatoHero(
+        icono: Icons.credit_card_rounded,
+        etiqueta: 'Tarjeta',
+        monto: b.pagosTarjeta,
+        previsto: b.pagosTarjetaPrevistos,
+        color: AppTheme.segCuotas,
+      ),
+      if (b.cobrosRecibidos >= 1)
+        _DatoHero(
+            icono: Icons.people_alt_rounded, etiqueta: 'Cobros', monto: b.cobrosRecibidos, color: AppTheme.posColor),
+      if (b.aportesAhorro >= 1)
+        _DatoHero(icono: Icons.savings_rounded, etiqueta: 'Aportes', monto: b.aportesAhorro, color: AppTheme.posColor),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,36 +75,88 @@ class HeroDisponible extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Text('en tus cuentas', style: TextStyle(fontSize: 14, color: AppTheme.heroMuted)),
         const SizedBox(height: 16),
-        GReparto(partes: [
-          (b.otrasSalidas, AppTheme.segGastos),
-          (b.pagosTarjeta, AppTheme.segCuotas),
-          if (b.aportesAhorro >= 1) (b.aportesAhorro, AppTheme.posColor),
-          (b.disponible > 0 ? b.disponible : 0, AppTheme.segLibre),
-        ]),
-        const SizedBox(height: 8),
-        if (b.apertura.abs() >= 1) linea('Tenías al empezar', b.apertura),
-        if (b.cobrosRecibidos >= 1) ...[
-          linea('Ingresos', b.entradas - b.cobrosRecibidos),
-          linea('Cobros recibidos', b.cobrosRecibidos),
-        ] else
-          linea('Ingresos', b.entradas),
-        linea('Gastos', -b.otrasSalidas, AppTheme.segGastos),
-        linea('Pagos de tarjeta', -b.pagosTarjeta, AppTheme.segCuotas),
-        if (b.aportesAhorro >= 1) linea('Aportes a ahorros', -b.aportesAhorro, AppTheme.posColor),
-        const SizedBox(height: 8),
-        Container(height: 1, color: AppTheme.borderSoft),
-        const SizedBox(height: 10),
-        if (b.porPagar >= 1) ...[
-          Text('Falta por pagar este mes: ${formatCOP(b.porPagar)}',
-              style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
-          const SizedBox(height: 4),
+        for (var i = 0; i < datos.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: datos[i]),
+                if (i + 1 < datos.length) ...[
+                  const SizedBox(width: 10),
+                  Expanded(child: datos[i + 1]),
+                ],
+              ],
+            ),
+          ),
         ],
-        Text('Libre por día: ${formatCOP(b.libreDiario(diasRestantes))} hasta fin de mes',
-            style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
       ],
+    );
+  }
+}
+
+/// Celda del héroe: lo que ya pasó y, si falta algo del mes, cuánto se espera.
+class _DatoHero extends StatelessWidget {
+  final IconData icono;
+  final String etiqueta;
+  final double monto;
+  final double previsto;
+  final Color color;
+
+  const _DatoHero({
+    required this.icono,
+    required this.etiqueta,
+    required this.monto,
+    this.previsto = 0,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final falta = previsto - monto >= 1;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.heroFg.withAlpha(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icono, size: 16, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(etiqueta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${monto < 0 ? '−' : ''}${formatCOP(monto.abs())}',
+              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (falta) ...[
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('de ${formatCOP(previsto)}', style: TextStyle(fontSize: 12, color: AppTheme.heroMuted)),
+            ),
+            const SizedBox(height: 8),
+            GBarra(valor: monto / previsto, color: color, fondo: color.withAlpha(50), semantica: '$etiqueta del mes'),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'formatters.dart';
 import 'health_score_calculator.dart';
 import 'local_repository.dart';
 import 'nivel_riesgo.dart';
+import 'nomina_prevista.dart';
 import 'reglas_extracto.dart';
 import 'reglas_mes.dart';
 
@@ -23,8 +24,12 @@ class ResumenMensual {
   ///
   /// En meses futuros (`mes > mesActual()`) sin ingresos ni fijos cubriendo el
   /// mes, si hay nómina prevista en `ingresos_esperados`, usa esa suma base y
-  /// devuelve `'usando_nomina_base': true`. Los meses pasados y el actual se
-  /// quedan estrictamente en ingresos reales (si es 0, `sin_ingresos: true`).
+  /// devuelve `'usando_nomina_base': true`. Los meses pasados y el actual dejan
+  /// `ingresos_mes` y `liquidez_disponible` en lo que entró de verdad.
+  ///
+  /// Los porcentajes se calculan sobre `ingresos_previstos`: en el mes actual suma
+  /// las quincenas que faltan (`nomina_pendiente`). Sin eso, cada mes empezaba con
+  /// endeudamiento del 100 % hasta que llegaba el primer pago.
   Future<Map<String, dynamic>> capacidad(String mes) async {
     final ingresosRows = await _db.query(
       "SELECT monto, es_fijo, extraordinario FROM ingresos WHERE ${ReglasMes.ingresos()}",
@@ -49,6 +54,12 @@ class ResumenMensual {
     final usandoNominaBase = esFuturo && ingresosReales <= 0 && nominaBase > 0;
     final ingresosMes = usandoNominaBase ? nominaBase : ingresosReales;
 
+    // Una quincena atrasada del mes anterior no es ingreso de este.
+    final nominaPendiente = (await nominaPorLlegar(mes))
+        .where((p) => p.fecha.toIso8601String().startsWith(mes))
+        .fold<double>(0.0, (a, p) => a + p.monto);
+    final ingresosPrevistos = ingresosMes + nominaPendiente;
+
     final gastos = await gastosDelMes(mes);
     // Lo comprado con tarjeta ya entra con el pago de la tarjeta.
     final conTarjeta = await _db.query(
@@ -72,13 +83,15 @@ class ResumenMensual {
     final totalSuscripciones = _num(subsRow.first['total']);
 
     final totalEgresos = totalGastosFijos + cuotasTarjetasMes + totalSuscripciones;
-    final pctEndeudamiento = endeudamiento(cuotas: cuotasTarjetasMes, ingresos: ingresosMes);
+    final pctEndeudamiento = endeudamiento(cuotas: cuotasTarjetasMes, ingresos: ingresosPrevistos);
 
     return {
       'ingresos_mes': ingresosMes,
       'ingresos_reales': ingresosReales,
       'ingresos_extraordinarios': ingresosExtraordinarios,
       'nomina_base': nominaBase,
+      'nomina_pendiente': nominaPendiente,
+      'ingresos_previstos': ingresosPrevistos,
       'usando_nomina_base': usandoNominaBase,
       'sin_ingresos': ingresosMes <= 0,
       'total_gastos_fijos': totalGastosFijos,
@@ -87,7 +100,7 @@ class ResumenMensual {
       'total_suscripciones': totalSuscripciones,
       'liquidez_disponible': ingresosMes - totalEgresos,
       'porcentaje_endeudamiento': pctEndeudamiento,
-      'porcentaje_comprometido': porcentajeDe(totalEgresos, ingresosMes),
+      'porcentaje_comprometido': porcentajeDe(totalEgresos, ingresosPrevistos),
       'nivel_riesgo': NivelRiesgo.desdePorcentaje(pctEndeudamiento).codigo,
     };
   }

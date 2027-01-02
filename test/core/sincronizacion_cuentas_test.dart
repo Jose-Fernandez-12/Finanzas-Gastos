@@ -417,7 +417,7 @@ void main() {
       expect((cap['total_gastos_fijos'] as num).toDouble(), closeTo(250000, 0.01));
     });
 
-    testWidgets('HeroDisponible muestra línea de Aportes a ahorros solo cuando >= 1', (tester) async {
+    testWidgets('HeroDisponible muestra la celda de Aportes solo cuando >= 1', (tester) async {
       const conAporte = BalanceMes(
         disponible: 1800000,
         inicioMes: 2000000,
@@ -433,9 +433,9 @@ void main() {
         porPagar: 0,
       );
       await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: HeroDisponible(balance: conAporte, diasRestantes: 10)),
+        home: Scaffold(body: HeroDisponible(balance: conAporte)),
       ));
-      expect(find.text('Aportes a ahorros'), findsOneWidget);
+      expect(find.text('Aportes'), findsOneWidget);
 
       const sinAporte = BalanceMes(
         disponible: 2000000,
@@ -450,9 +450,9 @@ void main() {
         porPagar: 0,
       );
       await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: HeroDisponible(balance: sinAporte, diasRestantes: 10)),
+        home: Scaffold(body: HeroDisponible(balance: sinAporte)),
       ));
-      expect(find.text('Aportes a ahorros'), findsNothing);
+      expect(find.text('Aportes'), findsNothing);
     });
   });
 

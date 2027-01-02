@@ -24,6 +24,12 @@ class CapacidadMes {
   /// Suma mensual configurada en `ingresos_esperados` (0 si no hay).
   final double nominaBase;
 
+  /// Quincenas del mes que aún no llegan (0 si no hay nómina configurada).
+  final double nominaPendiente;
+
+  /// Lo recibido más lo que falta por llegar: base de los porcentajes.
+  double get ingresosPrevistos => ingresos + nominaPendiente;
+
   /// Parte de los ingresos reales marcada/detectada como extraordinaria.
   final double ingresosExtraordinarios;
 
@@ -38,6 +44,7 @@ class CapacidadMes {
     this.extraordinarios = 0,
     this.usandoNominaBase = false,
     this.nominaBase = 0,
+    this.nominaPendiente = 0,
     this.ingresosExtraordinarios = 0,
   });
 
@@ -60,6 +67,7 @@ class CapacidadMes {
       nivelRiesgo: NivelRiesgo.parse(m['nivel_riesgo'] as String?),
       usandoNominaBase: m['usando_nomina_base'] == true,
       nominaBase: n('nomina_base'),
+      nominaPendiente: n('nomina_pendiente'),
       ingresosExtraordinarios: n('ingresos_extraordinarios'),
     );
   }

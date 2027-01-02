@@ -70,6 +70,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           final balance = data['balance'] as BalanceMes?;
 
           final ingresos = cap.ingresos;
+          final nominaPendiente = balance?.nominaPendiente ?? cap.nominaPendiente;
           final liquidez = cap.liquidez;
           final cuotas = cap.cuotasTarjetas;
           final gastos = cap.egresos - cuotas;
@@ -78,7 +79,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           // Plata libre por día hasta fin de mes.
           final ahora = DateTime.now();
           final diasRestantes = DateUtils.getDaysInMonth(ahora.year, ahora.month) - ahora.day + 1;
-          final plataDiaria = diasRestantes > 0 ? liquidez / diasRestantes : 0.0;
+          final plataDiaria = diasRestantes > 0 ? (liquidez + cap.nominaPendiente) / diasRestantes : 0.0;
 
           final pctGastos = ingresos > 0 ? (gastos / ingresos).clamp(0.0, 1.0) : 0.0;
           final pctCuotas = ingresos > 0 ? (cuotas / ingresos).clamp(0.0, 1.0) : 0.0;
@@ -96,7 +97,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 GHero(
                   onTap: balance == null ? null : () => _verSalidas(context),
                   child: balance != null
-                      ? HeroDisponible(balance: balance, diasRestantes: diasRestantes)
+                      ? HeroDisponible(balance: balance)
                       : ingresos <= 0
                       ? EstadoVacio(
                           icono: Icons.account_balance_wallet_outlined,
@@ -147,7 +148,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ]),
                 ],
 
-                if (ingresos > 0) ...[
+                if (cap.ingresosPrevistos > 0) ...[
                   // ── Tiles: endeudamiento y salud ─────────────────────
                   const SizedBox(height: 12),
                   IntrinsicHeight(
@@ -158,7 +159,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           child: _TileEndeudamiento(
                             pct: cap.pctEndeudamiento,
                             nivel: cap.nivelRiesgo,
-                            nota: 'Solo cuotas. Con gastos, ${(cap.egresos / ingresos * 100).round()}%',
                             onTap: () => Navigator.push(context,
                                 MaterialPageRoute(builder: (_) => const AnalyticsScreen()))
                                 .then((_) { if (mounted) ref.refrescarDatos(); }),
@@ -176,7 +176,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ],
                     ),
                   ),
-                  const LiquidezSeisMeses(),
+                  if (ingresos > 0) const LiquidezSeisMeses(),
                   const SizedBox(height: 12),
                   IntrinsicHeight(
                     child: Row(
@@ -184,8 +184,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       children: [
                         Expanded(
                           child: GEstadistica(
-                            etiqueta: 'Ingresos',
-                            valor: formatCOP(balance?.entradas ?? ingresos),
+                            etiqueta: nominaPendiente >= 1 ? 'Ingresos previstos' : 'Ingresos',
+                            valor: formatCOP(balance?.entradasPrevistas ?? cap.ingresosPrevistos),
                             color: AppTheme.posColor,
                             tamano: 18,
                             onTap: () => Navigator.push(context,
@@ -195,8 +195,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: GEstadistica(
-                            etiqueta: balance == null ? 'Gastos y cuotas' : 'Salidas',
-                            valor: formatCOP(balance?.salidas ?? cap.egresos),
+                            etiqueta: balance == null
+                                ? 'Gastos y cuotas'
+                                : balance.porPagar >= 1
+                                    ? 'Salidas previstas'
+                                    : 'Salidas',
+                            valor: formatCOP(balance?.salidasPrevistas ?? cap.egresos),
                             color: AppTheme.negColor,
                             tamano: 18,
                             onTap: () => _verSalidas(context),
@@ -446,10 +450,9 @@ class _Leyenda extends StatelessWidget {
 class _TileEndeudamiento extends StatelessWidget {
   final double pct;
   final NivelRiesgo nivel;
-  final String? nota;
   final VoidCallback? onTap;
 
-  const _TileEndeudamiento({required this.pct, required this.nivel, this.nota, this.onTap});
+  const _TileEndeudamiento({required this.pct, required this.nivel, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -469,10 +472,6 @@ class _TileEndeudamiento extends StatelessWidget {
           GCifra('${pct.round()}%', tamano: 26, peso: FontWeight.w700),
           const SizedBox(height: 8),
           GPildora('Riesgo ${nivel.label}', tono: tono),
-          if (nota != null) ...[
-            const SizedBox(height: 6),
-            Text(nota!, style: TextStyle(fontSize: 13, color: AppTheme.textMuted)),
-          ],
         ],
       ),
     );

@@ -6,6 +6,7 @@ import '../core/amortization_calculator.dart';
 import '../core/dao/cuentas_dao.dart';
 import '../core/database_service.dart';
 import '../core/flujo_caja.dart';
+import '../core/nomina_prevista.dart';
 import '../core/plan_meta.dart';
 import '../core/reglas_mes.dart';
 import '../models/suscripcion.dart';
@@ -105,25 +106,15 @@ final flujoCajaProvider = FutureProvider.autoDispose<DatosFlujo>((ref) async {
   // ── Entradas (excluye ingresos marcados como extraordinarios en nómina) ──
   final ingresos = await db.query("SELECT * FROM ingresos WHERE date(fecha) >= date('now', '-100 days') OR es_fijo = 1");
   final ingresosHabituales = [for (final i in ingresos) if (i['extraordinario'] != 1) i];
-  final recibidos = [
-    for (final i in ingresosHabituales)
-      if (DateTime.tryParse('${i['fecha']}') case final f? when !soloDia(f).isAfter(hoy)) (fecha: f, monto: n(i['monto'])),
-  ];
   final nomina = await IngresosEsperadosDao.lista();
-  PagoRecibido? ultimaNomina;
-  if (nomina.isNotEmpty) {
-    // guardarNomina pone el mismo monto en todos los días.
-    final minimo = nomina.first.monto;
-    final cruce = cruzarNomina(
-        dias: [for (final e in nomina) e.dia], minimo: minimo, recibidos: recibidos, hoy: hoy, hasta: fin);
-    ultimaNomina = cruce.ultimo;
-    for (final f in cruce.pendientes) {
-      eventos.add(EventoFlujo(
-          fecha: f,
-          nombre: f.isBefore(hoy) ? 'Nómina por llegar' : '${nomina.first.nombre} (mínimo)',
-          monto: minimo,
-          tipo: TipoFlujo.ingreso));
-    }
+  final cruce = await cargarNomina(hoy: hoy, hasta: fin);
+  final ultimaNomina = cruce.ultimo;
+  for (final f in cruce.pendientes) {
+    eventos.add(EventoFlujo(
+        fecha: f,
+        nombre: f.isBefore(hoy) ? 'Nómina por llegar' : '${nomina.first.nombre} (mínimo)',
+        monto: cruce.minimo,
+        tipo: TipoFlujo.ingreso));
   }
   for (final i in ingresosHabituales.where((i) => i['es_fijo'] == 1)) {
     final f0 = DateTime.tryParse('${i['fecha']}');
