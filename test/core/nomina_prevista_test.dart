@@ -108,8 +108,9 @@ void main() {
       tester.view.physicalSize = const Size(1080, 3600);
       tester.view.devicePixelRatio = 2.5;
       addTearDown(tester.view.reset);
-      Future<void> asentar() async {
-        for (var i = 0; i < 10; i++) {
+      // Espera a que la base responda: con un tiempo fijo fallaba a veces.
+      Future<void> asentar([bool Function()? listo]) async {
+        for (var i = 0; i < 10 || (listo != null && !listo() && i < 200); i++) {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
           await tester.pump(const Duration(milliseconds: 80));
         }
@@ -118,15 +119,15 @@ void main() {
       final mes = mesActual();
       await tester.runAsync(() => IngresosEsperadosDao.guardarNomina(1000, [DateTime.now().day]));
       await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: IngresosScreen())));
-      await asentar();
+      await asentar(() => find.text('Nómina').evaluate().isNotEmpty);
       await tester.tap(find.text('Nómina'));
-      await asentar();
+      await asentar(() => find.widgetWithText(TextFormField, '1000').evaluate().isNotEmpty);
 
       final monto = find.widgetWithText(TextFormField, '1000');
       expect(monto, findsOneWidget);
       await tester.enterText(monto, '1400');
       await tester.tap(find.text('Guardar ingreso'));
-      await asentar();
+      await asentar(() => find.text('Por llegar').evaluate().isEmpty && find.byType(FormIngreso).evaluate().isEmpty);
 
       final guardado = await tester.runAsync(() => db.query('SELECT * FROM ingresos'));
       expect((guardado!.single['monto'], guardado.single['es_fijo']), (1400.0, 0));
