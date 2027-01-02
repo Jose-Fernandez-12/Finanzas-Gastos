@@ -16,27 +16,39 @@ import '../notificaciones/notification_logs_screen.dart';
 
 const _mesesAbrev = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
+/// Vista a la que lleva cada cifra del héroe.
+enum DestinoHero { cuentas, ingresos, gastos, tarjetas, cobros, ahorros }
+
 /// Héroe de Inicio: lo que hay hoy en las cuentas y de dónde sale. Las cifras
 /// grandes de la cuadrícula siempre cuadran con «Disponible hoy»; «de X» y la barra
-/// dicen cuánto se espera en el mes. El detalle está en «Salidas del mes».
+/// dicen cuánto se espera en el mes. Cada cifra abre su propia vista ([onAbrir]).
 class HeroDisponible extends StatelessWidget {
   final BalanceMes balance;
-  const HeroDisponible({super.key, required this.balance});
+  final void Function(DestinoHero destino)? onAbrir;
+  const HeroDisponible({super.key, required this.balance, this.onAbrir});
 
   @override
   Widget build(BuildContext context) {
     final b = balance;
     final negativo = b.disponible < 0;
+    VoidCallback? abrir(DestinoHero d) => onAbrir == null ? null : () => onAbrir!(d);
     final datos = [
       // Sin movimientos sería la misma cifra de «Disponible hoy».
       if (b.apertura.abs() >= 1 && (b.apertura - b.disponible).abs() >= 1)
-        _DatoHero(icono: Icons.flag_rounded, etiqueta: 'Al empezar', monto: b.apertura, color: AppTheme.heroMuted),
+        _DatoHero(
+          icono: Icons.flag_rounded,
+          etiqueta: 'Al empezar',
+          monto: b.apertura,
+          color: AppTheme.heroMuted,
+          onTap: abrir(DestinoHero.cuentas),
+        ),
       _DatoHero(
         icono: Icons.south_west_rounded,
         etiqueta: 'Ingresos',
         monto: b.entradas - b.cobrosRecibidos,
         previsto: b.entradasPrevistas - b.cobrosRecibidos,
         color: AppTheme.posColor,
+        onTap: abrir(DestinoHero.ingresos),
       ),
       _DatoHero(
         icono: Icons.north_east_rounded,
@@ -44,6 +56,7 @@ class HeroDisponible extends StatelessWidget {
         monto: b.otrasSalidas,
         previsto: b.gastosPrevistos,
         color: AppTheme.segGastos,
+        onTap: abrir(DestinoHero.gastos),
       ),
       _DatoHero(
         icono: Icons.credit_card_rounded,
@@ -51,28 +64,55 @@ class HeroDisponible extends StatelessWidget {
         monto: b.pagosTarjeta,
         previsto: b.pagosTarjetaPrevistos,
         color: AppTheme.segCuotas,
+        onTap: abrir(DestinoHero.tarjetas),
       ),
       if (b.cobrosRecibidos >= 1)
         _DatoHero(
-            icono: Icons.people_alt_rounded, etiqueta: 'Cobros', monto: b.cobrosRecibidos, color: AppTheme.posColor),
+          icono: Icons.people_alt_rounded,
+          etiqueta: 'Cobros',
+          monto: b.cobrosRecibidos,
+          color: AppTheme.posColor,
+          onTap: abrir(DestinoHero.cobros),
+        ),
       if (b.aportesAhorro >= 1)
-        _DatoHero(icono: Icons.savings_rounded, etiqueta: 'Aportes', monto: b.aportesAhorro, color: AppTheme.posColor),
+        _DatoHero(
+          icono: Icons.savings_rounded,
+          etiqueta: 'Aportes',
+          monto: b.aportesAhorro,
+          color: AppTheme.posColor,
+          onTap: abrir(DestinoHero.ahorros),
+        ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const GEtiqueta('Disponible hoy'),
-        const SizedBox(height: 6),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            '${negativo ? '−' : ''}${formatCOP(b.disponible.abs())}',
-            style: AppTheme.monoStyle(
-              color: negativo ? AppTheme.negColor : AppTheme.heroNum,
-              fontSize: 36,
-              fontWeight: FontWeight.w700,
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: abrir(DestinoHero.cuentas),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const GEtiqueta('Disponible hoy'),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${negativo ? '−' : ''}${formatCOP(b.disponible.abs())}',
+                      style: AppTheme.monoStyle(
+                        color: negativo ? AppTheme.negColor : AppTheme.heroNum,
+                        fontSize: 36,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -106,6 +146,7 @@ class _DatoHero extends StatelessWidget {
   final double monto;
   final double previsto;
   final Color color;
+  final VoidCallback? onTap;
 
   const _DatoHero({
     required this.icono,
@@ -113,55 +154,62 @@ class _DatoHero extends StatelessWidget {
     required this.monto,
     this.previsto = 0,
     required this.color,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final falta = previsto - monto >= 1;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppTheme.heroFg.withAlpha(12),
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icono, size: 16, color: color),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(etiqueta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: AppTheme.heroMuted)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '${monto < 0 ? '−' : ''}${formatCOP(monto.abs())}',
-              style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (falta) ...[
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text('de ${formatCOP(previsto)}', style: TextStyle(fontSize: 12, color: AppTheme.heroMuted)),
-            ),
-            const SizedBox(height: 8),
-            GBarra(valor: monto / previsto, color: color, fondo: color.withAlpha(50), semantica: '$etiqueta del mes'),
-          ],
-        ],
+    final radio = BorderRadius.circular(AppTheme.radiusSm);
+    return Material(
+      color: AppTheme.heroFg.withAlpha(12),
+      borderRadius: radio,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radio,
+        child: Padding(padding: const EdgeInsets.all(12), child: _contenido(falta)),
       ),
     );
   }
+
+  Widget _contenido(bool falta) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Icon(icono, size: 16, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              etiqueta,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: AppTheme.heroMuted),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '${monto < 0 ? '−' : ''}${formatCOP(monto.abs())}',
+          style: AppTheme.monoStyle(color: AppTheme.heroFg, fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+      if (falta) ...[
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('de ${formatCOP(previsto)}', style: TextStyle(fontSize: 12, color: AppTheme.heroMuted)),
+        ),
+        const SizedBox(height: 8),
+        GBarra(valor: monto / previsto, color: color, fondo: color.withAlpha(50), semantica: '$etiqueta del mes'),
+      ],
+    ],
+  );
 }
 
 /// «Detectamos un gasto» (tablero, `vInicio`): aviso con el último gasto por revisar.
@@ -176,10 +224,7 @@ class AvisoGastoDetectado extends StatelessWidget {
     final monto = (gasto['monto_detectado'] as num?)?.toDouble() ?? 0;
     final fecha = gasto['creado_en']?.toString() ?? '';
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const NotificationLogsScreen()),
-      ),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationLogsScreen())),
       child: GTarjeta(
         child: Row(
           children: [
@@ -271,40 +316,42 @@ class LiquidezSeisMeses extends ConsumerWidget {
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 120,
-                  child: LineChart(LineChartData(
-                    gridData: const FlGridData(show: false),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          // Un título por mes (fl_chart pide posiciones fraccionarias si no se fija).
-                          interval: 1,
-                          getTitlesWidget: (v, _) {
-                            if (v != v.roundToDouble()) return const SizedBox.shrink();
-                            final i = v.toInt();
-                            if (i < 0 || i >= hs.length) return const SizedBox.shrink();
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(_mesesAbrev[_mesIndice(hs[i].mes)], style: AppTheme.etiqueta),
-                            );
-                          },
+                  child: LineChart(
+                    LineChartData(
+                      gridData: const FlGridData(show: false),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            // Un título por mes (fl_chart pide posiciones fraccionarias si no se fija).
+                            interval: 1,
+                            getTitlesWidget: (v, _) {
+                              if (v != v.roundToDouble()) return const SizedBox.shrink();
+                              final i = v.toInt();
+                              if (i < 0 || i >= hs.length) return const SizedBox.shrink();
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(_mesesAbrev[_mesIndice(hs[i].mes)], style: AppTheme.etiqueta),
+                              );
+                            },
+                          ),
                         ),
                       ),
+                      lineBarsData: [
+                        LineChartBarData(
+                          spots: [for (var i = 0; i < lq.length; i++) FlSpot(i.toDouble(), lq[i])],
+                          isCurved: false,
+                          color: AppTheme.chartHi,
+                          barWidth: 3,
+                          dotData: const FlDotData(show: true),
+                        ),
+                      ],
                     ),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: [for (var i = 0; i < lq.length; i++) FlSpot(i.toDouble(), lq[i])],
-                        isCurved: false,
-                        color: AppTheme.chartHi,
-                        barWidth: 3,
-                        dotData: const FlDotData(show: true),
-                      ),
-                    ],
-                  )),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text('Ver analíticas completas', style: AppTheme.cuerpoSecundario),
@@ -367,11 +414,15 @@ class _HojaRevisar extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final g in lista) ...[
-            Row(children: [
-              Expanded(child: Text(g.nombre, style: AppTheme.cuerpo.copyWith(fontWeight: FontWeight.w600))),
-              const SizedBox(width: 12),
-              GCifra(formatCOP(g.monto), tamano: 15),
-            ]),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(g.nombre, style: AppTheme.cuerpo.copyWith(fontWeight: FontWeight.w600)),
+                ),
+                const SizedBox(width: 12),
+                GCifra(formatCOP(g.monto), tamano: 15),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(g.motivo.texto, style: AppTheme.cuerpoSecundario),
             const SizedBox(height: AppTheme.espacioMd),

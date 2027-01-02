@@ -169,11 +169,13 @@ void main() {
     expect(find.text(formatCOP(500)), findsOneWidget);
   });
 
-  testWidgets('el héroe muestra «Al empezar» cuando ya hubo movimientos', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+  testWidgets('el héroe muestra «Al empezar» tras un movimiento y cada cifra abre su vista', (tester) async {
+    final abiertos = <DestinoHero>[];
+    await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: HeroDisponible(
-          balance: BalanceMes(
+          onAbrir: abiertos.add,
+          balance: const BalanceMes(
             disponible: 400,
             inicioMes: 500,
             antes: 0,
@@ -190,6 +192,10 @@ void main() {
     ));
     expect(find.text('Al empezar'), findsOneWidget);
     expect(find.text(formatCOP(500)), findsOneWidget);
+    for (final texto in [formatCOP(400), 'Ingresos', 'Gastos', 'Tarjeta']) {
+      await tester.tap(find.text(texto));
+    }
+    expect(abiertos, [DestinoHero.cuentas, DestinoHero.ingresos, DestinoHero.gastos, DestinoHero.tarjetas]);
   });
 
   group('pantalla de Ingresos', () {

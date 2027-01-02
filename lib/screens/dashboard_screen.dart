@@ -17,9 +17,11 @@ import '../widgets/insights_cards.dart';
 import 'ahorros_screen.dart';
 import 'analytics_screen.dart';
 import 'cuentas_cobrar_screen.dart';
+import 'cuentas_screen.dart';
 import 'dashboard/inicio_widgets_tablero.dart';
 import 'flujo_caja_screen.dart';
 import 'gastos_mes_screen.dart';
+import 'gastos_screen.dart';
 import 'ingresos_screen.dart';
 import 'patrimonio_screen.dart';
 import 'tarjetas/tarjeta_detalle_screen.dart';
@@ -38,6 +40,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Future<void> _verSalidas(BuildContext context) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const GastosMesScreen()));
     // Desde ahí se pueden aclarar correcciones y editar gastos.
+    if (mounted) ref.refrescarDatos();
+  }
+
+  /// Cada cifra del héroe abre su vista; las tarjetas son la pestaña Finanzas.
+  Future<void> _abrirDestino(DestinoHero destino) async {
+    final Widget vista;
+    switch (destino) {
+      case DestinoHero.tarjetas:
+        widget.onNavigate?.call(2);
+        return;
+      case DestinoHero.cuentas:
+        vista = const CuentasScreen();
+      case DestinoHero.ingresos:
+        vista = const IngresosScreen();
+      case DestinoHero.gastos:
+        vista = const GastosScreen();
+      case DestinoHero.cobros:
+        vista = const CuentasCobrarScreen();
+      case DestinoHero.ahorros:
+        vista = const AhorrosScreen();
+    }
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => vista));
     if (mounted) ref.refrescarDatos();
   }
 
@@ -95,9 +119,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                 // ── Hero: dinero disponible y de dónde sale ──────────
                 GHero(
-                  onTap: balance == null ? null : () => _verSalidas(context),
                   child: balance != null
-                      ? HeroDisponible(balance: balance)
+                      ? HeroDisponible(balance: balance, onAbrir: _abrirDestino)
                       : ingresos <= 0
                       ? EstadoVacio(
                           icono: Icons.account_balance_wallet_outlined,
